@@ -281,6 +281,16 @@ export type WhatsNewRelease = {
  */
 export const WHATS_NEW_RELEASES: WhatsNewRelease[] = [
   {
+    version: '2.5.0',
+    title: "What's New",
+    intro: 'Warmer, livelier, more human.',
+    items: [
+      { icon: 'heart.fill', title: 'A warmer welcome', body: 'Home now greets you by name with a gentle line that changes every day.' },
+      { icon: 'person.2.fill', title: 'Voices you love', body: 'Your reciters\' faces are right on Home — tap a face and listen straight away.' },
+      { icon: 'flame.fill', title: 'Streaks worth keeping', body: 'Your daily goal and reading streak now celebrate you properly.' },
+    ],
+  },
+  {
     version: '2.4.0',
     title: "What's New",
     intro: 'Calmer, faster, more native.',

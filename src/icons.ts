@@ -151,6 +151,7 @@ export const ANDROID_SYMBOL: Record<string, AndroidSymbol> = {
   'airplane': 'flight',
   'fork.knife': 'restaurant',
   'heart.fill': 'favorite',
+  'flame.fill': 'local_fire_department',
   'cross.case.fill': 'medical_services',
   'leaf.fill': 'eco',
   'sparkles': 'auto_awesome',

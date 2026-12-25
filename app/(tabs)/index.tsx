@@ -24,6 +24,17 @@ const PRAYER_ICONS: Record<string, string> = {
   Fajr: 'sun.horizon', Dhuhr: 'sun.max.fill', Asr: 'sun.min.fill',
   Maghrib: 'sunset.fill', Isha: 'moon.fill',
 };
+// Warm, human lines that rotate daily — the app should feel like
+// someone made it for you, not generated at you.
+const DAILY_WARMTH = [
+  'A few ayahs with your heart present beats a page in a hurry.',
+  'Begin with Bismillah, and let today be gentle.',
+  'The Quran was sent as a healing — take your dose today.',
+  'Small and steady is beloved. One surah is enough to start.',
+  'Your next prayer is an appointment with the One who loves you.',
+  'Listen to a voice you love; let the words settle.',
+  'Make one dua for someone else today, and the angels say: and for you too.',
+];
 const PRAYER_ARABIC: Record<string, string> = {
   Fajr: 'الفجر', Dhuhr: 'الظهر', Asr: 'العصر', Maghrib: 'المغرب', Isha: 'العشاء',
 };
@@ -283,12 +294,14 @@ export default function Home() {
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}>
       <View style={s.topRow}>
         <View style={{ flex: 1 }}>
-          <Text maxFontSizeMultiplier={1.35} style={[s.topDate, { color: colors.text }]} numberOfLines={1}>{hijri}</Text>
+          <Text maxFontSizeMultiplier={1.35} style={[s.topDate, { color: colors.text }]} numberOfLines={1}>
+            {auth.profileName.trim() ? `Assalamu alaikum, ${auth.profileName.trim()}` : 'Assalamu alaikum'}
+          </Text>
           <Text maxFontSizeMultiplier={1.6} style={[s.topSub, { color: colors.muted }]} numberOfLines={2}>
-            {auth.profileName.trim()
-              ? `Assalamu alaikum, ${auth.profileName.trim()} · `
-              : ''}
-            {new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}
+            {hijri} · {new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}
+          </Text>
+          <Text maxFontSizeMultiplier={1.6} style={[s.warmth, { color: colors.primary }]} numberOfLines={2}>
+            {DAILY_WARMTH[Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000) % DAILY_WARMTH.length]}
           </Text>
         </View>
         <PressScale onPress={() => router.push('/profile')} haptic="selection" hitSlop={4}
@@ -412,14 +425,35 @@ export default function Home() {
       </FadeIn>
 
       <Group style={{ marginTop: space.lg }}>
-        <Row icon="book.fill" title={lastRead ? `Continue ${lastRead.surahName}` : 'Start reading'}
+        <Row icon="book.fill" iconBg="#0B6B4F" title={lastRead ? `Continue ${lastRead.surahName}` : 'Start reading'}
           subtitle={lastRead ? `Ayah ${lastRead.ayah} · ${khatmah}% of the Quran` : 'Al-Faatiha · the opening surah'}
           onPress={() => lastRead ? router.push(`/surah/${lastRead.surah}?ayah=${lastRead.ayah}`) : router.push('/surah/1')} />
-        <Row icon="hands.sparkles.fill" title="Adhkar" subtitle="Morning, evening and daily duas"
+        <Row icon="hands.sparkles.fill" iconBg="#9A7B2D" title="Adhkar" subtitle="Morning, evening and daily duas"
           onPress={() => router.push('/adhkar')} />
-        <Row icon="text.bubble.fill" title="Ask ALQIRAA" subtitle="Answers from the Quran, hadith and duas" last
+        <Row icon="text.bubble.fill" iconBg="#14532D" title="Ask ALQIRAA" subtitle="Answers from the Quran, hadith and duas" last
           onPress={() => router.push('/ask')} />
       </Group>
+
+      <SectionHeader title="Voices you love" action="All 46" onAction={() => router.push('/more')} />
+      <ScrollView horizontal showsHorizontalScrollIndicator={false}
+        contentContainerStyle={s.voiceRail}>
+        {[...RECITERS].sort((a, b) => Number(!!b.photo) - Number(!!a.photo)).slice(0, 12).map(r => {
+          const active = r.id === settings.reciter;
+          return (
+            <PressScale key={r.id} haptic="selection" selected={active} role="radio"
+              accessibilityLabel={`Listen with ${r.label}${r.style ? `, ${r.style}` : ''}${active ? ', selected' : ''}`}
+              onPress={() => { update({ reciter: r.id }); router.push(`/now-playing?surah=${lastRead?.surah ?? 1}&ayah=${lastRead?.ayah ?? 1}`); }}
+              style={s.voiceItem}>
+              <View style={[s.voiceRing, active && { borderColor: colors.primary, borderWidth: 2.5 }]}>
+                <ReciterAvatar label={r.label} arabic={r.arabic} photo={r.photo} size={62} />
+              </View>
+              <Text maxFontSizeMultiplier={1.3} numberOfLines={2}
+                style={[s.voiceName, { color: active ? colors.primary : colors.text }]}>{r.label}</Text>
+              {!!r.style && <Text maxFontSizeMultiplier={1.3} style={[s.voiceStyle, { color: colors.muted }]}>{r.style}</Text>}
+            </PressScale>
+          );
+        })}
+      </ScrollView>
 
       <FadeIn delay={120}>
         <SectionHeader title="Made For You" />
@@ -534,8 +568,8 @@ export default function Home() {
           : `${readToday} of ${settings.dailyGoal} ayahs read today${streak > 0 ? `, ${streak}-day streak` : ''}`}
         accessibilityValue={{ min: 0, max: settings.dailyGoal, now: Math.min(readToday, settings.dailyGoal) }}>
         <View style={s.goalLabels}>
-          <Text maxFontSizeMultiplier={1.6} style={[s.progressLabel, { color: colors.muted }]}>
-            {readToday >= settings.dailyGoal ? 'Daily goal reached' : 'Daily goal'}
+          <Text maxFontSizeMultiplier={1.6} style={[s.progressLabel, { color: readToday >= settings.dailyGoal ? colors.primary : colors.muted, fontWeight: readToday >= settings.dailyGoal ? '700' : '400' }]}>
+            {readToday >= settings.dailyGoal ? 'MashaAllah — daily goal reached' : streak > 0 ? `Keep the flame alive · ${streak}-day streak` : 'Daily goal'}
           </Text>
           <Text maxFontSizeMultiplier={1.6} style={[s.progressLabel, s.tabular, { color: colors.muted }]}>
             {readToday} of {settings.dailyGoal} ayahs{streak > 0 ? ` · ${streak}-day streak` : ''}
@@ -572,6 +606,12 @@ const s = StyleSheet.create({
   },
   topDate: { ...type.title },
   topSub: { ...type.subhead, marginTop: 2 },
+  warmth: { ...type.subhead, fontWeight: '600', marginTop: space.sm },
+  voiceRail: { paddingHorizontal: space.gutter, gap: space.lg, paddingBottom: space.xs },
+  voiceItem: { width: 76, alignItems: 'center', gap: 5 },
+  voiceRing: { borderRadius: 36, borderWidth: 2, borderColor: 'transparent', padding: 2 },
+  voiceName: { ...type.caption, textAlign: 'center', fontWeight: '600', minHeight: 28 },
+  voiceStyle: { ...type.caption, textAlign: 'center' },
   logoBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   avatar: {
     width: 42, height: 42, borderRadius: 21,
