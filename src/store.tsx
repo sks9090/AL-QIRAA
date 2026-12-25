@@ -3,6 +3,11 @@ import AsyncStorage from './storage';
 import { AppState, useColorScheme } from 'react-native';
 import { isUiLanguage, type UiLanguage } from './i18n';
 import { isValidTimeZone } from './region';
+import {
+  clampAdhanVolume, DEFAULT_ADHAN_VOICE, DEFAULT_FAJR_VOICE, isAdhanVoiceId,
+  type AdhanVoiceId,
+} from './adhan';
+export type { AdhanVoiceId };
 import { getLocales } from 'expo-localization';
 const deviceLanguage = (): UiLanguage => { try { const c=getLocales()[0]?.languageCode; return isUiLanguage(c)?c:'en'; } catch { return 'en'; } };
 import type {
@@ -51,6 +56,15 @@ export type Settings = {
   prayerAlerts: PrayerAlerts;
   /** Minutes before each prayer for an extra reminder; 0 = none. */
   preReminderMinutes: number;
+  /** Adhan sound for prayer alerts (per-prayer override below). */
+  adhanEnabled: boolean;
+  adhanVoice: AdhanVoiceId;
+  /** Separate dawn voice for Fajr, or 'same' as the main voice. */
+  adhanFajrVoice: AdhanVoiceId | 'same';
+  /** Per-prayer sound: the adhan or the system tone. */
+  prayerSounds: Record<ObligatoryPrayer, 'adhan' | 'default'>;
+  /** In-app adhan playback volume 0..1 (notification volume is the OS's). */
+  adhanVolume: number;
   uiLanguage: UiLanguage;
 };
 export type Bookmark = { surah: number; ayah: number; surahName: string; arabic: string; note?: string; at: number };
@@ -79,6 +93,12 @@ const DEFAULTS: Settings = {
     Maghrib: 'notification', Isha: 'notification',
   },
   preReminderMinutes: 0, uiLanguage: deviceLanguage(),
+  adhanEnabled: true, adhanVoice: DEFAULT_ADHAN_VOICE,
+  adhanFajrVoice: DEFAULT_FAJR_VOICE,
+  prayerSounds: {
+    Fajr: 'adhan', Dhuhr: 'adhan', Asr: 'adhan', Maghrib: 'adhan', Isha: 'adhan',
+  },
+  adhanVolume: 0.9,
 };
 export const DEFAULT_SETTINGS = DEFAULTS;
 
@@ -258,6 +278,13 @@ export function sanitizeSettings(raw: unknown, base: Settings = DEFAULTS): Setti
       if (v === 'off' || v === 'silent' || v === 'notification') prayerAlerts[k] = v;
     }
   }
+  const prayerSounds = { ...base.prayerSounds };
+  if (isRecord(raw.prayerSounds)) {
+    for (const k of ALERT_PRAYERS) {
+      const v = raw.prayerSounds[k];
+      if (v === 'adhan' || v === 'default') prayerSounds[k] = v;
+    }
+  }
   const themePreference = raw.themePreference === 'system' || raw.themePreference === 'dark'
     || raw.themePreference === 'light'
     ? raw.themePreference
@@ -303,6 +330,12 @@ export function sanitizeSettings(raw: unknown, base: Settings = DEFAULTS): Setti
     prayerAlerts,
     preReminderMinutes: Math.round(clampNum(raw.preReminderMinutes, base.preReminderMinutes, 0, 120)),
     uiLanguage: isUiLanguage(raw.uiLanguage) ? raw.uiLanguage : base.uiLanguage,
+    adhanEnabled: boolOr(raw.adhanEnabled, base.adhanEnabled),
+    adhanVoice: isAdhanVoiceId(raw.adhanVoice) ? raw.adhanVoice : base.adhanVoice,
+    adhanFajrVoice: raw.adhanFajrVoice === 'same' || isAdhanVoiceId(raw.adhanFajrVoice)
+      ? raw.adhanFajrVoice : base.adhanFajrVoice,
+    prayerSounds,
+    adhanVolume: clampAdhanVolume(raw.adhanVolume, base.adhanVolume),
   };
 }
 

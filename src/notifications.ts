@@ -8,14 +8,15 @@
  *   never precise GPS). iOS keeps at most 64 pending notifications, so we
  *   schedule the soonest 60 and top up on every app open / settings change.
  *
- * Sound: per prayer, 'adhan' (default) or the system 'default' tone.
- * The adhan only actually plays in a development/production build once
- * a licence-clear recording is bundled (ADHAN_BUNDLED below + the
- * expo-notifications plugin `sounds` entry — see WIDGETS_ADHAN.md).
- * Expo Go always plays the default sound, and iOS caps any
- * notification sound at 30 seconds, so the notification carries the
- * opening of the adhan; a full-length adhan can only play in-app.
- * No unlicensed adhan is bundled.
+ * Sound: per prayer, the adhan (chosen voice, Fajr may differ) or
+ * the system 'default' tone. Licence-safe recordings are bundled
+ * (src/adhan.ts) and listed in the expo-notifications plugin
+ * `sounds` entry, so a development/production build plays the
+ * adhan opening as the alert sound. Expo Go cannot bundle custom
+ * sounds, so there the system tone plays and tapping the alert
+ * opens the full adhan in-app. iOS caps any notification sound at
+ * 30 seconds, so the alert carries the opening; the full-length
+ * adhan plays in-app (app/adhan.tsx).
  *
  * Widgets: every (re)schedule also pushes the upcoming prayers to the
  * home/Lock Screen widget and iOS Live Activity (widgets/), which are
@@ -30,6 +31,7 @@ import {
   computePrayerDay, isValidCoords, ObligatoryPrayer, PrayerCalcOptions,
 } from './prayerCalc';
 import type { Settings } from './store';
+import { ADHAN_VOICES, voiceForPrayer, type AdhanVoice } from './adhan';
 import AsyncStorage from './storage';
 import {
   addCivilDays, civilDateToLocalDate, civilToday, formatHHMMInZone,
@@ -48,20 +50,8 @@ export const PRE_REMINDER_OPTIONS = [0, 5, 10, 15, 30] as const;
  *  settings.prayerSounds[prayer]; read defensively until then. */
 export type PrayerSoundMode = 'adhan' | 'default';
 
-/**
- * The bundled adhan recording. To enable it (WIDGETS_ADHAN.md has the
- * verified CC0 sources and exact steps):
- *   1. Drop a licence-clear recording at assets/adhan.wav
- *      (≤30s, mono WAV — iOS ignores longer notification sounds).
- *   2. Add "sounds": ["./assets/adhan.wav"] to the expo-notifications
- *      plugin entry in app.json.
- *   3. Flip ADHAN_BUNDLED to true and make a new dev/production build.
- * Until then every prayer gracefully uses the system default sound —
- * referencing a missing sound file would silence Android alerts.
- */
-export const ADHAN_BUNDLED = false;
-export const ADHAN_SOUND_FILE = 'adhan.wav'; // iOS: filename with extension
-export const ADHAN_ANDROID_SOUND = 'adhan'; // Android: raw resource name
+/** Licence-safe adhan recordings are bundled (src/adhan.ts). */
+export const ADHAN_BUNDLED = true;
 
 const IS_REAL_BUILD = Platform.OS !== 'web'
   && Constants.executionEnvironment !== ExecutionEnvironment.StoreClient;
@@ -71,17 +61,16 @@ export function adhanSoundAvailable(): boolean {
   return ADHAN_BUNDLED && IS_REAL_BUILD;
 }
 
-type SoundSettings = {
-  prayerSounds?: Partial<Record<ObligatoryPrayer, PrayerSoundMode>>;
-  adhanEnabled?: boolean;
-  liveActivityEnabled?: boolean;
-};
+type SoundSettings = { liveActivityEnabled?: boolean };
 
 function soundModeFor(settings: Settings, prayer: ObligatoryPrayer): PrayerSoundMode {
-  const extra = settings as Settings & SoundSettings;
-  if (extra.adhanEnabled === false) return 'default';
-  const mode = extra.prayerSounds?.[prayer];
+  if (settings.adhanEnabled === false) return 'default';
+  const mode = settings.prayerSounds?.[prayer];
   return mode === 'default' || mode === 'adhan' ? mode : 'adhan';
+}
+
+function voiceFor(settings: Settings, prayer: ObligatoryPrayer): AdhanVoice {
+  return voiceForPrayer(prayer, settings.adhanVoice, settings.adhanFajrVoice);
 }
 
 function liveActivityEnabled(settings: Settings): boolean {
@@ -156,17 +145,20 @@ async function ensureAndroidChannels() {
     importance: Notifications.AndroidImportance.DEFAULT,
     sound: 'default',
   }).catch(() => {});
-  // Separate channel: Android binds the sound to the channel, and a
-  // channel's sound cannot be changed after creation — adhan prayers
-  // need their own. Only created once the recording is bundled, so a
-  // missing raw resource can never silence prayer alerts.
+  // Separate channel per voice: Android binds the sound to the
+  // channel, and a channel's sound cannot be changed after creation,
+  // so switching voice must switch channel. Only created in real
+  // builds where the raw resources exist — referencing a missing
+  // resource would silence prayer alerts.
   if (adhanSoundAvailable()) {
-    await Notifications.setNotificationChannelAsync('prayer-adhan', {
-      name: 'Prayer times (adhan)',
-      importance: Notifications.AndroidImportance.HIGH,
-      sound: ADHAN_ANDROID_SOUND,
-      vibrationPattern: [0, 250, 250, 250],
-    }).catch(() => {});
+    for (const voice of ADHAN_VOICES) {
+      await Notifications.setNotificationChannelAsync(`prayer-adhan-${voice.id}`, {
+        name: `Prayer times (adhan · ${voice.label})`,
+        importance: Notifications.AndroidImportance.HIGH,
+        sound: voice.androidSound,
+        vibrationPattern: [0, 250, 250, 250],
+      }).catch(() => {});
+    }
   }
 }
 
@@ -209,7 +201,7 @@ export function cancelPrayerNotifications(): Promise<void> {
 
 type Planned = {
   at: Date; title: string; body: string; silent: boolean; reminder: boolean;
-  prayer: ObligatoryPrayer; sound: PrayerSoundMode;
+  prayer: ObligatoryPrayer; sound: PrayerSoundMode; voice?: AdhanVoice;
   /** User reminder id when this entry is one (shared budget, own prefix). */
   userReminderId?: string;
 };
@@ -307,7 +299,7 @@ async function planNotifications(
           silent: mode === 'silent',
           reminder: false,
           prayer: name,
-          sound: soundModeFor(settings, name),
+          sound: soundModeFor(settings, name), voice: voiceFor(settings, name),
         });
       }
       if (pre > 0) {
@@ -441,15 +433,21 @@ async function schedulePrayerNotificationsNow(
         body: p.body,
         // iOS picks the sound from here (≤30s file in the bundle);
         // Android ignores this and uses the channel's sound below.
-        sound: p.silent ? false : useAdhan ? ADHAN_SOUND_FILE : 'default',
-        data: { silent: p.silent, reminder: p.reminder, prayer: p.prayer, adhan: useAdhan, userReminderId: p.userReminderId ?? null },
+        sound: p.silent ? false : useAdhan && p.voice ? p.voice.soundFile : 'default',
+        data: {
+          silent: p.silent, reminder: p.reminder, prayer: p.prayer,
+          // Tap opens the full adhan in-app even where the alert
+          // itself could only play the system tone (Expo Go).
+          adhan: !p.silent && !p.reminder && p.sound === 'adhan' && !p.userReminderId,
+          voice: p.voice?.id ?? null, userReminderId: p.userReminderId ?? null,
+        },
         ...(Platform.OS === 'android'
           ? {
               channelId: p.silent
                 ? 'prayer-silent'
                 : p.reminder
                   ? 'prayer-reminder'
-                  : useAdhan ? 'prayer-adhan' : 'prayer',
+                  : useAdhan && p.voice ? `prayer-adhan-${p.voice.id}` : 'prayer',
             }
           : {}),
       },
@@ -473,8 +471,10 @@ export function prayerNotificationSignature(settings: Settings, place: ScheduleP
     method: settings.method, madhab: settings.madhab,
     highLatitude: settings.highLatitude, adjustments: settings.adjustments,
     alerts: settings.prayerAlerts, pre: settings.preReminderMinutes,
-    sounds: (settings as Settings & SoundSettings).prayerSounds ?? null,
-    adhanEnabled: (settings as Settings & SoundSettings).adhanEnabled ?? null,
+    sounds: settings.prayerSounds ?? null,
+    adhanEnabled: settings.adhanEnabled ?? null,
+    adhanVoice: settings.adhanVoice ?? null,
+    adhanFajrVoice: settings.adhanFajrVoice ?? null,
     liveActivity: liveActivityEnabled(settings),
     // Notification bodies embed formatted times: a 12h/24h switch must
     // rebuild them, or reminders keep the old format for up to a day.

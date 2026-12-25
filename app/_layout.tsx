@@ -14,6 +14,7 @@ import { AuthProvider, useAuth } from '../src/auth';
 import { AuthRouter } from '../src/AuthRouter';
 import { recordAppOpen, shouldShowWhatsNew } from '../src/firstrun';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import * as Notifications from 'expo-notifications';
 
 /**
  * Root navigator: a Stack. The tab bar is one screen of it — the
@@ -33,6 +34,30 @@ export const unstable_settings = { anchor: '(tabs)' };
 
 function RootStack() {
   const { colors, settings } = useStore();
+  const router = useRouter();
+  // Tapping a prayer alert opens the full adhan in-app. This is the
+  // honest full-length path on every platform: the alert itself can
+  // only carry a ≤30s sound (and in Expo Go, only the system tone).
+  useEffect(() => {
+    const open = (data: Record<string, unknown> | undefined) => {
+      if (data?.adhan === true) {
+        router.push({
+          pathname: '/adhan',
+          params: {
+            autoplay: '1',
+            voice: typeof data.voice === 'string' ? data.voice : '',
+            prayer: typeof data.prayer === 'string' ? data.prayer : '',
+          },
+        });
+      }
+    };
+    Notifications.getLastNotificationResponseAsync()
+      .then(r => open(r?.notification.request.content.data as Record<string, unknown>))
+      .catch(() => {});
+    const sub = Notifications.addNotificationResponseReceivedListener(r =>
+      open(r.notification.request.content.data as Record<string, unknown>));
+    return () => sub.remove();
+  }, [router]);
   return (
     <>
       <StatusBar style={settings.theme === 'dark' ? 'light' : 'dark'} />
@@ -78,6 +103,7 @@ function RootStack() {
         <Stack.Screen name="kids" options={{ title: 'Kids' }} />
         <Stack.Screen name="places" options={{ title: 'Mosques & Halal' }} />
         <Stack.Screen name="reminders" options={{ title: 'My Reminders' }} />
+        <Stack.Screen name="adhan" options={{ title: 'Adhan' }} />
         <Stack.Screen name="practice" options={{ title: 'Practise' }} />
         <Stack.Screen name="reciters" options={{ title: 'Reciters' }} />
         <Stack.Screen name="legal" options={{ title: 'Legal' }} />

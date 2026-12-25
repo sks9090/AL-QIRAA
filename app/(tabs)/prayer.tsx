@@ -854,6 +854,11 @@ export default function Prayer() {
               <Row icon="bell.badge.fill" title="My reminders"
                 subtitle="Your own reminders — by clock or by prayer"
                 onPress={() => router.push('/reminders')} />
+              <Row icon="speaker.wave.2.fill" title="Adhan"
+                subtitle={settings.adhanEnabled
+                  ? 'Voice, Fajr voice, volume and each prayer'
+                  : 'Off — tap to choose a voice'}
+                onPress={() => router.push('/adhan')} />
               <Row icon="mappin.and.ellipse" title={placeLabel}
                 subtitle={`${methodLabel} · change in More`} last
                 onPress={() => router.push('/more')} />
@@ -864,7 +869,7 @@ export default function Prayer() {
               </Text>
             )}
             <Text maxFontSizeMultiplier={1.6} style={[s.note, { color: colors.muted }]}>
-              Reminders use your phone's default notification sound.
+              Pre-prayer reminders use your phone's tone; the adhan sounds at the prayer itself.
             </Text>
           </FadeIn>
 

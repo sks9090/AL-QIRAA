@@ -719,6 +719,10 @@ export default function More() {
           <Row icon="bell.badge.fill" title="My reminders"
             subtitle="Your own reminders — by clock or by prayer"
             onPress={() => router.push('/reminders')} />
+          <Row icon="speaker.wave.2.fill" title="Adhan"
+            subtitle="Voice, Fajr voice, volume and each prayer"
+            value={settings.adhanEnabled ? 'On' : 'Off'}
+            onPress={() => router.push('/adhan')} />
           <Row icon="bell.fill" title="Notifications & prayer settings" last
             subtitle="Alerts, Asr madhab, time format and adjustments"
             value={settings.notifications ? 'On' : 'Off'}

@@ -51,6 +51,7 @@ devices — never as a gate.
 | 🌙 **Ramadan Mode** | Countdown, suhoor/iftar times for your saved place and its timezone, taraweeh tracker and khatmah pace. |
 | 🧒 **Kids Mode** | Arabic letters, short surahs with real recitation, duas, stars and badges. |
 | 🕌 **Mosque & Halal Finder** | Nearby mosques and halal places around your saved place (GPS or any city worldwide), distance-sorted with directions. |
+| 🔊 **Adhan** | **5 licence-safe voices** — Madinah (Prophet's Mosque), Makkah (Masjid al-Haram), Beautiful Adhan, Aaqib Azeez and a Fajr dawn voice with “as-salatu khayrun min an-nawm”. Choose your voice, a separate Fajr voice, volume, and on/off per prayer; hear the full adhan in-app, tap a prayer alert to play it all. |
 | 🔔 **My Reminders** | Your own reminders by clock or by prayer (“10 min before Fajr”, “after Maghrib”) — adhkar, Quran goal, Al-Kahf on Fridays — daily, weekdays or weekly, real local notifications that reschedule when you travel. |
 | 🕌 **Mushaf Mode** | Read page by page through the true 604-page Madani mushaf — swipe right to turn the page, exactly like holding the book. |
 | 🔊 **41 Reciters · 46 Voices** | Mishary Alafasy, Yasser Ad-Dosari, Abdurrahman As-Sudais, Mahmoud Al-Husary, Abdul Basit and many more — one entry per reciter (Murattal / Mujawwad / Muallim styles inside the entry, never duplicates), searchable, every voice verified streaming, with previews. 25 reciters carry a real licence-safe portrait; the rest have unique designed artwork, because no freely-shareable portrait of them exists. Play a single ayah or the whole surah continuously. |
@@ -111,7 +112,7 @@ guest. To enable them, copy your own public keys into a local `.env`
 | Framework | Expo SDK 58 · React Native 0.88 · React 19.3 |
 | Language | TypeScript (strict) |
 | Navigation | expo-router with true native tabs & headers |
-| Audio | expo-audio (per-ayah & whole-surah recitation) |
+| Audio | expo-audio (per-ayah & whole-surah recitation, bundled adhan voices) |
 | Prayer calculation | On-device (`adhan`), 23 methods, place-timezone aware |
 | Storage | MMKV (fast, memory-mapped) in store builds · secure keychain for sessions · on-device file downloads |
 | Motion & lists | Reanimated worklets (UI-thread animation) · FlashList row recycling · gesture handler · Android-tuned: flat card surfaces, isolated Ask composer, keyboard-flush layout on iOS and Android (regression-checked) |
@@ -129,7 +130,7 @@ from free public sources, cached on-device — see the in-app
 
 - [ ] AI recitation checking in a dev build (practice mode ships today)
 - [ ] Home-screen widgets & Live Activity (prepared; needs dev build)
-- [ ] Full adhan sound with lock-screen controls (prepared; needs dev build)
+- [x] Adhan voices (5 licence-safe recordings; alert plays the opening in store builds, full adhan in-app)
 - [ ] App Store & Google Play release
 
 Every roadmap item follows the same rule: **if it would cost the user — or

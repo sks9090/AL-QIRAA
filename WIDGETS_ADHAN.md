@@ -8,7 +8,7 @@ and `@expo/ui` are MIT-licensed Expo packages, no paid service, no server.
 | Feature | Expo Go (today) | Development / store build |
 | --- | --- | --- |
 | Prayer notifications (per-prayer off/silent/sound, pre-reminder) | ✅ works | ✅ works |
-| Adhan as the notification sound | ❌ default tone (Expo Go cannot bundle custom sounds) | ⚠️ wired, needs the recording dropped in (below) |
+| Adhan as the notification sound | ❌ default tone (Expo Go cannot bundle custom sounds); tap alert → full adhan in-app | ✅ 5 licence-safe voices bundled, ≤29.5s opening per voice |
 | Full-length adhan auto-playing at prayer time | ❌ | ❌ on iOS (Apple forbids it — see below); notification plays ≤30s |
 | Lock Screen widget (iOS accessory circular/rectangular/inline) | ❌ | ✅ code + config ready, needs first dev build to see it |
 | Home-screen widget (iOS small/medium, Android) | ❌ | ✅ code + config ready |
@@ -76,10 +76,18 @@ has never been seen rendered — that needs Zakaria's build (steps below).
 
 ## Adhan audio: licence status (read this before bundling anything)
 
-**No adhan recording is bundled.** The code is wired for
-`assets/adhan.wav` (`ADHAN_BUNDLED = false` in `src/notifications.ts`)
-and gracefully uses the system default tone until the file exists —
-referencing a missing sound would silence Android prayer alerts.
+**Update (v30): five licence-safe recordings ARE bundled** in
+`assets/adhan/` (full MP3 + ≤29.5s notification WAV per voice),
+catalogued with credits in `src/adhan.ts`, listed in the
+expo-notifications plugin `sounds`, `ADHAN_BUNDLED = true`.
+Voices: Madinah (ejaz215, CC BY 3.0), Makkah (Seyfula Islam,
+CC BY 3.0), Beautiful Adhan (Adam-synagda, CC0), Aaqib Azeez
+(Atcovi, CC0), Fajr Malmö (Islamic Center Malmö / Besim Azemi,
+CC BY 3.0) — all verified on their Wikimedia Commons file pages
+2026-12-25, trimmed and loudness-matched. Settings live in
+`app/adhan.tsx` (voice, Fajr voice, per-prayer on/off, volume,
+full preview); Android uses one notification channel per voice.
+The research notes below are kept for provenance.
 
 Licence-clear candidates were verified on the primary source
 (Freesound, checked 2026-12-25), both **CC0 1.0** (public domain

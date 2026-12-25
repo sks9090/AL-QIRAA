@@ -281,6 +281,15 @@ export type WhatsNewRelease = {
  */
 export const WHATS_NEW_RELEASES: WhatsNewRelease[] = [
   {
+    version: '2.16.0',
+    title: "What's New",
+    intro: 'The adhan, at last.',
+    items: [
+      { icon: 'speaker.wave.2.fill', title: 'Real adhan voices', body: 'Madinah, Makkah, Beautiful Adhan, Aaqib Azeez and a Fajr dawn voice — choose yours in Prayer → Adhan, hear the full adhan, set volume, and switch each prayer on or off. Fajr can have its own voice.' },
+      { icon: 'bell.fill', title: 'Tap the alert, hear it all', body: 'Phones limit alert sounds to 30 seconds, so the alert plays the opening — tap it and the full adhan plays in the app. In Expo Go the alert uses your phone tone for now; the store version sounds the adhan itself.' },
+    ],
+  },
+  {
     version: '2.15.0',
     title: "What's New",
     intro: 'Ask, without the gap — on iPhone too.',
