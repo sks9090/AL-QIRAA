@@ -257,7 +257,7 @@ export default function ProfileScreen() {
       </View>
 
       <Group style={{ marginTop: space.xl }}>
-        <Row icon="person.crop.circle.badge.pencil" title="Edit Profile" last
+        <Row icon="square.and.pencil" title="Edit Profile" last
           subtitle="Name, photo, bio and reading goal"
           onPress={() => router.push('/edit-profile')} />
       </Group>

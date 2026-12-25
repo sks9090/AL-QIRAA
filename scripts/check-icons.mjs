@@ -75,6 +75,23 @@ for (const [name, file] of used) {
   if (!map.has(name)) errors.push(`${file}: icon '${name}' has no Android mapping in src/icons.ts`);
 }
 
+// SF names must be real SF Symbols — an invented name (e.g.
+// person.crop.circle.badge.pencil) renders a blank tile on iOS
+// even though its Android mapping is fine.
+let sfCatalog = null;
+try {
+  const dts = readFileSync(join(root,
+    'node_modules/sf-symbols-typescript/dist/index.d.ts'), 'utf8');
+  sfCatalog = new Set([...dts.matchAll(/\|\s*'([a-z0-9.]+)'/g)].map(m => m[1]));
+} catch { /* package absent — skip */ }
+if (sfCatalog && sfCatalog.size > 1000) {
+  for (const name of map.keys()) {
+    if (!sfCatalog.has(name)) {
+      errors.push(`src/icons.ts: '${name}' is not a real SF Symbol (blank on iOS)`);
+    }
+  }
+}
+
 if (errors.length) {
   console.error('check:icons FAILED');
   for (const e of errors) console.error(' -', e);

@@ -106,7 +106,7 @@ export const ANDROID_SYMBOL: Record<string, AndroidSymbol> = {
   'person.crop.circle': 'account_circle',
   'person.crop.circle.fill': 'account_circle',
   'person.crop.circle.badge.plus': 'person_add',
-  'person.crop.circle.badge.pencil': 'manage_accounts',
+  'square.and.pencil': 'edit_note',
   'person.crop.circle.badge.clock': 'account_circle',
   'lock.shield': 'shield',
   'lock.shield.fill': 'shield',

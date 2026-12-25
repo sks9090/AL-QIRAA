@@ -23,7 +23,7 @@
  * no-ops in Expo Go.
  */
 import { Platform } from 'react-native';
-import Constants, { ExecutionEnvironment } from 'expo-constants';
+import { IS_REAL_BUILD } from './buildEnv';
 import * as Notifications from 'expo-notifications';
 import { syncPrayerWidget, type PrayerTimelineEntry } from '../widgets/syncPrayerWidget';
 import { fetchPrayerMonthByCity } from './api';
@@ -53,8 +53,6 @@ export type PrayerSoundMode = 'adhan' | 'default';
 /** Licence-safe adhan recordings are bundled (src/adhan.ts). */
 export const ADHAN_BUNDLED = true;
 
-const IS_REAL_BUILD = Platform.OS !== 'web'
-  && Constants.executionEnvironment !== ExecutionEnvironment.StoreClient;
 
 /** True only when the adhan can really play on this install. */
 export function adhanSoundAvailable(): boolean {

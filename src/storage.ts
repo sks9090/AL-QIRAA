@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import Constants from 'expo-constants';
+import { IS_REAL_BUILD } from './buildEnv';
 
 /**
  * Fast storage layer. In development/store builds this is MMKV
@@ -9,9 +9,6 @@ import Constants from 'expo-constants';
  * AsyncStorage values migrate into MMKV on first read, so an
  * upgrade never loses settings/bookmarks/history.
  */
-const IS_REAL_BUILD =
-  Constants.appOwnership !== 'expo' &&
-  Constants.executionEnvironment !== 'storeClient';
 
 type Mmkv = {
   getString: (k: string) => string | undefined;

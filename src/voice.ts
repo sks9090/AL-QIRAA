@@ -1,4 +1,6 @@
-import Constants, { ExecutionEnvironment } from 'expo-constants';
+import { IS_REAL_BUILD } from './buildEnv';
+
+export { IS_REAL_BUILD };
 
 /**
  * Voice input for Ask.
@@ -15,9 +17,6 @@ import Constants, { ExecutionEnvironment } from 'expo-constants';
  * or says plainly why it cannot.
  */
 
-export const IS_REAL_BUILD =
-  Constants.appOwnership !== 'expo'
-  && Constants.executionEnvironment !== ExecutionEnvironment.StoreClient;
 
 type SpeechModule = {
   requestPermissionsAsync: () => Promise<{ granted: boolean }>;

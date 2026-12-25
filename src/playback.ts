@@ -1,4 +1,3 @@
-import Constants, { ExecutionEnvironment } from 'expo-constants';
 import {
   setAudioModeAsync, setIsAudioActiveAsync,
   type AudioLockScreenOptions, type AudioMetadata, type AudioPlayer,
@@ -12,9 +11,8 @@ import {
  * NOT Expo Go before any lock-screen call is made — either one
  * reporting Expo Go suppresses it.
  */
-export const IS_REAL_BUILD =
-  Constants.appOwnership !== 'expo'
-  && Constants.executionEnvironment !== ExecutionEnvironment.StoreClient;
+export { IS_EXPO_GO, IS_REAL_BUILD } from './buildEnv';
+import { IS_REAL_BUILD } from './buildEnv';
 
 /**
  * Single-player guarantee. Exactly one audio player in the whole app
@@ -271,7 +269,7 @@ export const TAIL_OVERLAP_MS = 450;
  *  (short) ayah file rather than a streaming sliver. */
 export const RECITATION_PLAYER_OPTIONS = {
   updateInterval: 100,
-  keepAudioSessionActive: true,
+  keepAudioSessionActive: IS_REAL_BUILD,
   preferredForwardBufferDuration: 30,
 } as const;
 

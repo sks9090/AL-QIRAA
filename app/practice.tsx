@@ -175,7 +175,7 @@ export default function Practice() {
       return;
     }
     try {
-      await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: true });
+      await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: true, shouldPlayInBackground: false });
       await recorder.prepareToRecordAsync();
       // Recording is audio too: claim it so background recitation
       // stops instead of bleeding into the take, and a later claim

@@ -281,6 +281,14 @@ export type WhatsNewRelease = {
  */
 export const WHATS_NEW_RELEASES: WhatsNewRelease[] = [
   {
+    version: '2.20.0',
+    title: "What's New",
+    intro: 'A calmer Android experience.',
+    items: [
+      { icon: 'checkmark.shield.fill', title: 'No more lock-screen error', body: 'On Android the “Failed to activate lock screen controls” message is gone for good: lock-screen and background playback now only switch on in the installed store version, where they truly exist, and recitation plays exactly as before.' },
+    ],
+  },
+  {
     version: '2.19.0',
     title: "What's New",
     intro: 'Memorise, download, share — and a more beautiful app.',

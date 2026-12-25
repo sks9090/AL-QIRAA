@@ -11,7 +11,7 @@
  * dynamic-imported and any failure is swallowed — a widget must never
  * break prayer notifications.
  */
-import Constants, { ExecutionEnvironment } from 'expo-constants';
+import { IS_REAL_BUILD } from '../src/buildEnv';
 import { requireOptionalNativeModule } from 'expo';
 import { Platform } from 'react-native';
 import type { PrayerWidgetProps } from './types';
@@ -26,9 +26,7 @@ export type PrayerTimelineEntry = {
 const LIVE_ACTIVITY_MAX_MS = 8 * 60 * 60 * 1000;
 
 export function widgetsAvailable(): boolean {
-  if (Platform.OS === 'web') return false;
-  if (Constants.executionEnvironment === ExecutionEnvironment.StoreClient) return false;
-  if (Constants.appOwnership === 'expo') return false;
+  if (!IS_REAL_BUILD) return false;
   // The decisive check: expo-widgets' entry throws at import time
   // when its native module is absent (Expo Go), and that throw is
   // logged as an error even though we catch the rejected import.

@@ -634,7 +634,7 @@ const TILE_BY_ICON: [string, TilePair][] = [
   ['arrow.down', TILE.blue], ['location', TILE.blue],
   ['mappin', TILE.red], ['bell', TILE.red], ['globe', TILE.blue],
   ['lock', TILE.slate], ['doc', TILE.blue], ['info', TILE.blue],
-  ['app.badge', TILE.violet], ['square.and.arrow.up', TILE.blue],
+  ['app.badge', TILE.violet], ['square.and.pencil', TILE.violet], ['square.and.arrow.up', TILE.blue],
   ['envelope', TILE.blue], ['person', TILE.slate],
   ['trash', TILE.red], ['play', TILE.emerald], ['pause', TILE.emerald],
   ['clock', TILE.orange], ['target', TILE.red],

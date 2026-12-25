@@ -13,6 +13,11 @@ import { AuthProvider, useAuth } from '../src/auth';
 import { recordAppOpen, shouldShowWhatsNew } from '../src/firstrun';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import * as Notifications from 'expo-notifications';
+import { installExpoGoGuards } from '../src/buildEnv';
+
+// Drop known Expo Go-only native noise (lock-screen/background
+// surfaces Expo Go does not provide) before anything can play.
+installExpoGoGuards();
 
 /**
  * Root navigator: a Stack. The tab bar is one screen of it — the
