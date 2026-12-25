@@ -6,6 +6,7 @@ import {
   AudioPlayer, createAudioPlayer, RecordingPresets, requestRecordingPermissionsAsync,
   setAudioModeAsync, useAudioRecorder, useAudioRecorderState,
 } from 'expo-audio';
+import { claimAudio, killPlayer } from '../src/playback';
 import { audioUrl, Ayah, fetchSurah, SurahMeta } from '../src/api';
 import {
   formatClock, normalizeArabicWord, SelfMark, selfCheckSummary, splitWords,
@@ -123,6 +124,7 @@ export default function Practice() {
       }
       if (status.didJustFinish) { setReciterPlaying(false); setFollowWord(null); }
     });
+    claimAudio(() => killPlayer(player));
     player.play();
     setReciterPlaying(true);
   }, [ayah, reciterPlaying, settings.reciter, words.length]);
@@ -170,6 +172,7 @@ export default function Practice() {
       if (mineRef.current !== player) return;
       if (status.didJustFinish || status.error) setMinePlaying(false);
     });
+    claimAudio(() => killPlayer(player));
     player.play();
     setMinePlaying(true);
   }, [myUri, minePlaying]);

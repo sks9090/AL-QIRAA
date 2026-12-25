@@ -7,7 +7,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { createAudioPlayer, setAudioModeAsync, AudioPlayer } from 'expo-audio';
-import Constants, { ExecutionEnvironment } from 'expo-constants';
+import { claimAudio, IS_REAL_BUILD, killPlayer } from '../../src/playback';
 import { SymbolView } from 'expo-symbols';
 import androidMedium from 'expo-symbols/androidWeights/medium';
 import { symbolName } from '../../src/icons';
@@ -215,7 +215,7 @@ const AyahRow = memo(function AyahRow({
   // Mushaf-page Arabic: generous ~2.0 line-height so the vocalised
   // script breathes and lines never collide.
   const arabicStyle = [arabicText(arabicSize), {
-    color: colors.text, lineHeight: Math.round(arabicSize * 2),
+    color: colors.text, lineHeight: Math.round(arabicSize * 2), paddingHorizontal: 6,
   }];
   // Colour runs for tajweed mode; computed only when the toggle is
   // on, and memoised per ayah text so scrolling never re-derives it.
@@ -240,7 +240,7 @@ const AyahRow = memo(function AyahRow({
         s.ayah,
         { opacity: dimmed ? 0.32 : 1 },
         isPlaying
-          ? { backgroundColor: colors.primarySoft }
+          ? { backgroundColor: theme === 'dark' ? 'rgba(53,212,140,0.07)' : 'rgba(8,122,75,0.06)' }
           : tint ? { backgroundColor: tint }
           : pressed ? { backgroundColor: colors.pressed } : null,
         !isLast && {
@@ -314,7 +314,7 @@ const AyahRow = memo(function AyahRow({
                 accessibilityState={{ selected: tappedWord === i }}
                 onPress={() => { haptic('selection'); setTappedWord(tappedWord === i ? null : i); }}
                 style={i === currentWord
-                  ? { color: colors.primary, backgroundColor: colors.surface, fontWeight: '700' }
+                  ? { color: colors.gold, fontWeight: '700', textDecorationLine: 'underline', textDecorationColor: colors.gold }
                   : i === tappedWord ? { color: colors.gold } : undefined}>
                 {w.arabic}{' '}
               </Text>
@@ -478,7 +478,7 @@ const MushafPageView = memo(function MushafPageView({
                   onLongPress={() => onLongPressAyah(a)}
                   style={[
                     isPlaying
-                      ? { color: colors.primary, backgroundColor: colors.primarySoft }
+                      ? { color: colors.primary, backgroundColor: resolvedTheme === 'dark' ? 'rgba(53,212,140,0.10)' : 'rgba(8,122,75,0.08)' }
                       : note?.color
                         ? { backgroundColor: highlightTint(note.color, resolvedTheme) ?? undefined }
                         : undefined,
@@ -731,7 +731,7 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
       playsInSilentMode: true,
       // Background service cannot start in Expo Go on Android and
       // surfaces a native error toast; real builds only.
-      shouldPlayInBackground: Constants.executionEnvironment !== ExecutionEnvironment.StoreClient,
+      shouldPlayInBackground: IS_REAL_BUILD,
       interruptionMode: 'doNotMix',
     }).catch(() => {});
     return () => {
@@ -898,7 +898,7 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
     queueRef.current = null;
     try {
       playerRef.current?.pause();
-      if (Constants.executionEnvironment !== ExecutionEnvironment.StoreClient) {
+      if (IS_REAL_BUILD) {
         playerRef.current?.clearLockScreenControls();
       }
     } catch { /* noop */ }
@@ -934,6 +934,7 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
   }, []);
 
   const finishedPlayerRef = useRef<AudioPlayer | null>(null);
+  const lastStartRef = useRef(0);
   const startAyahRef = useRef<(queue: Queue) => void>(() => {});
   const startAyah = useCallback((queue: Queue, startPaused = false) => {
     // A repeat-gap timer from the previous queue must never fire
@@ -942,6 +943,11 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
     if (delayTimerRef.current) { clearTimeout(delayTimerRef.current); delayTimerRef.current = null; }
     pendingNextRef.current = null; waitingRef.current = false;
     const ayahNo = queue.list[queue.index];
+    // Double-tap / autoplay+manual guard: re-starting the ayah that
+    // just started would stack a second player on the same audio.
+    const nowMs = Date.now();
+    if (playingRef.current === ayahNo && nowMs - lastStartRef.current < 900) return;
+    lastStartRef.current = nowMs;
     const ayah = ayahsRef.current.find(a => a.numberInSurah === ayahNo);
     if (!ayah) { stopAudio(); return; }
     const reciter = reciterRef.current;
@@ -956,7 +962,7 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
       clearPrefetch();
       player = createAudioPlayer({ uri });
     }
-    playerRef.current?.remove();
+    killPlayer(playerRef.current);
     playerRef.current = player;
     finishedPlayerRef.current = null;
     queueRef.current = queue;
@@ -988,7 +994,7 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
       // In Expo Go on Android this native call fails with a system
       // toast ("Failed to activate lock screen controls") that JS
       // cannot catch — only activate in a real build.
-      if (Constants.executionEnvironment !== ExecutionEnvironment.StoreClient) {
+      if (IS_REAL_BUILD) {
         player.setActiveForLockScreen(true, {
         title: `${metaRef.current?.englishName ?? 'Surah'} · Ayah ${ayahNo}`,
         artist: RECITERS.find(r => r.id === reciter)?.label ?? 'ALQIRAA',
@@ -1108,6 +1114,10 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
         stopAudio();
       }
     });
+    // Single-player guarantee: claiming playback kills any other
+    // player in the app (mix player, previews, a previous reader),
+    // so recitation can never echo over itself.
+    claimAudio(() => killPlayer(player));
     player.play();
     if (startPaused) {
       // Skipping / changing reciter while paused stays paused.
@@ -1716,7 +1726,7 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
   /** THE button: one clear, prominent control that recites the whole
    *  surah start to finish. While it plays it becomes pause/resume
    *  with ayah progress and a stop control. */
-  const playWholeButton = meta ? (
+  const playWholeButton = meta && !playing ? (
     <View style={s.playWholeWrap}>
       {/* Stop sits beside, not inside, the play control: nested
           pressables can both fire (stop + pause) and confuse
@@ -2674,7 +2684,7 @@ const s = StyleSheet.create({
   },
   pagePlateMeta: { ...type.caption, fontWeight: '400', letterSpacing: 0, fontVariant: ['tabular-nums'] },
   pageBismillah: { textAlign: 'center', paddingTop: space.sm, paddingBottom: space.xs },
-  pageText: { textAlign: 'justify', writingDirection: 'rtl' },
+  pageText: { textAlign: Platform.OS === 'android' ? 'right' : 'justify', writingDirection: 'rtl', paddingHorizontal: 6 },
   pageEnd: { ...type.footnote, fontWeight: '600', textAlign: 'center', marginTop: space.xl },
   pageFoot: { alignItems: 'center', paddingTop: space.sm },
   pageFootText: { ...type.caption, fontWeight: '600', fontVariant: ['tabular-nums'] },
@@ -2736,7 +2746,7 @@ const s = StyleSheet.create({
     width: 44, height: 44, borderRadius: radius.pill,
     alignItems: 'center', justifyContent: 'center',
   },
-  ayah: { paddingVertical: space.xl, paddingHorizontal: space.gutter },
+  ayah: { paddingVertical: space.xl, paddingHorizontal: space.gutter + 2 },
   playingAccent: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 3 },
   ayahHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginBottom: space.sm },
   // Gold-ring verse medallion, like the marker printed in a mushaf.

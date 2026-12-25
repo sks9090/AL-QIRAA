@@ -6,7 +6,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
-import Constants, { ExecutionEnvironment } from 'expo-constants';
+import { claimAudio, IS_REAL_BUILD, killPlayer } from '../src/playback';
 import Svg, { Circle, Defs, LinearGradient as SvgGradient, Mask, Path, Rect, Stop } from 'react-native-svg';
 import { audioUrl, fetchSurahs } from '../src/api';
 import { friendlyMessage } from '../src/net';
@@ -227,7 +227,7 @@ export default function NowPlaying() {
     if (watchdogRef.current) { clearTimeout(watchdogRef.current); watchdogRef.current = null; }
     try {
       playerRef.current?.pause();
-      if (Constants.executionEnvironment !== ExecutionEnvironment.StoreClient) {
+      if (IS_REAL_BUILD) {
         playerRef.current?.clearLockScreenControls();
       }
     } catch { /* already gone */ }
@@ -272,7 +272,7 @@ export default function NowPlaying() {
       prefetchRef.current = null;
       player = createAudioPlayer({ uri });
     }
-    playerRef.current?.remove();
+    killPlayer(playerRef.current);
     playerRef.current = player;
     finishedPlayerRef.current = null;
     setItemIndex(i);
@@ -291,7 +291,7 @@ export default function NowPlaying() {
     }, 15000);
 
     try {
-      if (Constants.executionEnvironment !== ExecutionEnvironment.StoreClient) {
+      if (IS_REAL_BUILD) {
         player.setActiveForLockScreen(true, {
           title: `${target.name} · Ayah ${clampedAyah}`,
           artist: RECITERS.find(r => r.id === reciterId)?.label ?? 'ALQIRAA',
@@ -339,6 +339,7 @@ export default function NowPlaying() {
         setProgress(p => ({ current: p.duration, duration: p.duration }));
       }
     });
+    claimAudio(() => killPlayer(player));
     try { player.play(); } catch (e) { failCalmly(e); }
   }, [failCalmly, mix?.title, nextPosition, recordAyahsRead, stopPlayer]);
   startAtRef.current = startAt;
@@ -350,7 +351,7 @@ export default function NowPlaying() {
     setAudioModeAsync({
       playsInSilentMode: true,
       shouldPlayInBackground:
-        Constants.executionEnvironment !== ExecutionEnvironment.StoreClient,
+        IS_REAL_BUILD,
       interruptionMode: 'doNotMix',
     }).catch(() => {});
     if (!startedRef.current && queue.length > 0) {

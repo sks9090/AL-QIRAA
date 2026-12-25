@@ -380,12 +380,17 @@ const CompassDial = memo(function CompassDial({ theme, qibla, aligned }: {
       {/* Kaaba marker at its true bearing on the dial */}
       {kaabaPos && kaabaTip && kaabaL && kaabaR && (
         <G>
-          {aligned && <Circle cx={kaabaPos.x} cy={kaabaPos.y} r={27} fill={theme.medallionRing} opacity={0.28} />}
+          {/* Gold arrow, centre to Kaaba: the one line that matters.
+              Turn until it points straight up, under the needle. */}
+          <Line x1={C} y1={C} x2={kaabaPos.x} y2={kaabaPos.y}
+            stroke={theme.medallionRing} strokeWidth={aligned ? 5 : 4}
+            strokeLinecap="round" opacity={0.95} />
+          {aligned && <Circle cx={kaabaPos.x} cy={kaabaPos.y} r={32} fill={theme.medallionRing} opacity={0.3} />}
           <Polygon points={`${kaabaTip.x},${kaabaTip.y} ${kaabaL.x},${kaabaL.y} ${kaabaR.x},${kaabaR.y}`}
             fill={theme.medallionRing} />
-          <Circle cx={kaabaPos.x} cy={kaabaPos.y} r={19}
-            fill={theme.medallion} stroke={theme.medallionRing} strokeWidth={aligned ? 3 : 2} />
-          <KaabaGlyph x={kaabaPos.x} y={kaabaPos.y - 1} scale={0.95} />
+          <Circle cx={kaabaPos.x} cy={kaabaPos.y} r={23}
+            fill={theme.medallion} stroke={theme.medallionRing} strokeWidth={aligned ? 3.5 : 2.5} />
+          <KaabaGlyph x={kaabaPos.x} y={kaabaPos.y - 1} scale={1.15} />
         </G>
       )}
     </Svg>
@@ -678,12 +683,38 @@ export const QiblaCompass = memo(function QiblaCompass({ qibla, city, active, co
     && Number.isFinite(coords.longitude)
     && Math.abs(coords.latitude) <= 90 && Math.abs(coords.longitude) <= 180
     ? distanceKm(coords) : null;
+  // Signed degrees to turn: positive = turn right (clockwise).
+  const turnDeg = live && headingLabel !== null && qiblaDeg !== null
+    ? Math.round((((qiblaDeg - headingLabel) + 540) % 360) - 180) : null;
   const distLabel = dist === null || !Number.isFinite(dist) ? '—'
     : dist >= 100 ? `${Math.round(dist).toLocaleString('en-GB')} km`
     : `${dist.toFixed(1)} km`;
 
   return (
     <Card style={s.compassCard}>
+      {aligned ? (
+        <View style={[s.guidePill, { backgroundColor: colors.primary }]}>
+          <Icon name="checkmark.circle.fill" size={22} color={colors.onPrimary} />
+          <Text style={[s.guideText, { color: colors.onPrimary }]}>You are facing the Qibla</Text>
+        </View>
+      ) : turnDeg !== null && turnDeg !== 0 ? (
+        <View style={[s.guidePill, { backgroundColor: colors.primarySoft }]}>
+          <Icon name={turnDeg > 0 ? 'arrow.clockwise' : 'arrow.counterclockwise'}
+            size={22} color={colors.primary} weight="bold" />
+          <Text style={[s.guideText, { color: colors.primary }]}>
+            Turn {turnDeg > 0 ? 'right' : 'left'} {Math.abs(turnDeg)}°
+          </Text>
+        </View>
+      ) : (
+        <View style={[s.guidePill, { backgroundColor: colors.surface2 }]}>
+          <Icon name="location.north.line.fill" size={20} color={colors.muted} />
+          <Text style={[s.guideText, { color: colors.text }]}>
+            {qiblaDeg !== null
+              ? `Qibla is ${roundDeg(qiblaDeg)}° ${point16(qiblaDeg)} from North`
+              : 'Finding the Qibla…'}
+          </Text>
+        </View>
+      )}
       <View style={[s.dialWrap, { width: dialSize, height: dialSize }]}
         accessibilityLabel={qiblaDeg !== null
           ? `Qibla compass. Qibla is ${roundDeg(qiblaDeg)} degrees ${point16(qiblaDeg)} from north${aligned ? '. You are facing the Qibla' : ''}.`
@@ -720,13 +751,15 @@ export const QiblaCompass = memo(function QiblaCompass({ qibla, city, active, co
           {qiblaDeg !== null ? `${roundDeg(qiblaDeg)}° ${point16(qiblaDeg)} from North` : 'Calculating direction…'}
         </Text>
       )}
-      {active && !live && qiblaDeg !== null && (
+      {active && qiblaDeg !== null && (!live || lowAccuracy) && (
         <View style={[s.calibratePill, { backgroundColor: colors.surface2 }]}>
           <Icon name="location.north.line.fill" size={14} color={colors.muted} />
           <Text style={[s.calibrateText, { color: colors.muted }]}>
             {unavailable
               ? 'No compass sensor on this phone — use the bearing above with a compass app'
-              : 'Compass starting — hold the phone flat and move it in a figure eight to calibrate'}
+              : lowAccuracy
+                ? 'Compass needs calibrating — hold the phone flat and move it in a figure eight, away from metal'
+                : 'Compass starting — hold the phone flat and move it in a figure eight to calibrate'}
           </Text>
         </View>
       )}
@@ -798,6 +831,12 @@ const s = StyleSheet.create({
     marginHorizontal: space.gutter, alignItems: 'center',
     paddingHorizontal: space.xl, paddingVertical: space.xxl, borderRadius: radius.xl,
   },
+  guidePill: {
+    flexDirection: 'row', alignItems: 'center', gap: space.sm,
+    borderRadius: radius.pill, paddingHorizontal: space.xl, paddingVertical: 10,
+    minHeight: 48, marginBottom: space.lg,
+  },
+  guideText: { fontSize: 19, lineHeight: 24, fontWeight: '700', fontVariant: ['tabular-nums'] },
   dialWrap: { alignItems: 'center', justifyContent: 'center' },
   glowRing: {
     position: 'absolute', borderWidth: 3,

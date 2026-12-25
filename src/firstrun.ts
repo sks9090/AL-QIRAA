@@ -285,6 +285,7 @@ export const WHATS_NEW_RELEASES: WhatsNewRelease[] = [
     title: "What's New",
     intro: 'Calmer, cleaner.',
     items: [
+      { icon: 'location.north.line.fill', title: 'Qibla that guides you', body: 'A clear gold arrow to the Kaaba and simple instructions — turn left or right, and by how much — until you are facing the Qibla.' },
       { icon: 'moon.stars.fill', title: 'A quieter prayer card', body: 'No more cartoon sun. The prayer card is now simply the sky itself — dawn, day, dusk and night light that shifts with the time, with the next prayer front and centre.' },
     ],
   },

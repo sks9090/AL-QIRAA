@@ -9,6 +9,7 @@ import { useRouter } from 'expo-router';
 import * as Location from 'expo-location';
 import * as Notifications from 'expo-notifications';
 import { createAudioPlayer, type AudioPlayer } from 'expo-audio';
+import { claimAudio, killPlayer } from './playback';
 import { audioUrl } from './api';
 import { withTimeout } from './net';
 import { markWhatsNewSeen, openAppSettings } from './firstrun';
@@ -238,6 +239,7 @@ export function Onboarding({ enabled = true }: { enabled?: boolean }) {
       setTimeout(() => {
         if (playerRef.current === player) stopPreview();
       }, 30000);
+      claimAudio(() => killPlayer(player));
       player.play();
     } catch {
       setPlayingReciter(null);

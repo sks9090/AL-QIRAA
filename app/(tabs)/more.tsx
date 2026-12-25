@@ -5,6 +5,7 @@ import {
 import { useRouter } from 'expo-router';
 import Constants from 'expo-constants';
 import * as Location from 'expo-location';
+import { claimAudio, killPlayer } from '../../src/playback';
 import { withTimeout } from '../../src/net';
 import * as StoreReview from 'expo-store-review';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -168,6 +169,7 @@ export default function More() {
       const player = createAudioPlayer({ uri: audioUrl(id, 1) });
       previewPlayerRef.current = player;
       setPreviewingReciter(id);
+      claimAudio(() => killPlayer(player));
       player.play();
       setTimeout(() => { if (previewPlayerRef.current === player) stopPreview(); }, 30000);
     } catch { setPreviewingReciter(null); }

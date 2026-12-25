@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
+import { claimAudio, killPlayer } from '../src/playback';
 import { useStore } from '../src/store';
 import { reciterBitrate } from '../src/reciters';
 import {
@@ -320,6 +321,7 @@ export default function Kids() {
       }
       if (status.didJustFinish) stopAudio();
     });
+    claimAudio(() => killPlayer(player));
     player.play();
   }, [playing, paused, settings.reciter, stopAudio]);
 

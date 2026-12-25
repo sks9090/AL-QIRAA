@@ -651,8 +651,8 @@ export default function Prayer() {
   const updateCompassActive = useCallback(() => {
     const y = compassY.current;
     const visible = focusedRef.current && y !== null && viewportH.current > 0
-      && y < scrollY.current + viewportH.current + 280
-      && y + 480 > scrollY.current - 280;
+      && y < scrollY.current + viewportH.current + 700
+      && y + 700 > scrollY.current - 700;
     if (visible !== compassActiveRef.current) {
       compassActiveRef.current = visible;
       setCompassActive(visible);
