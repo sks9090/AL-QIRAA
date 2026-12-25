@@ -107,7 +107,7 @@ export default function Adhan() {
         listenedRef.current.add(player);
         player.addListener('playbackStatusUpdate', (status: any) => {
           if (playerRef.current !== player) return;
-          if (typeof status.currentTime === 'number') setElapsed(status.currentTime);
+          if (typeof status.currentTime === 'number') setElapsed(prev => (Math.floor(prev) === Math.floor(status.currentTime!) ? prev : status.currentTime!));
           if (status.didJustFinish || status.error) stop();
         });
       }

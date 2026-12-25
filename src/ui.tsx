@@ -969,11 +969,19 @@ const RECITER_GRADIENTS: [string, string][] = [
   ['#7C2D12', '#EA8C55'], ['#312E81', '#6366F1'], ['#713F12', '#EAB308'],
   ['#064E3B', '#10B981'],
 ];
+/* v32: portraits display at <=96px but Wikimedia originals run to
+ * hundreds of KB. The 250px thumbnail (verified 200 for all 25) is
+ * ~24x smaller on the wire and in decode; original stays as fallback. */
+function reciterThumb(photo: string): string {
+  const m = photo.match(/^(https:\/\/upload\.wikimedia\.org\/wikipedia\/commons)\/([0-9a-f]\/[0-9a-f]{2})\/(.+)$/);
+  return m ? `${m[1]}/thumb/${m[2]}/${m[3]}/250px-${m[3]}` : photo;
+}
 export const ReciterAvatar = memo(function ReciterAvatar({ id, label, arabic, size = 40, photo }: {
   id?: string; label: string; arabic?: string; size?: number; photo?: string;
 }) {
   const colors = useColors();
   const [broken, setBroken] = useState(false);
+  const [thumbBroken, setThumbBroken] = useState(false);
   const seedStr = id ?? `${label}|${arabic ?? ''}`;
   let hash = 2166136261;
   for (const ch of seedStr) { hash ^= ch.charCodeAt(0); hash = Math.imul(hash, 16777619) >>> 0; }
@@ -985,8 +993,9 @@ export const ReciterAvatar = memo(function ReciterAvatar({ id, label, arabic, si
   const arabicInitial = (arabic ?? '').replace(/^ال/, '').charAt(0);
   if (photo && !broken) {
     return (
-      <ExpoImage source={{ uri: photo }} accessible={false} cachePolicy="memory-disk"
-        onError={() => setBroken(true)} contentFit="cover" contentPosition={{ top: '6%', left: '50%' }}
+      <ExpoImage source={{ uri: thumbBroken ? photo : reciterThumb(photo) }} accessible={false} cachePolicy="memory-disk"
+        recyclingKey={id ?? label}
+        onError={() => (thumbBroken ? setBroken(true) : setThumbBroken(true))} contentFit="cover" contentPosition={{ top: '6%', left: '50%' }}
         style={{
           width: size, height: size, borderRadius: size / 2,
           borderWidth: 1.5, borderColor: colors.gold, backgroundColor: g1,

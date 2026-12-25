@@ -48,6 +48,11 @@ type Colors = ReturnType<typeof useStore>['colors'];
 /** One prayer in the hero strip. Primitives + stable theme colours
  *  only, so verse/hadith arriving (or the next-prayer tick) never
  *  re-renders cells whose name/time/state did not change. */
+/* v32: precomputed once — was sort+filter+findIndex on every render. */
+const HOME_RECITER_RAIL = [...RECITERS]
+  .sort((a, b) => Number(!!b.photo) - Number(!!a.photo))
+  .filter((r, i, a) => a.findIndex(x => x.label === r.label) === i)
+  .slice(0, 14);
 const PrayerStripCell = memo(function PrayerStripCell({ name, label, time, isNext, past, colors }: {
   name: string; label: string; time: string; isNext: boolean; past: boolean; colors: Colors;
 }) {
@@ -445,7 +450,7 @@ export default function Home() {
       <SectionHeader title="Voices you love" action="All 41" onAction={() => router.push('/reciters')} />
       <ScrollView horizontal showsHorizontalScrollIndicator={false}
         contentContainerStyle={s.voiceRail}>
-        {[...RECITERS].sort((a, b) => Number(!!b.photo) - Number(!!a.photo)).filter((r, i, a) => a.findIndex(x => x.label === r.label) === i).slice(0, 14).map(r => {
+        {HOME_RECITER_RAIL.map(r => {
           const active = r.id === settings.reciter;
           return (
             <PressScale key={r.id} haptic="selection" selected={active} role="radio"
