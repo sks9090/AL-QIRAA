@@ -281,6 +281,15 @@ export type WhatsNewRelease = {
  */
 export const WHATS_NEW_RELEASES: WhatsNewRelease[] = [
   {
+    version: '2.14.0',
+    title: "What's New",
+    intro: 'Faster on Android. Ask, without the gap.',
+    items: [
+      { icon: 'bolt.fill', title: 'Android, much smoother', body: 'Scrolling, lists and the qibla compass are lighter on Android, and typing in Ask no longer lags behind your fingers.' },
+      { icon: 'text.bubble.fill', title: 'Ask sits where it should', body: 'The message box now rests right above the tabs, and right above the keyboard while you type — no more big empty gap underneath it.' },
+    ],
+  },
+  {
     version: '2.13.0',
     title: "What's New",
     intro: 'Accurate wherever you are. Reminders that are yours.',

@@ -114,7 +114,7 @@ guest. To enable them, copy your own public keys into a local `.env`
 | Audio | expo-audio (per-ayah & whole-surah recitation) |
 | Prayer calculation | On-device (`adhan`), 23 methods, place-timezone aware |
 | Storage | MMKV (fast, memory-mapped) in store builds · secure keychain for sessions · on-device file downloads |
-| Motion & lists | Reanimated worklets (UI-thread animation) · FlashList row recycling · gesture handler |
+| Motion & lists | Reanimated worklets (UI-thread animation) · FlashList row recycling · gesture handler · Android-tuned: flat card surfaces, isolated Ask composer, keyboard-flush layout |
 | Quality | Strict TypeScript · ESLint · route/icon/decor/Qibla checks · GitHub Actions CI |
 | Optional backend | Supabase (auth + sync, row-level security) |
 | Arabic type | Scheherazade New (SIL OFL) |

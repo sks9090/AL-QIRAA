@@ -1,3 +1,5 @@
+import { Platform } from 'react-native';
+
 export const BISMILLAH = 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ';
 
 /**
@@ -62,11 +64,17 @@ export const type = {
  * ui.tsx); the border is what defines the card in dark mode, where
  * shadows are invisible.
  */
+// Android elevation renders a shadow pass for EVERY elevated surface
+// on every scroll frame — with a card/group on nearly every row that
+// was a real scroll cost, and the hairline border already defines
+// the card there. So Android surfaces are flat (hero keeps a whisper
+// of lift); iOS shadow* values are untouched.
+const ANDROID = Platform.OS === 'android';
 export const shadow = {
-  card: { shadowOffset: { width: 0, height: 2 }, shadowRadius: 12, elevation: 1 },
-  hero: { shadowOffset: { width: 0, height: 8 }, shadowRadius: 20, elevation: 4 },
-  button: { shadowOffset: { width: 0, height: 4 }, shadowRadius: 12, elevation: 2 },
-  segment: { shadowOffset: { width: 0, height: 1 }, shadowRadius: 4, elevation: 1 },
+  card: { shadowOffset: { width: 0, height: 2 }, shadowRadius: 12, elevation: ANDROID ? 0 : 1 },
+  hero: { shadowOffset: { width: 0, height: 8 }, shadowRadius: 20, elevation: ANDROID ? 2 : 4 },
+  button: { shadowOffset: { width: 0, height: 4 }, shadowRadius: 12, elevation: ANDROID ? 1 : 2 },
+  segment: { shadowOffset: { width: 0, height: 1 }, shadowRadius: 4, elevation: ANDROID ? 0 : 1 },
 } as const;
 
 /** Shared motion timings so every screen moves at the same pace. */

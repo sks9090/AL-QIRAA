@@ -451,7 +451,7 @@ export default function Downloads() {
             <EmptyState icon="arrow.down.circle" title="Surah list unavailable"
               message="Downloads already on this phone still work. Reopen this screen when you are back online." />
           )}
-          initialNumToRender={12} maxToRenderPerBatch={10} windowSize={9}
+          initialNumToRender={10} maxToRenderPerBatch={6} windowSize={5}
           removeClippedSubviews updateCellsBatchingPeriod={50}
           keyboardDismissMode="on-drag"
           contentContainerStyle={{ paddingHorizontal: space.gutter, paddingBottom: insets.bottom + space.xxxl }}

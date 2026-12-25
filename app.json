@@ -6,6 +6,7 @@
         "foregroundImage": "./assets/alqiraa-adaptive-icon.png"
       },
       "package": "com.wiley.alqiraa",
+      "softwareKeyboardLayoutMode": "resize",
       "versionCode": 1,
       "permissions": [
         "POST_NOTIFICATIONS",
@@ -125,7 +126,7 @@
       "resizeMode": "contain"
     },
     "userInterfaceStyle": "automatic",
-    "version": "2.13.0",
+    "version": "2.14.0",
     "web": {
       "bundler": "metro",
       "favicon": "./assets/alqiraa-favicon.png"

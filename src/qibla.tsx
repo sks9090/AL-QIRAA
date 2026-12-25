@@ -540,10 +540,12 @@ export const QiblaCompass = memo(function QiblaCompass({ qibla, city, active, co
   // Magnetic declination (WMM2025): true = magnetic + declination.
   // Dublin -1.1, New York -12.5, Sydney +12.8 — uncorrected magnetic
   // heading points the wrong way by that much.
-  const declination = coords && Number.isFinite(coords.latitude) && Number.isFinite(coords.longitude)
-    && Math.abs(coords.latitude) <= 90 && Math.abs(coords.longitude) <= 180
-    ? (() => { try { const d = magvar(coords.latitude, coords.longitude); return Number.isFinite(d) ? d : 0; } catch { return 0; } })()
-    : 0;
+  const declination = useMemo(() => (
+    coords && Number.isFinite(coords.latitude) && Number.isFinite(coords.longitude)
+      && Math.abs(coords.latitude) <= 90 && Math.abs(coords.longitude) <= 180
+      ? (() => { try { const d = magvar(coords.latitude, coords.longitude); return Number.isFinite(d) ? d : 0; } catch { return 0; } })()
+      : 0
+  ), [coords]);
   const declinationRef = useRef(declination);
   declinationRef.current = declination;
   const themePickedRef = useRef(false);
@@ -573,7 +575,9 @@ export const QiblaCompass = memo(function QiblaCompass({ qibla, city, active, co
   // It must not keep looping while the compass is off-screen.
   useEffect(() => {
     if (!aligned || !active) { glow.setValue(0); return; }
-    if (reducedMotion) { glow.setValue(0.7); return; }
+    // Android: a breathing full-dial ring is a large-area opacity
+    // animation over the rotating dial — static glow, same signal.
+    if (reducedMotion || IS_ANDROID) { glow.setValue(0.7); return; }
     const loop = Animated.loop(Animated.sequence([
       Animated.timing(glow, { toValue: 1, duration: 800, useNativeDriver: true }),
       Animated.timing(glow, { toValue: 0.35, duration: 800, useNativeDriver: true }),

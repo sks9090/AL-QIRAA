@@ -12,6 +12,7 @@
  * break prayer notifications.
  */
 import Constants, { ExecutionEnvironment } from 'expo-constants';
+import { requireOptionalNativeModule } from 'expo';
 import { Platform } from 'react-native';
 import type { PrayerWidgetProps } from './types';
 
@@ -25,8 +26,18 @@ export type PrayerTimelineEntry = {
 const LIVE_ACTIVITY_MAX_MS = 8 * 60 * 60 * 1000;
 
 export function widgetsAvailable(): boolean {
-  return Platform.OS !== 'web'
-    && Constants.executionEnvironment !== ExecutionEnvironment.StoreClient;
+  if (Platform.OS === 'web') return false;
+  if (Constants.executionEnvironment === ExecutionEnvironment.StoreClient) return false;
+  if (Constants.appOwnership === 'expo') return false;
+  // The decisive check: expo-widgets' entry throws at import time
+  // when its native module is absent (Expo Go), and that throw is
+  // logged as an error even though we catch the rejected import.
+  // Never import the widget modules unless the native side exists.
+  try {
+    return requireOptionalNativeModule('ExpoWidgets') != null;
+  } catch {
+    return false;
+  }
 }
 
 export async function syncPrayerWidget(

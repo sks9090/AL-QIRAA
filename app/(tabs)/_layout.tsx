@@ -41,6 +41,10 @@ export default function TabsLayout() {
       blurEffect={dark ? 'systemChromeMaterialDark' : 'systemChromeMaterialLight'}
       shadowColor="transparent"
       minimizeBehavior="never"
+      // Android: the keyboard overlays the tab bar instead of lifting
+      // it, so the Ask composer (adjustResize) sits right above the
+      // keyboard while typing and right above the tabs when closed.
+      tabBarRespectsIMEInsets={false}
       tintColor={colors.primary}
       iconColor={{ default: colors.muted, selected: colors.primary }}
       labelStyle={{

@@ -797,7 +797,7 @@ export default function Quran() {
               renderItem={renderMatch}
               onEndReached={loadMoreMatches} onEndReachedThreshold={0.5}
               ListFooterComponent={renderSearchFooter}
-              initialNumToRender={10} maxToRenderPerBatch={10} windowSize={7}
+              initialNumToRender={10} maxToRenderPerBatch={6} windowSize={5}
               removeClippedSubviews updateCellsBatchingPeriod={50}
               contentContainerStyle={{ paddingBottom: space.xxl }} />
           </View>

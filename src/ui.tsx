@@ -692,15 +692,26 @@ export const IconTile = memo(function IconTile({ icon, color, size = 38, danger 
   const pair: TilePair = danger ? TILE.red
     : color ? [lighten(color, 0.24), color]
     : tilePairFor(icon);
+  const glyph = (
+    <Icon name={FILLED_ICON[icon] ?? icon} size={Math.round(size * 0.56)}
+      color="#FFFFFF" weight="bold" solid />
+  );
+  const tileStyle = {
+    width: size, height: size, borderRadius: Math.round(size * 0.32),
+    alignItems: 'center', justifyContent: 'center',
+    borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.22)',
+  } as const;
+  // Android: a LinearGradient is an extra native view + shader draw
+  // for every row of every list, paid on each scroll frame. The flat
+  // saturated colour keeps the chubby colourful tile; the gradient
+  // was a whisper. iOS keeps the gradient.
+  if (Platform.OS === 'android') {
+    return <View style={[tileStyle, { backgroundColor: pair[0] }]}>{glyph}</View>;
+  }
   return (
     <LinearGradient colors={[pair[0], pair[1]]} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }}
-      style={{
-        width: size, height: size, borderRadius: Math.round(size * 0.32),
-        alignItems: 'center', justifyContent: 'center',
-        borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.22)',
-      }}>
-      <Icon name={FILLED_ICON[icon] ?? icon} size={Math.round(size * 0.56)}
-        color="#FFFFFF" weight="bold" solid />
+      style={tileStyle}>
+      {glyph}
     </LinearGradient>
   );
 });
@@ -980,6 +991,29 @@ export const ReciterAvatar = memo(function ReciterAvatar({ id, label, arabic, si
           width: size, height: size, borderRadius: size / 2,
           borderWidth: 1.5, borderColor: colors.gold, backgroundColor: g1,
         }} />
+    );
+  }
+  // Android list rows: gradient + SVG pattern per avatar is a heavy
+  // per-row draw while scrolling the reciter list/rails. Flat jewel
+  // colour + the same initial reads the same at avatar size.
+  if (Platform.OS === 'android') {
+    return (
+      <View accessible={false} style={{
+        width: size, height: size, borderRadius: size / 2, overflow: 'hidden',
+        borderWidth: 1.5, borderColor: colors.gold, backgroundColor: g1,
+        alignItems: 'center', justifyContent: 'center',
+      }}>
+        <Text maxFontSizeMultiplier={1.1} style={{
+          color: '#FFFFFF', fontFamily: ARABIC_FONT,
+          fontSize: size * (arabicInitial ? 0.44 : 0.36), fontWeight: '700',
+          lineHeight: size * 0.52,
+        }}>{arabicInitial || initials}</Text>
+        {size >= 48 && !!arabicInitial && (
+          <Text maxFontSizeMultiplier={1.1} style={{
+            color: 'rgba(255,255,255,0.85)', fontSize: size * 0.16, fontWeight: '700', letterSpacing: 1.2, marginTop: -size * 0.06,
+          }}>{initials}</Text>
+        )}
+      </View>
     );
   }
   const rad = (angle * Math.PI) / 180;
