@@ -64,10 +64,10 @@
     "lint": "eslint app src --max-warnings=999",
     "check:decor": "node scripts/check-decor.mjs",
     "check:qibla": "node scripts/check-qibla.mjs",
-    "check:all": "npm run typecheck && node scripts/check-routes.mjs && node scripts/check-icons.mjs && node scripts/check-decor.mjs && node scripts/check-qibla.mjs && node scripts/check-reciters.mjs && node scripts/check-fuzzy.mjs",
+    "check:all": "npm run typecheck && node scripts/check-routes.mjs && node scripts/check-icons.mjs && node scripts/check-decor.mjs && node scripts/check-qibla.mjs && node scripts/check-reciters.mjs && node scripts/check-fuzzy.mjs && node scripts/check-player-bar.mjs",
     "test": "npm run check:all",
     "check:reciters": "node scripts/check-reciters.mjs",
-    "check:fuzzy": "node scripts/check-fuzzy.mjs"
+    "check:fuzzy": "node scripts/check-fuzzy.mjs && node scripts/check-player-bar.mjs"
   },
-  "version": "2.10.0"
+  "version": "2.11.0"
 }

@@ -11,7 +11,7 @@ import {
   activateLockScreen, claimAudio, deactivateLockScreen, EARLY_SWAP_SEC,
   ensurePlaybackAudioMode, forgetAudioClaims, getReaderSession, hasAudioClaim,
   isPlayerReady, killPlayer, PRELOAD_DEPTH, RECITATION_PLAYER_OPTIONS,
-  setMiniPlayer, setReaderSession, subscribeMiniPlayer, SWAP_ARM_SEC,
+  getMiniPlayer, setMiniPlayer, setReaderSession, subscribeMiniPlayer, SWAP_ARM_SEC,
   TAIL_OVERLAP_MS, tunePlayer, type ReaderSession,
 } from '../../src/playback';
 import { SymbolView } from 'expo-symbols';
@@ -592,6 +592,11 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
   const [hifz, setHifz] = useState(false);
   const [revealed, setRevealed] = useState<Set<number>>(new Set());
   const [playing, setPlaying] = useState<number | null>(null); // numberInSurah
+  // Live session owned elsewhere (e.g. minimised from Now Playing).
+  // The global mini-player never renders on this route (one bar
+  // only), so this reader's bar adopts and controls that session.
+  const [, setMiniTick] = useState(0);
+  useEffect(() => subscribeMiniPlayer(() => setMiniTick(n => n + 1)), []);
   const [paused, setPaused] = useState(false);
   const [waiting, setWaiting] = useState(false); // repeat-delay gap
   const [selected, setSelected] = useState<Ayah | null>(null);
@@ -2466,6 +2471,7 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
   // never stack. Tapping face/title opens player options
   // (speed/repeat/sleep/reciter); idle shows that as a slider
   // button instead of close, since there is nothing to stop yet.
+  const externalMini = !playing ? getMiniPlayer() : null;
   const toolbar = (
     <Animated.View
       pointerEvents={chromeHidden ? 'none' : 'auto'}
@@ -2486,19 +2492,27 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
         </View>
       )}
       <View style={s.pillRow}>
-        <Pressable onPress={() => setPlayerOpen(true)} accessibilityRole="button"
-          accessibilityLabel="Player options: speed, repeat, sleep, reciter"
+        <Pressable onPress={() => externalMini
+            ? router.push(externalMini.expandRoute as never)
+            : setPlayerOpen(true)} accessibilityRole="button"
+          accessibilityLabel={externalMini
+            ? `Now playing ${externalMini.title}. Tap to open the player.`
+            : 'Player options: speed, repeat, sleep, reciter'}
           style={({ pressed }) => [s.pillCentre, pressed && { opacity: 0.6 }]}>
-          <ReciterAvatar id={reciter?.id} label={reciterLabel}
-            arabic={reciter?.arabic} photo={reciter?.photo} size={40} />
+          <ReciterAvatar id={externalMini ? undefined : reciter?.id}
+            label={externalMini?.label ?? reciterLabel}
+            arabic={externalMini?.arabic ?? reciter?.arabic}
+            photo={externalMini?.photo ?? reciter?.photo} size={40} />
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={[s.pillTitle, { color: colors.text }]}
               numberOfLines={1} maxFontSizeMultiplier={1.4}>
-              {meta?.englishName ?? 'Surah'}
+              {externalMini?.title ?? meta?.englishName ?? 'Surah'}
             </Text>
             <Text style={[s.pillSub, { color: colors.muted }]}
               numberOfLines={1} maxFontSizeMultiplier={1.4}>
-              {playing
+              {externalMini
+                ? externalMini.subtitle
+                : playing
                 ? `${reciterLabel} · Ayah ${playing}${meta ? ` of ${meta.numberOfAyahs}` : ''}${paused ? ' · Paused' : buffering ? ' · Loading' : waiting ? ' · Gap' : ''}`
                 : `${reciterLabel} · ${meta ? `${meta.numberOfAyahs} ayahs · ` : ''}Play whole surah`}
               {speed !== 1 ? ` · ${speed}×` : ''}
@@ -2521,14 +2535,23 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
           </>
         )}
         <PressScale
-          onPress={() => playing ? togglePlayPause() : playFrom(1)}
+          onPress={() => externalMini ? externalMini.toggle()
+            : playing ? togglePlayPause() : playFrom(1)}
           haptic="light" hitSlop={8}
-          accessibilityLabel={playing ? (paused ? 'Resume' : 'Pause') : 'Play whole surah'}
+          accessibilityLabel={externalMini
+            ? (externalMini.playing ? 'Pause' : 'Play')
+            : playing ? (paused ? 'Resume' : 'Pause') : 'Play whole surah'}
           style={s.pillIconBtn}>
-          <Icon name={playing && !paused ? 'pause.fill' : 'play.fill'} size={24}
+          <Icon name={(externalMini ? externalMini.playing : playing && !paused)
+            ? 'pause.fill' : 'play.fill'} size={24}
             color={colors.primary} weight="bold" solid />
         </PressScale>
-        {playing ? (
+        {externalMini ? (
+          <PressScale onPress={externalMini.stop} haptic="selection" hitSlop={8}
+            accessibilityLabel="Stop and close player" style={s.pillIconBtn}>
+            <Icon name="xmark" size={17} color={colors.muted} weight="semibold" />
+          </PressScale>
+        ) : playing ? (
           <PressScale onPress={stopAudio} haptic="selection" hitSlop={8}
             accessibilityLabel="Stop and close player" style={s.pillIconBtn}>
             <Icon name="xmark" size={17} color={colors.muted} weight="semibold" />

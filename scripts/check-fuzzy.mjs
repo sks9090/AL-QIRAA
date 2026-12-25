@@ -35,8 +35,23 @@ for (const [q, want] of [
   const got = top(q, surahs, surahNames)?.number;
   if (got !== want) fail(`surah "${q}" -> ${got}, want ${want}`);
 }
+for (const [q, want] of [
+  ['kahff', 18], ['khamf', 18], ['yaisn', 36], ['bakara', 2],
+  ['bqara', 2], ['mariam', 19], ['mullk', 67], ['iklass', 112],
+]) {
+  checks++;
+  const got = top(q, surahs, surahNames)?.number;
+  if (got !== want) fail(`bad typo "${q}" -> ${got}, want ${want}`);
+}
+// Balanced: wild nonsense is honestly empty, never forced random.
+for (const q of ['xyzqq', 'asdfgh', 'zzzz', 'qwerty', 'hello']) {
+  checks++;
+  if (fuzzyRank(q, surahs, surahNames).length) fail(`nonsense "${q}" should match nothing`);
+}
+// Just below the floor: closest suggestions, flagged, not empty.
 checks++;
-if (top('xyzqq', surahs, surahNames)) fail('gibberish should match nothing');
+const sugg = fuzzyRank('khamf', surahs, surahNames);
+if (!sugg.length || sugg[0].item.number !== 18) fail('khamf should suggest Al-Kahf');
 checks++;
 if (didYouMean('kaf', surahs, surahNames)?.number !== 18) fail('did-you-mean kaf');
 checks++;

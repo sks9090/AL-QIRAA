@@ -124,7 +124,7 @@ export function fuzzyScore(query: string, candidate: string): number {
   }
   const d = editDistance(q, c, 4);
   if (d <= 4) best = Math.max(best, 1 - d / Math.max(q.length, c.length));
-  best = Math.max(best, sequenceRatio(q, c) * 0.92);
+  best = Math.max(best, sequenceRatio(q, c) * 0.8);
   if (q.length >= 3 && isSubsequence(q, c)) best = Math.max(best, 0.72);
   // Consonant skeleton: vowels are where transliteration varies most.
   const skel = (x: string) => x.replace(/[aeiou]/g, '');
@@ -133,14 +133,37 @@ export function fuzzyScore(query: string, candidate: string): number {
     if (qs === cs) best = Math.max(best, 0.9);
     else if (cs.startsWith(qs)) best = Math.max(best, 0.82);
   }
+  // Bigram overlap: survives swapped/dropped letters mid-word.
+  const grams = (x: string) => new Set(
+    Array.from({ length: Math.max(0, x.length - 1) }, (_, i) => x.slice(i, i + 2)));
+  const qg = grams(q); const cg = grams(c);
+  if (qg.size && cg.size) {
+    let shared = 0;
+    qg.forEach(g => { if (cg.has(g)) shared++; });
+    best = Math.max(best, (2 * shared) / (qg.size + cg.size) * 0.82);
+  }
+  // Skeleton edit distance: wrong vowels should barely matter.
+  if (qs.length >= 3 && cs.length >= 3) {
+    const sd = editDistance(qs, cs, 3);
+    if (sd <= 3) best = Math.max(best, (1 - sd / Math.max(qs.length, cs.length)) * 0.86);
+  }
   return best;
 }
 
-export interface FuzzyHit<T> { item: T; score: number; exact: boolean }
+export interface FuzzyHit<T> {
+  item: T; score: number; exact: boolean;
+  /** Weak match shown as a closest suggestion, never a dead end. */
+  suggested?: boolean;
+}
 
 /** Rank items by forgiving match. Exact/substring hits keep their
- *  natural order first; fuzzy hits follow, best first. Items below
- *  the confidence floor are dropped (short queries need more). */
+ *  natural order first; fuzzy hits follow, best first.
+ *
+ *  Balanced: a plausibly-misspelled name always lands — low floor,
+ *  and just below it the five closest come back flagged
+ *  `suggested` ("Closest matches") instead of a dead end. Wild
+ *  nonsense (xyzqq, asdfgh) scores under the suggestion floor and
+ *  honestly returns nothing; forcing random surahs would be worse. */
 export function fuzzyRank<T>(
   query: string,
   items: readonly T[],
@@ -148,30 +171,49 @@ export function fuzzyRank<T>(
 ): FuzzyHit<T>[] {
   const q = query.trim();
   if (!q) return items.map(item => ({ item, score: 1, exact: true }));
-  const floor = compact(foldSearch(q)).length <= 3 ? 0.66 : 0.55;
-  const hits: (FuzzyHit<T> & { i: number })[] = [];
-  items.forEach((item, i) => {
+  const floor = compact(foldSearch(q)).length <= 3 ? 0.55 : 0.52;
+  const scored: (FuzzyHit<T> & { i: number })[] = items.map((item, i) => {
     let score = 0;
     for (const name of namesOf(item)) {
       if (name) score = Math.max(score, fuzzyScore(q, name));
     }
-    if (score >= floor) hits.push({ item, score, exact: score >= 0.88, i });
+    return { item, score, exact: score >= 0.88, i };
   });
-  hits.sort((a, b) =>
+  const byRank = (a: FuzzyHit<T> & { i: number }, b: FuzzyHit<T> & { i: number }) =>
     Number(b.exact) - Number(a.exact)
-    || (b.exact ? a.i - b.i : b.score - a.score || a.i - b.i));
-  return hits.map(({ item, score, exact }) => ({ item, score, exact }));
+    || (b.exact ? a.i - b.i : b.score - a.score || a.i - b.i);
+  const hits = scored.filter(h => h.score >= floor).sort(byRank);
+  const closest = [...scored].sort(byRank);
+  const result = hits.length
+    ? hits
+    : closest[0] && closest[0].score >= 0.44
+      ? closest.slice(0, 5).map(h => ({ ...h, suggested: true }))
+      : [];
+  return result.map(({ item, score, exact, suggested }) =>
+    ({ item, score, exact, ...(suggested ? { suggested } : {}) }));
 }
 
-/** Best single guess for "Did you mean …?" — only when confident
- *  and not already an exact match. */
+/** Best single guess for "Did you mean …?" — the closest match
+ *  whenever the top hit is not already exact, however rough the
+ *  spelling. Null only for an exact match or no items. */
 export function didYouMean<T>(
   query: string,
   items: readonly T[],
   namesOf: (item: T) => readonly string[],
 ): T | null {
+  if (query.trim().length < 2) return null;
   const [top] = fuzzyRank(query, items, namesOf);
-  return top && !top.exact && top.score >= 0.62 ? top.item : null;
+  return top && !top.exact && top.score >= 0.44 ? top.item : null;
+}
+
+/** The closest few matches, for "Closest matches" suggestions. */
+export function closestMatches<T>(
+  query: string,
+  items: readonly T[],
+  namesOf: (item: T) => readonly string[],
+  count = 5,
+): FuzzyHit<T>[] {
+  return fuzzyRank(query, items, namesOf).slice(0, count);
 }
 
 /** Extra names people actually type for well-known surahs. */
@@ -257,5 +299,5 @@ export function fuzzyTextMatch(query: string, text: string): boolean {
   if (!qTokens.length) return false;
   const words = [...new Set(foldSearch(text).split(' ').filter(w => w.length >= 3))];
   return qTokens.every(qt =>
-    words.some(w => w.includes(qt) || fuzzyScore(qt, w) >= 0.78));
+    words.some(w => w.includes(qt) || fuzzyScore(qt, w) >= 0.68));
 }

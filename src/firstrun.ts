@@ -281,6 +281,15 @@ export type WhatsNewRelease = {
  */
 export const WHATS_NEW_RELEASES: WhatsNewRelease[] = [
   {
+    version: '2.11.0',
+    title: "What's New",
+    intro: 'One clean player bar. Search that tries harder.',
+    items: [
+      { icon: 'play.circle.fill', title: 'One player bar, everywhere', body: 'The double stacked bars in the reader are gone for good — one bar controls your recitation wherever it started, and it keeps playing when you move around. Only the X stops it.' },
+      { icon: 'magnifyingglass', title: 'Rough spelling still finds it', body: 'Search is more forgiving: type a surah badly and the closest matches appear with “Did you mean…?” instead of an empty screen.' },
+    ],
+  },
+  {
     version: '2.10.0',
     title: "What's New",
     intro: 'Search that understands you.',

@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { usePathname, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getMiniPlayer, subscribeMiniPlayer } from './playback';
+import { shouldShowMiniPlayer } from './playerBar';
 import { useStore } from './store';
 import { Icon, PressScale, ReciterAvatar } from './ui';
 import { radius, space } from './theme';
@@ -16,15 +17,11 @@ export function MiniPlayer() {
   const [, force] = useState(0);
   useEffect(() => subscribeMiniPlayer(() => force(n => n + 1)), []);
   const mini = getMiniPlayer();
-  // Single bar only: the surah reader and Now Playing each render
-  // their own player bar in this same pill style, so the global
-  // mini-player must never stack on top of either of them (it did:
-  // an Al-Mulk mini-player floated over the Ar-Room reader bar).
-  const routeSurah = pathname.startsWith('/surah/')
-    ? Number(pathname.slice('/surah/'.length)) : null;
-  const hasOwnPlayerBar = pathname === '/now-playing'
-    || (routeSurah !== null && mini?.fromReader === true && mini?.surahNo === routeSurah);
-  if (!mini || hasOwnPlayerBar) return null;
+  // Single bar only: reader + Now Playing render their own bar, so
+  // the global mini never renders there — whoever owns playback
+  // (a Now Playing session minimised into the reader stacked two
+  // bars before; the reader bar now controls that session itself).
+  if (!shouldShowMiniPlayer(pathname, mini) || !mini) return null;
   return (
     <View style={[styles.wrap, { bottom: insets.bottom + 58 }]}>
       <PressScale haptic="selection"
