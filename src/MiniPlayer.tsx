@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Text } from './TText';
 import {
-  StyleSheet, View,
+  Platform, StyleSheet, View,
 } from 'react-native';
 import { usePathname, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -9,7 +9,7 @@ import { getMiniPlayer, subscribeMiniPlayer } from './playback';
 import { shouldShowMiniPlayer } from './playerBar';
 import { useColors } from './store';
 import { Icon, PressScale, ReciterAvatar } from './ui';
-import { radius, space } from './theme';
+import { androidTabClearance, radius, space } from './theme';
 
 /** Apple Music-style mini-player floating above the tab bar. */
 export function MiniPlayer() {
@@ -27,7 +27,7 @@ export function MiniPlayer() {
   // bars before; the reader bar now controls that session itself).
   if (!shouldShowMiniPlayer(pathname, mini) || !mini) return null;
   return (
-    <View style={[styles.wrap, { bottom: insets.bottom + 58 }]}>
+    <View style={[styles.wrap, { bottom: Platform.OS === 'android' ? androidTabClearance(insets.bottom) + 8 : insets.bottom + 58 }]}>
       <PressScale haptic="selection"
         accessibilityLabel={`Now playing ${mini.title}, ${mini.subtitle}. Tap to open the player.`}
         onPress={() => { const now=Date.now(); if (now-lastTap.current<900) return; lastTap.current=now; router.push(mini.expandRoute as never); }}
@@ -62,7 +62,7 @@ const styles = StyleSheet.create({
   wrap: { position: 'absolute', left: space.md, right: space.md, zIndex: 50 },
   bar: {
     flexDirection: 'row', alignItems: 'center', gap: space.md,
-    borderRadius: radius.card, borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: Platform.OS === 'android' ? 26 : radius.card, borderWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: space.md, paddingVertical: 8, minHeight: 58,
     shadowOffset: { width: 0, height: 6 }, shadowRadius: 18,
     shadowOpacity: 0.22, elevation: 8,

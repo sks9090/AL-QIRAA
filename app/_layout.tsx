@@ -10,7 +10,7 @@ import AsyncStorage from '../src/storage';
 import { useFonts } from 'expo-font';
 import { ARABIC_FONT, ARABIC_FONT_BOLD } from '../src/theme';
 import { StoreProvider, useColors, useSettings } from '../src/store';
-import { OfflineBanner } from '../src/ui';
+import { Icon, OfflineBanner, haptic } from '../src/ui';
 import { translate } from '../src/i18n';
 import { MiniPlayer } from '../src/MiniPlayer';
 import { AuthProvider, useAuth } from '../src/auth';
@@ -45,6 +45,24 @@ const Onboarding = lazy(() =>
   import('../src/onboarding').then(m => ({ default: m.Onboarding })));
 const AuthRouter = lazy(() =>
   import('../src/AuthRouter').then(m => ({ default: m.AuthRouter })));
+
+function AndroidHeaderBack() {
+  const colors = useColors();
+  const router = useRouter();
+  if (!router.canGoBack()) return null;
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={8}
+      onPress={() => { haptic('selection'); router.back(); }}
+      style={({ pressed }) => ({
+        width: 38, height: 38, borderRadius: 19, marginLeft: 2,
+        alignItems: 'center', justifyContent: 'center',
+        backgroundColor: pressed ? colors.pressed : colors.surface,
+        borderWidth: 0.5, borderColor: colors.border, elevation: 2,
+      })}>
+      <Icon name="chevron.left" size={19} color={colors.text} weight="bold" solid />
+    </Pressable>
+  );
+}
 
 function RootStack() {
   const colors = useColors();
@@ -95,6 +113,13 @@ function RootStack() {
           // into the page.
           headerShadowVisible: true,
           headerBackButtonDisplayMode: 'minimal',
+          // v46 Android-only iPhone-style header: centred title and
+          // glass-circle chevron. iOS keeps its native back button.
+          ...(Platform.OS === 'android' ? {
+            headerTitleAlign: 'center' as const,
+            headerLeft: () => <AndroidHeaderBack />,
+            headerShadowVisible: false,
+          } : {}),
           // Zakaria: back button only — no swipe-to-go-back gesture.
           // (Mushaf page swipe is content paging, unaffected.)
           gestureEnabled: false,

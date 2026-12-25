@@ -11,3 +11,11 @@ if (!src.includes('minimizeBehavior="never"')) { console.error('minimizeBehavior
 if (/minimizeBehavior="(onScrollDown|onScrollUp|automatic)"/.test(src)) { console.error('tab bar minimising is banned'); fail++; }
 if (fail) process.exit(1);
 console.log('check-tabs: 5 tabs always visible, minimizeBehavior=never ✓');
+
+// v46 Android custom iPhone-style tabs; iOS native unchanged.
+for (const needle of ['AndroidTabBar','tabBarHideOnKeyboard: true',"Platform.OS === 'android'",'androidCapsule']) {
+  if (!src.includes(needle)) { console.error('android tabs missing', needle); fail++; }
+}
+if (/android_ripple|rippleColor=\{colors\.primarySoft\}[\s\S]*AndroidTabBar/.test(src) && src.indexOf('AndroidTabBar') < src.indexOf('rippleColor')) { console.error('android ripple'); fail++; }
+if (fail) process.exit(1);
+console.log('check-tabs: Android custom floating iPhone-style pill, iOS native ✓');

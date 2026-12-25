@@ -27,12 +27,12 @@ let fail = 0;
 const check = (cond, msg) => { if (!cond) { console.error(msg); fail++; } };
 
 // The exact three-state formula, nothing else.
-check(/paddingBottom: IS_ANDROID\s*\n?\s*\? space\.md\s*\n?\s*: keyboardUp \? space\.md : insets\.bottom \+ space\.sm,/.test(ask),
-  'ask: composer paddingBottom must be Android space.md / iOS keyboard space.md / iOS closed insets.bottom + space.sm');
+check(/paddingBottom: IS_ANDROID\s*\n?\s*\? keyboardUp \? space\.md : androidTabClearance\(insets\.bottom\) \+ space\.sm\s*\n?\s*: keyboardUp \? space\.md : insets\.bottom \+ space\.sm,/.test(ask),
+  'ask: composer paddingBottom must be Android keyboard space.md / Android closed androidTabClearance+space.sm / iOS keyboard space.md / iOS closed insets.bottom + space.sm');
 // The regression itself: a numeric tab-bar-sized pad on the inset.
 check(!/insets\.bottom \+ \d/.test(ask),
   'ask: insets.bottom + <number> double-counts the tab bar (the composer gap) — use space.sm/space.md');
-check(!/paddingBottom: [^,]*\+\s*(5\d|6\d|7\d|8\d|9\d|\d{3,})/.test(ask),
+check(!/paddingBottom: (?!.*androidTabClearance)[^,]*\+\s*(5\d|6\d|7\d|8\d|9\d|\d{3,})/.test(ask),
   'ask: composer paddingBottom must not add a tab-bar-sized constant');
 // iOS keyboard: KAV padding with no extra offset, so space.md is
 // the whole gap above the keyboard.
@@ -41,8 +41,8 @@ check(ask.includes('behavior="padding" keyboardVerticalOffset={0}'),
 check(/keyboardWillShow/.test(ask) && /keyboardWillHide/.test(ask),
   'ask: iOS keyboardUp tracking must stay (drops tab clearance while typing)');
 // Android keyboard overlays the tab bar; window resizes to it.
-check(tabs.includes('tabBarRespectsIMEInsets={false}'),
-  'tabs: keyboard must overlay the Android tab bar');
+check(tabs.includes('tabBarHideOnKeyboard: true'),
+  'tabs: keyboard must hide the Android custom tab pill');
 check(appJson.expo.android.softwareKeyboardLayoutMode === 'resize',
   'app.json: Android softwareKeyboardLayoutMode must be "resize"');
 // Normal tabs, always visible (the gap is measured against them).

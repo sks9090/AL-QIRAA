@@ -26,10 +26,10 @@ check(!/const \[input, setInput\] = useState\(''\);\n  const \[turns/.test(ask),
 check(ask.includes('const Composer = memo('), 'ask: Composer must be memoised/isolated');
 check(!ask.includes("behavior={Platform.OS === 'ios' ? 'padding' : 'height'}"),
   "ask: KeyboardAvoidingView 'height' on Android double-counts adjustResize");
-check(/IS_ANDROID\s*\n?\s*\? space\.md/.test(ask),
-  'ask: Android composer pad must be space.md (right above tabs/keyboard)');
-check(tabs.includes('tabBarRespectsIMEInsets={false}'),
-  'tabs: keyboard must overlay the Android tab bar');
+check(/IS_ANDROID\s*\n?\s*\? keyboardUp \? space\.md : androidTabClearance\(insets\.bottom\) \+ space\.sm/.test(ask),
+  'ask: Android composer pad must clear floating tab pill / space.md above keyboard');
+check(tabs.includes('tabBarHideOnKeyboard: true'),
+  'tabs: keyboard must hide Android custom tab pill');
 check(tabs.includes('minimizeBehavior="never"'), 'tabs: minimizeBehavior must stay "never"');
 check(appJson.expo.android.softwareKeyboardLayoutMode === 'resize',
   'app.json: Android softwareKeyboardLayoutMode must be "resize"');
