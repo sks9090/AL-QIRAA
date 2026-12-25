@@ -17,7 +17,7 @@ import { withTimeout } from '../../src/net';
 import { DEFAULT_SETTINGS, METHODS, PrayerAlertMode, Settings, useStore } from '../../src/store';
 import { QiblaCompass } from '../../src/qibla';
 import { radius, space, type } from '../../src/theme';
-import { arabicText, Chip, ErrorBox, FadeIn, Group, haptic, Header, Icon, Row, SectionHeader, Segmented, SkeletonRows, SkyHero, useReduceMotion } from '../../src/ui';
+import { arabicText, Chip, ErrorBox, FadeIn, Group, GroupFootnote, haptic, Header, Icon, Row, SectionHeader, Segmented, SkeletonRows, SkyHero, useReduceMotion } from '../../src/ui';
 
 /**
  * Back-compat wrapper for onboarding's dynamic import. Scheduling itself
@@ -792,7 +792,7 @@ export default function Prayer() {
           </FadeIn>
 
           <FadeIn delay={110}>
-            <SectionHeader title="Today" />
+            <SectionHeader grouped title="Today" />
             <Group style={s.group}>
               {PRAYERS.map((name, i) => (
                 <PrayerRow key={name} name={name} displayName={displayName(name)}
@@ -815,7 +815,7 @@ export default function Prayer() {
 
           {tomorrow && (
             <FadeIn delay={170}>
-              <SectionHeader title={`Tomorrow · ${new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).toLocaleDateString('en-GB', { weekday: 'long' })}`} />
+              <SectionHeader grouped title={`Tomorrow · ${new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).toLocaleDateString('en-GB', { weekday: 'long' })}`} />
               <Group style={s.group}>
                 <View style={s.tomorrowStrip}>
                   {TOMORROW_PRAYERS.map((p, i) => (
@@ -829,7 +829,7 @@ export default function Prayer() {
 
           {today.sunnah && (
             <FadeIn delay={200}>
-              <SectionHeader title="Night & morning" />
+              <SectionHeader grouped title="Night & morning" />
               <Group style={s.group}>
                 <Row icon="sparkles" title="Tahajjud"
                   subtitle="Last third of the night, tonight"
@@ -845,14 +845,14 @@ export default function Prayer() {
 
           <View onLayout={onCompassLayout}>
             <FadeIn delay={230}>
-              <SectionHeader title="Qibla" />
+              <SectionHeader grouped title="Qibla" />
               <QiblaCompass qibla={qibla} city={place.city} active={compassActive}
                 coords={coords ?? { latitude: today.latitude, longitude: today.longitude }} />
             </FadeIn>
           </View>
 
           <FadeIn delay={290}>
-            <SectionHeader title="Location & reminders" />
+            <SectionHeader grouped title="Location & reminders" />
             <Group style={s.group}>
               <Row icon="location.fill" title="Use my location"
                 subtitle={locationBusy
@@ -891,7 +891,7 @@ export default function Prayer() {
           </FadeIn>
 
           <FadeIn delay={350}>
-            <SectionHeader title="Prayer settings" />
+            <SectionHeader grouped title="Prayer settings" />
             <Group style={s.group}>
               <View style={s.settingBlock}>
                 <Text maxFontSizeMultiplier={1.6} style={[s.settingLabel, { color: colors.text }]}>Asr (madhab)</Text>
@@ -951,7 +951,7 @@ export default function Prayer() {
               </View>
             </Group>
 
-            <SectionHeader title="Adjust minutes"
+            <SectionHeader grouped title="Adjust minutes"
               action={anyAdjustment ? 'Reset' : undefined}
               onAction={() => updateAndResync({
                 adjustments: { Fajr: 0, Sunrise: 0, Dhuhr: 0, Asr: 0, Maghrib: 0, Isha: 0 },
@@ -964,9 +964,9 @@ export default function Prayer() {
                   colors={colors} onAdjust={onAdjust} />
               ))}
             </Group>
-            <Text maxFontSizeMultiplier={1.6} style={[s.note, { color: colors.muted }]}>
-              Nudge times to match your local masjid timetable.
-            </Text>
+            <GroupFootnote>
+              Nudge times to match your local masjid timetable. Adjustments apply to alerts as well as the times shown.
+            </GroupFootnote>
           </FadeIn>
         </>
       )}

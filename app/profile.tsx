@@ -18,7 +18,7 @@ import AsyncStorage from '../src/storage';
 import { RECITERS, TRANSLATIONS, useStore, findReciter } from '../src/store';
 import { useAuth } from '../src/auth';
 import {
-  AnimatedProgress, Group, haptic, ScreenSub,
+  AnimatedProgress, Group, GroupFootnote, haptic, ScreenSub,
   Icon, PressScale, Row, SectionHeader,
 } from '../src/ui';
 import { space, type as typeScale } from '../src/theme';
@@ -261,7 +261,7 @@ export default function ProfileScreen() {
           onPress={() => router.push('/edit-profile')} />
       </Group>
 
-      <SectionHeader title="Your Reading" />
+      <SectionHeader grouped title="Your Reading" />
       <Text style={[s.statsLine, { color: colors.muted }]}>
         {statsLine}
       </Text>
@@ -280,7 +280,7 @@ export default function ProfileScreen() {
         )}
       </Group>
 
-      <SectionHeader title="Settings" action="Edit" onAction={() => router.navigate('/more')} />
+      <SectionHeader grouped title="Settings" action="Edit" onAction={() => router.navigate('/more')} />
       <Group>
         <Row icon="character.book.closed.fill" title="Translation" subtitle={translationLabel}
           onPress={() => router.navigate('/more')} />
@@ -296,8 +296,11 @@ export default function ProfileScreen() {
           value={settings.themePreference === 'system' ? 'System' : settings.themePreference === 'dark' ? 'Dark' : 'Light'}
           onPress={() => router.navigate('/more')} />
       </Group>
+      <GroupFootnote>
+        These mirror your settings in More — tap any row to change it there.
+      </GroupFootnote>
 
-      <SectionHeader title="Account" />
+      <SectionHeader grouped title="Account" />
       {!auth.configured ? (
         <Group>
           <Row icon="person.crop.circle.badge.clock" title="Sign in unavailable"
@@ -363,7 +366,7 @@ export default function ProfileScreen() {
 
 const s = StyleSheet.create({
   heroWrap: { paddingHorizontal: space.gutter, paddingTop: space.md },
-  statsLine: { ...typeScale.footnote, paddingHorizontal: space.gutter, marginBottom: space.lg, lineHeight: 20, fontVariant: ['tabular-nums'] },
+  statsLine: { ...typeScale.footnote, paddingHorizontal: space.gutter + 2, marginBottom: 8, lineHeight: 20, fontVariant: ['tabular-nums'] },
   heroTop: { flexDirection: 'row', alignItems: 'center', gap: space.lg },
   avatar: {
     width: 72, height: 72, borderRadius: 999,

@@ -281,6 +281,16 @@ export type WhatsNewRelease = {
  */
 export const WHATS_NEW_RELEASES: WhatsNewRelease[] = [
   {
+    version: '2.9.0',
+    title: "What's New",
+    intro: 'Direction you can trust. Recitation that flows.',
+    items: [
+      { icon: 'location.north.line.fill', title: 'Qibla, recalculated', body: 'Every direction checked again — true-north heading, declination, tilt compensation and calibration — so the arrow points where you actually pray.' },
+      { icon: 'play.circle.fill', title: 'Continuous recitation', body: 'Ayahs now flow into each other like one track, carry on into the next surah, and keep playing when you leave the reader. Only the X stops it.' },
+      { icon: 'book.pages.fill', title: 'Mushaf, unclipped', body: 'Page text no longer cuts off at the edges or bottom, the highlight is softer, and one clean player bar replaces the double stack.' },
+    ],
+  },
+  {
     version: '2.8.0',
     title: "What's New",
     intro: 'No duplicates. Every sheikh, once.',

@@ -1,7 +1,7 @@
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import AsyncStorage from './storage';
-import { Magnetometer } from 'expo-sensors';
+import { Accelerometer, Magnetometer } from 'expo-sensors';
 import * as Location from 'expo-location';
 import Svg, {
   Circle, Defs, G, Line, LinearGradient, Path, Polygon, RadialGradient,
@@ -52,6 +52,80 @@ const point16 = (deg: number) => POINTS16[Math.round(((deg % 360) + 360) % 360 /
 const norm360 = (deg: number) => ((deg % 360) + 360) % 360;
 /** Rounded bearing for display: 359.6° is 0°, never "360°". */
 const roundDeg = (deg: number) => Math.round(norm360(deg)) % 360;
+
+/** Where a heading came from, for the readout under the dial:
+ *  'true' = OS true-north heading (declination already applied by the
+ *  OS — applying ours again would double-correct), 'magnetic' = OS
+ *  magnetic heading + our declination, 'sensor' = raw magnetometer
+ *  fallback + our declination. */
+type HeadingSource = 'true' | 'magnetic' | 'sensor';
+
+/** Pick the true-north heading from an OS heading object.
+ *  Prefer trueHeading whenever it is valid (>= 0): iOS and Android
+ *  both report it declination-corrected, so it must NOT get our
+ *  declination added. Only the magnetic heading gets
+ *  true = magnetic + declination (east declination positive).
+ *  Traps handled: -1 is the "no true heading" sentinel on both
+ *  platforms, and expo-location on Android computes
+ *  (magHeading + declination) % 360 with Kotlin's remainder, which
+ *  goes NEGATIVE near north where declination is west (e.g. mag 2°
+ *  in New York, declination -12.5°, arrives as trueHeading -10.5).
+ *  The old code fell through to magHeading + declination = -10.5 and
+ *  then dropped it as invalid, freezing the dial around north. */
+function selectTrueHeading(
+  trueHeading: number, magHeading: number, declination: number,
+): { deg: number; source: HeadingSource } | null {
+  if (Number.isFinite(trueHeading) && trueHeading >= 0) {
+    return { deg: norm360(trueHeading), source: 'true' };
+  }
+  if (Number.isFinite(magHeading) && magHeading >= 0) {
+    return { deg: norm360(magHeading + declination), source: 'magnetic' };
+  }
+  // Android's negative-remainder true heading with no usable magnetic
+  // value: -10.5 means 349.5. (-1 exactly is the sentinel, not 359.)
+  if (Number.isFinite(trueHeading) && trueHeading < 0
+    && trueHeading !== -1 && trueHeading > -360) {
+    return { deg: norm360(trueHeading), source: 'true' };
+  }
+  return null;
+}
+
+/** expo Accelerometer sign differs by platform (verified in the
+ *  native sources): Android forwards the raw sensor / g, so a phone
+ *  flat face-up reads z = +1; iOS forwards CoreMotion, flat face-up
+ *  z = -1. Multiplying by this gives the world "up" vector in device
+ *  axes (x right, y toward the top edge, z out of the screen). */
+const ACCEL_UP_SIGN = Platform.OS === 'ios' ? -1 : 1;
+
+/** Tilt-compensated magnetic heading from the raw field + gravity.
+ *  The flat-only atan2(-x, y) is badly wrong at a natural reading
+ *  tilt where the field dips steeply (Dublin dip ~66°: tilting the
+ *  top edge down 40° facing east reads ~65° off) — that is a compass
+ *  pointing NE when it should point ESE. Standard construction:
+ *  east = normalize(field x up), north = up x east, and the heading
+ *  of the top edge is atan2 of its east/north components. Reduces to
+ *  atan2(-x, y) exactly when flat. Null when degenerate (phone near
+ *  vertical, or no usable gravity/field). */
+function tiltCompensatedHeading(
+  m: { x: number; y: number; z: number },
+  accel: { x: number; y: number; z: number },
+): number | null {
+  const am = Math.hypot(accel.x, accel.y, accel.z);
+  if (!Number.isFinite(am) || am < 0.5 || am > 1.5) return null;
+  const ux = ACCEL_UP_SIGN * accel.x / am;
+  const uy = ACCEL_UP_SIGN * accel.y / am;
+  const uz = ACCEL_UP_SIGN * accel.z / am;
+  // east = m x up
+  let ex = m.y * uz - m.z * uy;
+  let ey = m.z * ux - m.x * uz;
+  let ez = m.x * uy - m.y * ux;
+  const em = Math.hypot(ex, ey, ez);
+  if (!Number.isFinite(em) || em < 1) return null;
+  ex /= em; ey /= em; ez /= em;
+  // north = up x east; only its y component is needed
+  const ny = uz * ex - ux * ez;
+  return norm360(Math.atan2(ey, ny) * (180 / Math.PI));
+}
 
 function distanceKm(a: { latitude: number; longitude: number }) {
   const R = 6371, rad = Math.PI / 180;
@@ -438,7 +512,11 @@ export const QiblaCompass = memo(function QiblaCompass({ qibla, city, active, co
   const [aligned, setAligned] = useState(false);
   const [live, setLive] = useState(false);
   const [unavailable, setUnavailable] = useState(false);
-  const [lowAccuracy, setLowAccuracy] = useState(false);
+  // OS compass calibration level 0 (none) .. 3 (high); null when the
+  // source does not report one (raw-sensor fallback).
+  const [headingAccuracy, setHeadingAccuracy] = useState<number | null>(null);
+  const [headingSource, setHeadingSource] = useState<HeadingSource | null>(null);
+  const lowAccuracy = headingAccuracy !== null && headingAccuracy <= 1;
   // A NaN bearing (invalid coords upstream) must read as "unknown",
   // never render "NaN°" or place the Kaaba marker at NaN coordinates.
   const qiblaDeg = qibla !== null && Number.isFinite(qibla) ? norm360(qibla) : null;
@@ -453,7 +531,8 @@ export const QiblaCompass = memo(function QiblaCompass({ qibla, city, active, co
   const labelAtRef = useRef(0);
   const labelValueRef = useRef<number | null>(null);
   const unavailableRef = useRef(false);
-  const lowAccuracyRef = useRef(false);
+  const accuracyRef = useRef<number | null>(null);
+  const sourceRef = useRef<HeadingSource | null>(null);
   const alignedRef = useRef(false);
   const liveRef = useRef(false);
   const qiblaRef = useRef(qiblaDeg);
@@ -462,6 +541,7 @@ export const QiblaCompass = memo(function QiblaCompass({ qibla, city, active, co
   // Dublin -1.1, New York -12.5, Sydney +12.8 — uncorrected magnetic
   // heading points the wrong way by that much.
   const declination = coords && Number.isFinite(coords.latitude) && Number.isFinite(coords.longitude)
+    && Math.abs(coords.latitude) <= 90 && Math.abs(coords.longitude) <= 180
     ? (() => { try { const d = magvar(coords.latitude, coords.longitude); return Number.isFinite(d) ? d : 0; } catch { return 0; } })()
     : 0;
   const declinationRef = useRef(declination);
@@ -556,19 +636,28 @@ export const QiblaCompass = memo(function QiblaCompass({ qibla, city, active, co
       setLive(false);
       setHeadingLabel(null);
       labelValueRef.current = null;
+      labelAtRef.current = 0;
       headingRef.current = null;
       smoothRef.current = null;
+      accuracyRef.current = null;
+      setHeadingAccuracy(null);
+      sourceRef.current = null;
+      setHeadingSource(null);
       return;
     }
     let cancelled = false;
     let magSub: { remove: () => void } | undefined;
+    let accelSub: { remove: () => void } | undefined;
     let headingSub: { remove: () => void } | undefined;
     let osHeadingSeen = false;
+    let accel: { x: number; y: number; z: number } | null = null;
     unavailableRef.current = false;
     setUnavailable(false);
 
-    const onHeading = (rawDeg: number) => {
+    const onHeading = (rawDeg: number, source: HeadingSource, accuracy: number | null) => {
       if (cancelled || !Number.isFinite(rawDeg)) return;
+      if (source !== sourceRef.current) { sourceRef.current = source; setHeadingSource(source); }
+      if (accuracy !== accuracyRef.current) { accuracyRef.current = accuracy; setHeadingAccuracy(accuracy); }
       const deg = norm360(rawDeg);
       // Circular low-pass on the unit vector (359° -> 0° never swings
       // the long way round). Time-constant ~140ms: fast enough to
@@ -596,20 +685,41 @@ export const QiblaCompass = memo(function QiblaCompass({ qibla, city, active, co
       applyHeading(smoothed);
     };
 
+    const stopSensorFallback = () => {
+      magSub?.remove(); magSub = undefined;
+      accelSub?.remove(); accelSub = undefined;
+    };
+
     const startMagnetometer = () => {
-      if (cancelled || magSub) return;
+      if (cancelled || magSub || osHeadingSeen) return;
       Magnetometer.isAvailableAsync().then(ok => {
-        if (cancelled) return;
+        // The OS heading may have arrived while availability was
+        // being checked; starting now would leave two sources
+        // fighting over the dial (they differ by tilt/declination).
+        if (cancelled || osHeadingSeen) return;
         if (!ok) { unavailableRef.current = true; setUnavailable(true); return; }
+        // Gravity for tilt compensation; if it never arrives the
+        // flat-only formula below still works with the phone flat.
+        Accelerometer.setUpdateInterval(IS_ANDROID ? 50 : 33);
+        accelSub = Accelerometer.addListener(a => {
+          if (!Number.isFinite(a.x) || !Number.isFinite(a.y) || !Number.isFinite(a.z)) return;
+          accel = accel === null ? { x: a.x, y: a.y, z: a.z } : {
+            x: accel.x + (a.x - accel.x) * 0.3,
+            y: accel.y + (a.y - accel.y) * 0.3,
+            z: accel.z + (a.z - accel.z) * 0.3,
+          };
+        });
         Magnetometer.setUpdateInterval(IS_ANDROID ? 50 : 33);
-        magSub = Magnetometer.addListener(({ x, y }) => {
-          if (!Number.isFinite(x) || !Number.isFinite(y)) return;
-          if (Math.hypot(x, y) < 1) return;
-          // Phone axes: x right, y toward the top edge. The field's
-          // horizontal component points at magnetic north, so the
-          // heading of the top edge is atan2(-x, y). The previous
-          // atan2(y, x) was 90 degrees out — facing north read 90.
-          onHeading(Math.atan2(-x, y) * (180 / Math.PI) + declinationRef.current);
+        magSub = Magnetometer.addListener(({ x, y, z }) => {
+          if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) return;
+          if (Math.hypot(x, y, z) < 1) return;
+          // Phone axes: x right, y toward the top edge. Flat, the
+          // heading of the top edge is atan2(-x, y) (the previous
+          // atan2(y, x) was 90 degrees out — facing north read 90);
+          // tilted, only the tilt-compensated form stays true.
+          const tilted = accel ? tiltCompensatedHeading({ x, y, z }, accel) : null;
+          const magnetic = tilted ?? Math.atan2(-x, y) * (180 / Math.PI);
+          onHeading(magnetic + declinationRef.current, 'sensor', null);
         });
       }).catch(() => { if (!cancelled) { unavailableRef.current = true; setUnavailable(true); } });
     };
@@ -617,24 +727,23 @@ export const QiblaCompass = memo(function QiblaCompass({ qibla, city, active, co
     // Preferred source: the OS heading (tilt-compensated, and true
     // north — declination applied — when location permission is
     // already granted). Never prompt for permission just to show a
-    // compass: without it, fall back to the raw magnetometer, which
-    // needs the phone held flat and reads magnetic north.
+    // compass: without it, fall back to the raw magnetometer +
+    // accelerometer (tilt-compensated, declination added by us).
     Location.getForegroundPermissionsAsync().then(async perm => {
       if (cancelled) return;
       if (!perm.granted) { startMagnetometer(); return; }
       try {
         headingSub = await Location.watchHeadingAsync(h => {
-          const deg = h.trueHeading >= 0 ? h.trueHeading : h.magHeading + declinationRef.current;
-          if (!Number.isFinite(deg) || deg < 0) return;
+          const picked = selectTrueHeading(h.trueHeading, h.magHeading, declinationRef.current);
+          if (!picked) return;
           osHeadingSeen = true;
           // One source only: if the magnetometer fallback already
-          // started, stop it — the two disagree by the declination
-          // and would fight over the dial.
-          magSub?.remove();
-          magSub = undefined;
-          const low = h.accuracy >= 0 && h.accuracy <= 1;
-          if (low !== lowAccuracyRef.current) { lowAccuracyRef.current = low; setLowAccuracy(low); }
-          onHeading(deg);
+          // started, stop it — the two disagree and would fight
+          // over the dial.
+          stopSensorFallback();
+          const accuracy = Number.isFinite(h.accuracy)
+            ? Math.max(0, Math.min(3, Math.round(h.accuracy))) : null;
+          onHeading(picked.deg, picked.source, accuracy);
         });
         if (cancelled) { headingSub.remove(); headingSub = undefined; return; }
         // Some devices accept the watch but never deliver (no
@@ -649,7 +758,7 @@ export const QiblaCompass = memo(function QiblaCompass({ qibla, city, active, co
 
     return () => {
       cancelled = true;
-      magSub?.remove();
+      stopSensorFallback();
       headingSub?.remove();
     };
   }, [active, applyHeading]);
@@ -762,9 +871,14 @@ export const QiblaCompass = memo(function QiblaCompass({ qibla, city, active, co
 
       <Text style={[s.qiblaNote, { color: colors.muted }]}>
         {live
-          ? lowAccuracy
-            ? 'Compass accuracy is low — hold the phone flat, keep away from metal and magnets, and recalibrate with a figure eight.'
-            : 'Hold the phone flat and turn until the Kaaba sits under the needle. Keep away from metal and magnets, and recalibrate with a figure eight if it drifts.'
+          ? `${headingSource === 'true'
+              ? 'True-north heading'
+              : `Magnetic heading, corrected for declination (${Math.abs(declination).toFixed(1)}° ${declination >= 0 ? 'E' : 'W'})${headingSource === 'sensor' ? ', sensor fallback' : ''}`}
+            · compass accuracy ${headingAccuracy === null ? 'unknown'
+              : ['none', 'low', 'medium', 'high'][headingAccuracy]}. ${
+            lowAccuracy
+              ? 'Hold the phone flat, keep away from metal and magnets, and recalibrate with a figure eight.'
+              : 'Hold the phone flat and turn until the Kaaba sits under the needle. Keep away from metal and magnets, and recalibrate with a figure eight if it drifts.'}`
           : qiblaDeg !== null
             ? `Face ${roundDeg(qiblaDeg)}° clockwise from north (bearing from ${city}).`
             : 'Direction appears once your place is known.'}

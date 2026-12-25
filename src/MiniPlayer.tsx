@@ -16,7 +16,15 @@ export function MiniPlayer() {
   const [, force] = useState(0);
   useEffect(() => subscribeMiniPlayer(() => force(n => n + 1)), []);
   const mini = getMiniPlayer();
-  if (!mini || pathname === '/now-playing') return null;
+  // Single bar only: the surah reader and Now Playing each render
+  // their own player bar in this same pill style, so the global
+  // mini-player must never stack on top of either of them (it did:
+  // an Al-Mulk mini-player floated over the Ar-Room reader bar).
+  const routeSurah = pathname.startsWith('/surah/')
+    ? Number(pathname.slice('/surah/'.length)) : null;
+  const hasOwnPlayerBar = pathname === '/now-playing'
+    || (routeSurah !== null && mini?.fromReader === true && mini?.surahNo === routeSurah);
+  if (!mini || hasOwnPlayerBar) return null;
   return (
     <View style={[styles.wrap, { bottom: insets.bottom + 58 }]}>
       <PressScale haptic="selection"

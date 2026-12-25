@@ -15,40 +15,61 @@ import { t } from '../../src/i18n';
  * the tabs were the root layout, every non-tab route was a sibling of
  * the tabs, so tapping Profile (or a surah, or Downloads...) silently
  * teleported back to Home. scripts/check-routes.mjs guards this.
+ *
+ * Floating pill bar: NativeTabs exposes no geometry (no insets,
+ * radius or detached-bar option), so the bar cannot be floated by
+ * hand without abandoning native tabs. The closest native look:
+ *  - iOS 26+: the system already draws the bar as a floating glass
+ *    pill; `minimizeBehavior="onScrollDown"` shrinks it to the
+ *    compact pill while reading and expands it on scroll up.
+ *  - Earlier iOS: translucent chrome-material blur over a
+ *    see-through ground, so content glides under glass instead of
+ *    hitting an opaque slab.
+ *  - Android: Material navigation bar with the pill active
+ *    indicator in a stronger primary tint.
+ * Icons are the filled, chunky glyph in BOTH states — selection is
+ * carried by tint + label weight, not by swapping outline→filled,
+ * which made unselected tabs look spindly next to the tiles.
  */
 export default function TabsLayout() {
-  const { colors, settings } = useStore();
+  const { colors, resolvedTheme, settings } = useStore();
   const lang = settings.uiLanguage;
+  const dark = resolvedTheme === 'dark';
   return (
     <NativeTabs
-      backgroundColor={colors.surface}
+      // Translucent ground + blur = glass bar pre-iOS 26; on iOS 26
+      // the system pill ignores both and draws its own glass.
+      backgroundColor={dark ? 'rgba(23,31,26,0.72)' : 'rgba(255,255,255,0.72)'}
+      blurEffect={dark ? 'systemChromeMaterialDark' : 'systemChromeMaterialLight'}
+      shadowColor="transparent"
+      minimizeBehavior="onScrollDown"
       tintColor={colors.primary}
       iconColor={{ default: colors.muted, selected: colors.primary }}
       labelStyle={{
         default: { color: colors.muted, fontSize: 11, fontWeight: '600' },
-        selected: { color: colors.primary, fontSize: 11, fontWeight: '600' },
+        selected: { color: colors.primary, fontSize: 11, fontWeight: '700' },
       }}
       indicatorColor={colors.primarySoft}
       rippleColor={colors.primarySoft}
     >
       <NativeTabs.Trigger name="index">
-        <NativeTabs.Trigger.Icon sf={{ default: 'house', selected: 'house.fill' }} md="home" />
+        <NativeTabs.Trigger.Icon sf="house.fill" md="home" />
         <NativeTabs.Trigger.Label>{t(lang,'home')}</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="quran">
-        <NativeTabs.Trigger.Icon sf={{ default: 'book', selected: 'book.fill' }} md="menu_book" />
+        <NativeTabs.Trigger.Icon sf="book.fill" md="menu_book" />
         <NativeTabs.Trigger.Label>{t(lang,'quran')}</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="ask">
-        <NativeTabs.Trigger.Icon sf={{ default: 'text.bubble', selected: 'text.bubble.fill' }} md="chat_bubble" />
+        <NativeTabs.Trigger.Icon sf="text.bubble.fill" md="chat_bubble" />
         <NativeTabs.Trigger.Label>{t(lang,'ask')}</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="prayer">
-        <NativeTabs.Trigger.Icon sf={{ default: 'clock', selected: 'clock.fill' }} md="schedule" />
+        <NativeTabs.Trigger.Icon sf="clock.fill" md="schedule" />
         <NativeTabs.Trigger.Label>{t(lang,'prayer')}</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="more">
-        <NativeTabs.Trigger.Icon sf="ellipsis.circle" md="more_horiz" />
+        <NativeTabs.Trigger.Icon sf="ellipsis.circle.fill" md="more_horiz" />
         <NativeTabs.Trigger.Label>{t(lang,'more')}</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
     </NativeTabs>

@@ -13,7 +13,7 @@ import { METHODS, RECITERS, TRANSLATIONS, useStore, findReciter } from '../../sr
 import { useAuth } from '../../src/auth';
 import { openFeedback, shareApp } from '../../src/firstrun';
 import {
-  Chip, FadeIn, Group, haptic, Header, Icon, ReciterAvatar,
+  Chip, FadeIn, Group, GroupFootnote, haptic, Header, Icon, IconTile, ReciterAvatar,
   PressScale, PrimaryButton, Row, SectionHeader,
 } from '../../src/ui';
 import { ARABIC_FONT, ARABIC_LINE_HEIGHT, BISMILLAH, radius, space, type as typeScale } from '../../src/theme';
@@ -346,7 +346,8 @@ export default function More() {
 
       {/* ------------------------------------------------ Profile */}
       <FadeIn delay={20}>
-        <Group style={{ marginTop: space.xs }}>
+        <Group style={{ marginTop: space.xs }}
+          footnote={`${readToday} of ${settings.dailyGoal} ayahs read today${streak > 0 ? ` · ${streak}-day streak` : ''}`}>
           <Pressable accessibilityRole="button"
             accessibilityLabel={`Profile, ${profileTitle}. ${profileSub}`}
             onPress={() => { haptic(); router.push('/profile'); }}
@@ -379,15 +380,11 @@ export default function More() {
             </View>
           </Pressable>
         </Group>
-        <Text maxFontSizeMultiplier={1.6} style={[s.caption, { color: colors.muted }]}>
-          {readToday} of {settings.dailyGoal} ayahs read today
-          {streak > 0 ? ` · ${streak}-day streak` : ''}
-        </Text>
       </FadeIn>
 
       {/* ------------------------------------------------ Library */}
       <FadeIn delay={40}>
-        <SectionHeader title="Library" />
+        <SectionHeader grouped title="Library" />
         <Group>
           <Row icon="hands.sparkles.fill" title="Adhkar" subtitle="Morning, evening and daily duas with counters" onPress={() => router.push('/adhkar')} />
           {bookmarks.length === 0 ? (
@@ -403,7 +400,7 @@ export default function More() {
                   <View style={[s.bookmarkRow, (i < visibleBookmarks.length - 1 || bookmarks.length > 3) && {
                     borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.separator,
                   }]}>
-                    <Icon name="bookmark.fill" size={18} color={colors.primary} weight="medium" />
+                    <IconTile icon="bookmark.fill" />
                     <View style={{ flex: 1 }}>
                       <View style={s.bookmarkTitleLine}>
                         <Text maxFontSizeMultiplier={1.6} style={[s.bookmarkTitle, { color: colors.text }]} numberOfLines={1}>
@@ -461,11 +458,14 @@ export default function More() {
             subtitle="Nearby masjids and halal food"
             onPress={() => router.push('/places')} />
         </Group>
+        <GroupFootnote>
+          Everything here is free and works without an account — bookmarks and notes stay on this device unless you sign in to sync.
+        </GroupFootnote>
       </FadeIn>
 
       {/* ------------------------------------------------ Reading */}
       <FadeIn delay={80}>
-        <SectionHeader title="Reading" />
+        <SectionHeader grouped title="Reading" />
         <Group>
           <Picker icon="character.book.closed.fill" title="Translation"
             options={TRANSLATIONS} value={settings.translation}
@@ -480,7 +480,7 @@ export default function More() {
             borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.separator,
           }]}>
             <View style={s.chipTitleLine}>
-              <Icon name="textformat.size" size={20} color={colors.primary} />
+              <IconTile icon="textformat.size" size={34} />
               <Text maxFontSizeMultiplier={1.6} style={[s.rowTitle, { color: colors.text }]}>Arabic font size</Text>
             </View>
             <Text accessibilityLanguage="ar" maxFontSizeMultiplier={1.2}
@@ -501,7 +501,7 @@ export default function More() {
             borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.separator,
           }]}>
             <View style={s.chipTitleLine}>
-              <Icon name="textformat" size={20} color={colors.primary} />
+              <IconTile icon="textformat" size={34} />
               <Text maxFontSizeMultiplier={1.6} style={[s.rowTitle, { color: colors.text }]}>Translation font size</Text>
             </View>
             <Text maxFontSizeMultiplier={1.2}
@@ -520,7 +520,7 @@ export default function More() {
           </View>
           <View style={s.chipRow}>
             <View style={s.chipTitleLine}>
-              <Icon name="target" size={20} color={colors.primary} />
+              <IconTile icon="target" size={34} />
               <View style={{ flex: 1 }}>
                 <Text maxFontSizeMultiplier={1.6} style={[s.rowTitle, { color: colors.text }]}>Daily goal</Text>
                 <Text maxFontSizeMultiplier={1.6} style={[s.rowSub, { color: colors.muted }]}>Ayahs per day</Text>
@@ -534,11 +534,14 @@ export default function More() {
             </View>
           </View>
         </Group>
+        <GroupFootnote>
+          Font sizes and your daily goal apply everywhere you read, and can be changed again at any time.
+        </GroupFootnote>
       </FadeIn>
 
       {/* ------------------------------------------------ Audio */}
       <FadeIn delay={120}>
-        <SectionHeader title="Audio" />
+        <SectionHeader grouped title="Audio" />
         <Group>
           <Picker icon="waveform" title="Reciter" avatars
             options={RECITERS.map(r => ({ ...r }))} value={findReciter(settings.reciter)?.id ?? settings.reciter}
@@ -557,16 +560,19 @@ export default function More() {
             subtitle={`Offline Quran text and ${reciterLabel ?? 'recitation'} audio`}
             onPress={() => router.push('/downloads')} />
         </Group>
+        <GroupFootnote>
+          Downloaded recitation plays offline and never expires. Tap the play button beside a reciter to hear a preview.
+        </GroupFootnote>
       </FadeIn>
 
       {/* ------------------------------------------------ Prayer */}
       <FadeIn delay={160}>
-        <SectionHeader title="Prayer" />
+        <SectionHeader grouped title="Prayer" />
         <Group>
           <View style={[s.locationRow, {
             borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.separator,
           }]}>
-            <Icon name="location.fill" size={20} color={colors.primary} weight="medium" />
+            <IconTile icon="location.fill" />
             <View style={{ flex: 1 }}>
               <Text maxFontSizeMultiplier={1.6} style={[s.rowTitle, { color: colors.text }]}>Use my location</Text>
               <Text maxFontSizeMultiplier={1.6} style={[s.rowSub, { color: locationSynced ? colors.primary : colors.muted }]}
@@ -617,11 +623,11 @@ export default function More() {
               style={[s.input, { color: colors.text }]} />
           </View>
         </Group>
-        <Text maxFontSizeMultiplier={1.6} style={[s.caption, { color: colors.muted }]}>
+        <GroupFootnote>
           {settings.useLocation
             ? 'Saving a manual city turns location sync off.'
             : 'With location on, prayer times are calculated on your phone — your coordinates never leave it. With a manual city, only the city name is sent to look up times.'}
-        </Text>
+        </GroupFootnote>
         <View style={{ marginHorizontal: space.gutter, marginTop: space.md }}>
           <PrimaryButton
             label={locationDirty ? 'Save location' : 'Location saved'}
@@ -645,11 +651,14 @@ export default function More() {
             value={settings.notifications ? 'On' : 'Off'}
             onPress={() => router.push('/prayer')} />
         </Group>
+        <GroupFootnote>
+          The calculation method sets Fajr and Isha angles for your region. Changing it reschedules your prayer alerts straight away.
+        </GroupFootnote>
       </FadeIn>
 
       {/* ------------------------------------------------ Appearance */}
       <FadeIn delay={200}>
-        <SectionHeader title={t(settings.uiLanguage,'appearance')} />
+        <SectionHeader grouped title={t(settings.uiLanguage,'appearance')} />
         <Group>
           <Picker icon="globe" title={t(settings.uiLanguage,'language')} last
             options={UI_LANGUAGES.map(l=>({id:l.id,label:`${l.native} · ${l.label}`}))}
@@ -692,16 +701,16 @@ export default function More() {
             );
           })}
         </View>
-        <Text maxFontSizeMultiplier={1.6} style={[s.caption, { color: colors.muted }]}>
+        <GroupFootnote>
           {(pendingTheme ?? settings.themePreference) === 'system'
             ? 'System follows your phone’s light and dark setting.'
             : `Always ${pendingTheme ?? settings.themePreference}, whatever your phone is set to.`}
-        </Text>
+        </GroupFootnote>
       </FadeIn>
 
       {/* ------------------------------------------------ About & legal */}
       <FadeIn delay={240}>
-        <SectionHeader title="About & legal" />
+        <SectionHeader grouped title="About & legal" />
         <View style={{ paddingHorizontal: space.gutter }}>
           <View style={s.aboutHead}>
             <Image source={require('../../assets/logo.png')} style={s.aboutLogo}
@@ -759,16 +768,15 @@ export default function More() {
             </Text>
           </Pressable>
         </Group>
-        <Text maxFontSizeMultiplier={1.6} style={[s.caption, { color: colors.muted }]}>
+        <GroupFootnote>
           Removes bookmarks, settings and reading history from this device.
-        </Text>
+        </GroupFootnote>
       </FadeIn>
     </ScrollView>
   );
 }
 
 const s = StyleSheet.create({
-  caption: { paddingHorizontal: space.gutter, marginTop: 10, ...typeScale.footnote, fontVariant: ['tabular-nums'] },
   profileRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 16, paddingVertical: 13, minHeight: 72 },
   profileAvatar: {
     width: 44, height: 44, borderRadius: 12,
@@ -781,7 +789,7 @@ const s = StyleSheet.create({
   rowSub: { fontSize: 13, lineHeight: 18, marginTop: 2 },
   optionRow: {
     flexDirection: 'row', alignItems: 'center', gap: 12,
-    paddingLeft: 60, paddingRight: 16, paddingVertical: 11, minHeight: 48,
+    paddingLeft: 66, paddingRight: 16, paddingVertical: 11, minHeight: 48,
   },
   optionTitle: { fontSize: 16, letterSpacing: -0.2 },
   optionArabic: { fontSize: 13, marginTop: 1 },
@@ -794,7 +802,7 @@ const s = StyleSheet.create({
   bookmarkArabic: { fontFamily: ARABIC_FONT, fontSize: 17, lineHeight: 34, writingDirection: 'rtl', textAlign: 'left' },
   iconButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginRight: -8 },
   locationRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 13, minHeight: 66 },
-  refreshRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, minHeight: 48 },
+  refreshRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 66, paddingRight: 16, minHeight: 48 },
   refreshText: { fontSize: 15, fontWeight: '600' },
   coords: { flex: 1, textAlign: 'right', fontSize: 12, fontVariant: ['tabular-nums'] },
   inputRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, minHeight: 54 },
@@ -813,8 +821,8 @@ const s = StyleSheet.create({
   chipRow: { paddingHorizontal: 16, paddingVertical: 15 },
   chipTitleLine: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   fontPreview: { fontFamily: ARABIC_FONT, textAlign: 'center', writingDirection: 'rtl', marginTop: 8 },
-  translationPreview: { marginTop: 10, marginLeft: 32 },
-  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 13, marginLeft: 32 },
+  translationPreview: { marginTop: 10, marginLeft: 46 },
+  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 13, marginLeft: 46 },
   aboutHead: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   aboutLogo: {
     width: 72, height: 72, borderRadius: radius.xl,

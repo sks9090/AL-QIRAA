@@ -7,7 +7,7 @@ import { ADHKAR_CATEGORIES, AdhkarCategory } from '../../src/adhkar';
 import { useStore } from '../../src/store';
 import { radius, space, type } from '../../src/theme';
 import {
-  FadeIn, Group, Header, Icon, PressScale, SectionHeader,
+  FadeIn, Group, Header, Icon, IconTile, PressScale, SectionHeader,
   type ThemeColors,
 } from '../../src/ui';
 
@@ -56,9 +56,7 @@ const CategoryRow = memo(function CategoryRow({ cat, done, last, colors, onOpen 
       accessibilityLabel={`${cat.title}, ${subtitle}`}
       style={({ pressed }) => [s.row, pressed && { backgroundColor: colors.pressed },
         !last && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.separator }]}>
-      <View style={[s.tile, { backgroundColor: TILE[cat.id] ?? colors.primary }]}>
-        <Icon name={cat.icon} size={21} color="#FFFFFF" weight="medium" />
-      </View>
+      <IconTile icon={cat.icon} size={44} color={TILE[cat.id] ?? colors.primary} />
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text maxFontSizeMultiplier={1.6} style={[s.rowTitle, { color: colors.text }]} numberOfLines={1}>
           {cat.title}
@@ -142,7 +140,7 @@ export default function Adhkar() {
           style={[s.hero, { backgroundColor: TILE[suggested.id] ?? colors.primary }]}>
           <View style={s.heroTop}>
             <View style={s.heroTile}>
-              <Icon name={suggested.icon} size={26} color="#FFFFFF" weight="medium" />
+              <Icon name={suggested.icon} size={26} color="#FFFFFF" weight="bold" solid />
             </View>
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text maxFontSizeMultiplier={1.4} style={s.heroTitle} numberOfLines={1}>
@@ -186,9 +184,7 @@ export default function Adhkar() {
           <Pressable onPress={openTasbih} accessibilityRole="button"
             accessibilityLabel="Tasbih, digital dhikr counter with rounds and targets"
             style={({ pressed }) => [s.row, pressed && { backgroundColor: colors.pressed }]}>
-            <View style={[s.tile, { backgroundColor: '#0B6B4F' }]}>
-              <Icon name="circle.dotted" size={21} color="#FFFFFF" weight="medium" />
-            </View>
+            <IconTile icon="circle.dotted" size={44} />
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text maxFontSizeMultiplier={1.6} style={[s.rowTitle, { color: colors.text }]}>
                 Tasbih
@@ -233,10 +229,6 @@ const s = StyleSheet.create({
   row: {
     flexDirection: 'row', alignItems: 'center', gap: 14,
     paddingHorizontal: 18, paddingVertical: 16, minHeight: 76,
-  },
-  tile: {
-    width: 44, height: 44, borderRadius: 13,
-    alignItems: 'center', justifyContent: 'center',
   },
   rowTitle: { fontSize: 17, lineHeight: 22, fontWeight: '600', letterSpacing: -0.2 },
   rowSub: { fontSize: 14, lineHeight: 19, marginTop: 2 },

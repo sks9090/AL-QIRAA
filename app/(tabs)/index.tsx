@@ -424,13 +424,14 @@ export default function Home() {
         </View>
       </FadeIn>
 
-      <Group style={{ marginTop: space.lg }}>
-        <Row icon="book.fill" iconBg="#0B6B4F" title={lastRead ? `Continue ${lastRead.surahName}` : 'Start reading'}
+      <Group style={{ marginTop: space.lg }}
+        footnote="Your place is saved as you read — continue, remember Allah, or ask a question, all from here.">
+        <Row icon="book.fill" title={lastRead ? `Continue ${lastRead.surahName}` : 'Start reading'}
           subtitle={lastRead ? `Ayah ${lastRead.ayah} · ${khatmah}% of the Quran` : 'Al-Faatiha · the opening surah'}
           onPress={() => lastRead ? router.push(`/surah/${lastRead.surah}?ayah=${lastRead.ayah}`) : router.push('/surah/1')} />
-        <Row icon="hands.sparkles.fill" iconBg="#9A7B2D" title="Adhkar" subtitle="Morning, evening and daily duas"
+        <Row icon="hands.sparkles.fill" title="Adhkar" subtitle="Morning, evening and daily duas"
           onPress={() => router.push('/adhkar')} />
-        <Row icon="text.bubble.fill" iconBg="#14532D" title="Ask ALQIRAA" subtitle="Answers from the Quran, hadith and duas" last
+        <Row icon="text.bubble.fill" title="Ask ALQIRAA" subtitle="Answers from the Quran, hadith and duas" last
           onPress={() => router.push('/ask')} />
       </Group>
 

@@ -98,29 +98,34 @@ const SurahRow = memo(function SurahRow({ item, last, lastReadAyah, animate, del
         !last && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.separator },
       ]}>
       <Medallion n={item.number} active={isLastRead} />
-      <View style={{ flex: 1, minWidth: 0 }}>
+      <View style={s.nameCol}>
         <View style={s.nameLine}>
           <Text style={[s.name, { color: colors.text }]} numberOfLines={1}
+            adjustsFontSizeToFit minimumFontScale={0.85}
             maxFontSizeMultiplier={1.3}>{item.englishName}</Text>
           {isLastRead && (
             <View style={[s.lastReadPill, { backgroundColor: colors.surface }]}>
               <Text style={[s.lastReadText, { color: colors.primary }]} numberOfLines={1}
+                adjustsFontSizeToFit minimumFontScale={0.8}
                 maxFontSizeMultiplier={1.2}>
                 Last read · {lastReadAyah}
               </Text>
             </View>
           )}
         </View>
-        <Text style={[s.meta, { color: colors.muted }]} numberOfLines={1} maxFontSizeMultiplier={1.3}>
+        <Text style={[s.meta, { color: colors.muted }]} numberOfLines={1}
+          adjustsFontSizeToFit minimumFontScale={0.85} maxFontSizeMultiplier={1.3}>
           {item.englishNameTranslation}
         </Text>
       </View>
       <View style={s.arabicCol}>
         <Text style={[arabicText(25), s.arabicName, { color: colors.text }]} numberOfLines={1}
+          adjustsFontSizeToFit minimumFontScale={0.68}
           maxFontSizeMultiplier={1.2}>
           {item.name}
         </Text>
-        <Text style={[s.metaRight, { color: colors.muted }]} numberOfLines={1} maxFontSizeMultiplier={1.3}>
+        <Text style={[s.metaRight, { color: colors.muted }]} numberOfLines={1}
+          adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1.3}>
           {revelationLabel(item.revelationType)} · {item.numberOfAyahs} ayahs
         </Text>
       </View>
@@ -847,20 +852,35 @@ const s = StyleSheet.create({
   },
   rowPlay: {
     width: 44, height: 44, borderRadius: radius.pill, alignItems: 'center',
-    justifyContent: 'center', marginLeft: space.sm,
+    justifyContent: 'center', flexShrink: 0,
   },
   row: {
-    flexDirection: 'row', alignItems: 'center', gap: space.lg,
-    paddingHorizontal: space.lg, height: ROW_H,
+    flexDirection: 'row', alignItems: 'center', gap: space.md,
+    paddingHorizontal: space.md, height: ROW_H,
   },
+  // Width budget (390pt phone): card 350 − row padding 24 −
+  // medallion 44 − play 44 − gaps 36 = 202 for the two text columns.
+  // The Arabic column is capped at 27% of the row (~88) and shrinks;
+  // the name column flexes into everything left (~114; the longest
+  // names shrink-to-fit slightly instead of ellipsising).
+  // Before, the Arabic column had minWidth 86 and no shrink, so its
+  // intrinsic width (~120 for سورة البقرة + meta) starved the name.
+  nameCol: { flex: 1, minWidth: 0 },
   nameLine: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   name: { ...type.headline, fontSize: 17, flexShrink: 1 },
-  lastReadPill: { borderRadius: radius.pill, paddingHorizontal: space.sm, paddingVertical: 3, flexShrink: 1 },
+  // Pill yields before the name does when both compete for the line.
+  lastReadPill: { borderRadius: radius.pill, paddingHorizontal: space.sm, paddingVertical: 3, flexShrink: 4 },
   lastReadText: { ...type.caption, fontWeight: '700', fontVariant: ['tabular-nums'] },
   meta: { ...type.footnote, marginTop: 3 },
-  arabicCol: { alignItems: 'flex-end', minWidth: 86 },
-  arabicName: { lineHeight: 40, textAlign: 'right', marginTop: -4 },
-  metaRight: { ...type.caption, fontWeight: '400', letterSpacing: 0, marginTop: -2, fontVariant: ['tabular-nums'] },
+  arabicCol: {
+    alignItems: 'flex-end', width: '27%', maxWidth: 120,
+    flexShrink: 1, minWidth: 0,
+  },
+  arabicName: { lineHeight: 40, textAlign: 'right', marginTop: -4, width: '100%' },
+  metaRight: {
+    ...type.caption, fontWeight: '400', letterSpacing: 0, marginTop: -2,
+    fontVariant: ['tabular-nums'], textAlign: 'right', width: '100%',
+  },
   indexRow: {
     flexDirection: 'row', alignItems: 'center', gap: space.sm,
     marginHorizontal: space.gutter, marginTop: space.lg, minHeight: 28,

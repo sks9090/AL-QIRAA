@@ -408,7 +408,7 @@ const ANDROID_WEIGHT = {
   semibold: androidSemiBold, bold: androidBold,
 } as const;
 
-function Symbol({ name, size = 20, color, weight = 'medium', solid = false }: IconProps & { color: string }) {
+function Symbol({ name, size = 20, color, weight = 'semibold', solid = false }: IconProps & { color: string }) {
   // Brand mark: no Material equivalent, so draw it off iOS instead of
   // leaving the Apple button icon blank on Android.
   if (name === 'apple.logo' && Platform.OS !== 'ios') {
@@ -532,16 +532,22 @@ export function BackButton({ label = 'Back', onPress }: { label?: string; onPres
 }
 
 /**
- * iOS grouped-list section header: 13pt semibold uppercase, muted,
- * aligned to the screen gutter — the same on every screen. (The
- * gold dash that used to sit beside the title was decorative noise;
- * gold stays in the hero/medallions where it means something.)
+ * Section header, two registers:
+ *  - default: 20pt bold title for content sections (Home rails,
+ *    daily verse) where the heading is part of the reading flow.
+ *  - `grouped`: the iOS Settings register — 13pt semibold uppercase
+ *    muted label sitting just above a grouped white card, with the
+ *    explanation moved to a footnote under the card (Group's
+ *    `footnote` prop). Settings-like screens (More, Profile) use it.
  */
-export const SectionHeader = memo(function SectionHeader({ title, action, onAction }: { title: string; action?: string; onAction?: () => void }) {
+export const SectionHeader = memo(function SectionHeader({ title, action, onAction, grouped }: { title: string; action?: string; onAction?: () => void; grouped?: boolean }) {
   const { colors } = useStore();
   return (
-    <View style={s.sectionHeader}>
-      <Text accessibilityRole="header" maxFontSizeMultiplier={1.5} style={[s.sectionTitle, { color: colors.text }]}>{title}</Text>
+    <View style={grouped ? s.groupedHeader : s.sectionHeader}>
+      <Text accessibilityRole="header" maxFontSizeMultiplier={1.5}
+        style={grouped
+          ? [s.groupedTitle, { color: colors.muted }]
+          : [s.sectionTitle, { color: colors.text }]}>{grouped ? title.toUpperCase() : title}</Text>
       {!!action && (
         <Pressable onPress={() => { haptic('selection'); onAction?.(); }}
           accessibilityRole="button" accessibilityLabel={`${action}, ${title}`}
@@ -582,24 +588,162 @@ function surfaceStyle(colors: Colors, resolvedTheme: 'dark' | 'light'): ViewStyl
 }
 
 /**
- * Grouped inset list container (iOS Settings style): radius 16,
- * screen gutter, hairline + soft shadow on the outer view, row
- * clipping on the inner view so the shadow survives.
+ * Colourful icon tiles — the grouped-list pattern: every row leads
+ * with a saturated squircle tile carrying a bold, filled white
+ * glyph, so a list reads by colour before it reads by text. The
+ * colour is semantic (same destination, same colour on every
+ * screen: Quran emerald, adhkar gold, Ask indigo, calendar red…)
+ * and falls back to a stable hash of the icon name, so a new row
+ * gets a colour for free and never the old washed-out soft tint.
+ * A whisper of vertical gradient + top highlight keeps the tile
+ * chubby rather than flat-print; the glyph itself is solid
+ * monochrome at bold weight so it never washes out on colour.
  */
-export const Group = memo(function Group({ children, style }: { children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
-  const { colors, resolvedTheme } = useStore();
+const TILE = {
+  emerald: ['#12B76A', '#067647'],
+  green: ['#00A86B', '#0B6B4F'],
+  teal: ['#14B8A6', '#0F766E'],
+  blue: ['#3B82F6', '#1D4ED8'],
+  indigo: ['#6366F1', '#4338CA'],
+  violet: ['#A855F7', '#7E22CE'],
+  pink: ['#EC4899', '#BE185D'],
+  red: ['#F04438', '#B42318'],
+  orange: ['#FB923C', '#EA580C'],
+  amber: ['#F5B301', '#B54708'],
+  gold: ['#D9A62E', '#9A7B2D'],
+  slate: ['#64748B', '#334155'],
+} as const;
+type TilePair = readonly [string, string];
+const TILE_FALLBACK: TilePair[] = [
+  TILE.emerald, TILE.blue, TILE.violet, TILE.orange,
+  TILE.teal, TILE.pink, TILE.indigo, TILE.amber,
+];
+/** First matching prefix wins — order specific before general. */
+const TILE_BY_ICON: [string, TilePair][] = [
+  ['hands.sparkles', TILE.gold], ['text.bubble', TILE.indigo],
+  ['character.book', TILE.violet], ['text.book', TILE.emerald],
+  ['book', TILE.emerald], ['bookmark', TILE.orange],
+  ['note', TILE.amber], ['checkmark.circle', TILE.green],
+  ['sparkles', TILE.violet], ['calendar', TILE.red],
+  ['circle.dotted', TILE.teal], ['circle.lefthalf', TILE.slate],
+  ['moon', TILE.indigo], ['sun', TILE.orange], ['star', TILE.amber],
+  ['building', TILE.teal], ['waveform', TILE.pink],
+  ['arrow.down', TILE.blue], ['location', TILE.blue],
+  ['mappin', TILE.red], ['bell', TILE.red], ['globe', TILE.blue],
+  ['lock', TILE.slate], ['doc', TILE.blue], ['info', TILE.blue],
+  ['app.badge', TILE.violet], ['square.and.arrow.up', TILE.blue],
+  ['envelope', TILE.blue], ['person', TILE.slate],
+  ['trash', TILE.red], ['play', TILE.emerald], ['pause', TILE.emerald],
+  ['clock', TILE.orange], ['target', TILE.red],
+  ['textformat', TILE.violet], ['character', TILE.violet],
+  ['heart', TILE.pink], ['flame', TILE.orange], ['leaf', TILE.green],
+  ['house', TILE.emerald], ['bolt', TILE.amber], ['camera', TILE.slate],
+  ['mic', TILE.red], ['eye', TILE.blue], ['speaker', TILE.pink],
+  ['arrow.triangle', TILE.teal], ['rectangle.portrait', TILE.slate],
+  ['wifi', TILE.slate], ['magnifyingglass', TILE.slate],
+  ['slider', TILE.slate], ['seal', TILE.gold], ['cross', TILE.red],
+  ['fork', TILE.orange], ['airplane', TILE.blue],
+];
+
+function tilePairFor(icon: string): TilePair {
+  for (const [prefix, pair] of TILE_BY_ICON) {
+    if (icon.startsWith(prefix)) return pair;
+  }
+  let hash = 2166136261;
+  for (const ch of icon) { hash ^= ch.charCodeAt(0); hash = Math.imul(hash, 16777619) >>> 0; }
+  return TILE_FALLBACK[hash % TILE_FALLBACK.length];
+}
+
+/** Outline glyphs read thin on a saturated tile; where SF Symbols
+ *  has a filled twin, the tile uses it. Names without one (sparkles,
+ *  waveform, calendar…) rely on bold weight instead. */
+const FILLED_ICON: Record<string, string> = {
+  'bookmark': 'bookmark.fill',
+  'checkmark.circle': 'checkmark.circle.fill',
+  'person.crop.circle': 'person.crop.circle.fill',
+  'ellipsis.circle': 'ellipsis.circle.fill',
+  'house': 'house.fill', 'book': 'book.fill', 'clock': 'clock.fill',
+  'text.bubble': 'text.bubble.fill', 'bell': 'bell.fill',
+  'trash': 'trash.fill', 'star': 'star.fill', 'heart': 'heart.fill',
+  'lock.shield': 'lock.shield.fill', 'info.circle': 'info.circle.fill',
+  'arrow.down.circle': 'arrow.down.circle.fill',
+  'text.book.closed': 'text.book.closed.fill',
+  'book.closed': 'book.closed.fill',
+};
+
+/** Lighten a #RRGGBB toward white by k (0..1) for a tile gradient top. */
+function lighten(hex: string, k: number): string {
+  const m = hex.match(/^#([0-9a-f]{6})$/i);
+  if (!m) return hex;
+  const n = parseInt(m[1], 16);
+  const mix = (c: number) => Math.round(c + (255 - c) * k);
+  return `#${[mix(n >> 16 & 255), mix(n >> 8 & 255), mix(n & 255)]
+    .map(c => c.toString(16).padStart(2, '0')).join('')}`;
+}
+
+/**
+ * The colourful tile itself. `color` overrides the semantic colour
+ * (explicit brand/danger tiles); `size` scales glyph and corner
+ * together so small and hero tiles stay in the same family.
+ */
+export const IconTile = memo(function IconTile({ icon, color, size = 38, danger }: {
+  icon: string; color?: string; size?: number; danger?: boolean;
+}) {
+  const pair: TilePair = danger ? TILE.red
+    : color ? [lighten(color, 0.24), color]
+    : tilePairFor(icon);
   return (
-    <View style={[s.group, surfaceStyle(colors, resolvedTheme), style]}>
-      <View style={s.groupClip}>{children}</View>
-    </View>
+    <LinearGradient colors={[pair[0], pair[1]]} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }}
+      style={{
+        width: size, height: size, borderRadius: Math.round(size * 0.32),
+        alignItems: 'center', justifyContent: 'center',
+        borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.22)',
+      }}>
+      <Icon name={FILLED_ICON[icon] ?? icon} size={Math.round(size * 0.56)}
+        color="#FFFFFF" weight="bold" solid />
+    </LinearGradient>
   );
 });
 
 /**
- * One grouped-list row. Fixed 30pt icon tile (iOS Settings style)
- * so titles align down the list regardless of glyph width; the
- * hairline separator is inset to the title, like UIKit. Press
- * feedback is the native grouped-list highlight, not a scale.
+ * Footnote under a grouped card — the explanation lives below the
+ * group in 13pt muted type, not crammed into a row subtitle.
+ */
+export const GroupFootnote = memo(function GroupFootnote({ children }: { children: React.ReactNode }) {
+  const { colors } = useStore();
+  return (
+    <Text maxFontSizeMultiplier={1.6} style={[s.groupFootnote, { color: colors.muted }]}>
+      {children}
+    </Text>
+  );
+});
+
+/**
+ * Grouped inset list container: a white card (elevated surface in
+ * dark) on the warm-grey ground, radius 24, screen gutter, hairline
+ * + soft shadow on the outer view, row clipping on the inner view
+ * so the shadow survives. `footnote` renders the grouped-list
+ * footnote directly under the card.
+ */
+export const Group = memo(function Group({ children, style, footnote }: {
+  children: React.ReactNode; style?: StyleProp<ViewStyle>; footnote?: string;
+}) {
+  const { colors, resolvedTheme } = useStore();
+  return (
+    <>
+      <View style={[s.group, surfaceStyle(colors, resolvedTheme), style]}>
+        <View style={s.groupClip}>{children}</View>
+      </View>
+      {!!footnote && <GroupFootnote>{footnote}</GroupFootnote>}
+    </>
+  );
+});
+
+/**
+ * One grouped-list row. Fixed 38pt colourful icon tile so titles
+ * align down the list regardless of glyph width; the hairline
+ * separator is inset to the title, like UIKit. Press feedback is
+ * the native grouped-list highlight, not a scale.
  */
 export const Row = memo(function Row({ icon, iconBg, title, subtitle, value, arabic, onPress, last, danger, right }: {
   icon?: string; iconBg?: string; title: string; subtitle?: string; value?: string;
@@ -608,13 +752,7 @@ export const Row = memo(function Row({ icon, iconBg, title, subtitle, value, ara
   const { colors } = useStore();
   const inner = (
     <View style={s.row}>
-      {!!icon && (
-        <View style={[s.rowIcon, { backgroundColor: iconBg ?? colors.primarySoft }]}>
-          <Icon name={icon} size={18}
-            color={iconBg ? colors.onPrimary : danger ? colors.danger : colors.primary}
-            weight="medium" />
-        </View>
-      )}
+      {!!icon && <IconTile icon={icon} color={iconBg} danger={danger} />}
       <View style={s.rowBody}>
         <Text maxFontSizeMultiplier={1.6} style={[s.rowTitle, { color: danger ? colors.danger : colors.text }]} numberOfLines={2}>{title}</Text>
         {!!subtitle && <Text maxFontSizeMultiplier={1.6} style={[s.rowSub, { color: colors.muted }]} numberOfLines={2}>{subtitle}</Text>}
@@ -622,11 +760,11 @@ export const Row = memo(function Row({ icon, iconBg, title, subtitle, value, ara
       {!!arabic && <Text accessibilityLanguage="ar" maxFontSizeMultiplier={1.25} style={[s.rowArabic, { color: colors.text }]}>{arabic}</Text>}
       {!!value && <Text maxFontSizeMultiplier={1.5} style={[s.rowValue, { color: colors.muted }]}>{value}</Text>}
       {right}
-      {!!onPress && !right && <Icon name="chevron.right" size={12} color={colors.muted} weight="semibold" />}
+      {!!onPress && !right && <Icon name="chevron.right" size={13} color={colors.muted} weight="bold" />}
       {!last && (
         <View pointerEvents="none" style={[s.rowSeparator, {
           backgroundColor: colors.separator,
-          left: icon ? 64 : space.lg,
+          left: icon ? 66 : space.lg,
         }]} />
       )}
     </View>
@@ -949,12 +1087,7 @@ export function EmptyState({ icon, title, message, actionLabel, onAction }: {
   const { colors } = useStore();
   return (
     <FadeIn style={s.center}>
-      <View style={[s.emptyCircle, {
-        backgroundColor: colors.primarySoft, borderColor: colors.border,
-        borderWidth: StyleSheet.hairlineWidth,
-      }]}>
-        <Icon name={icon} size={42} color={colors.primary} weight="semibold" />
-      </View>
+      <IconTile icon={icon} size={76} />
       <Text accessibilityRole="header" style={{ color: colors.text, fontSize: 17, fontWeight: '600', letterSpacing: -0.2, marginTop: space.lg }}>{title}</Text>
       <Text style={{ color: colors.muted, textAlign: 'center', marginTop: space.sm, lineHeight: 21, fontSize: 15, maxWidth: 300 }}>{message}</Text>
       {!!actionLabel && !!onAction && (
@@ -998,9 +1131,7 @@ export const ErrorBox = memo(function ErrorBox({ message, onRetry, title = 'Coul
   return (
     <View accessibilityRole="alert" style={[s.card, surfaceStyle(colors, resolvedTheme),
       { marginHorizontal: space.gutter, alignItems: 'center' }]}>
-      <View style={[s.emptyCircle, { backgroundColor: colors.primarySoft, width: 72, height: 72, borderRadius: 36 }]}>
-        <Icon name={icon} size={32} color={colors.muted} weight="semibold" />
-      </View>
+      <IconTile icon={icon} size={68} />
       <Text style={{ color: colors.text, textAlign: 'center', marginTop: space.lg, fontSize: 17, fontWeight: '600', letterSpacing: -0.2 }}>{title}</Text>
       <Text style={{ color: colors.muted, textAlign: 'center', lineHeight: 21, marginTop: space.sm, fontSize: 15 }}>{message}</Text>
       {onRetry && (
@@ -1072,17 +1203,25 @@ const s = StyleSheet.create({
     paddingHorizontal: space.gutter, marginTop: space.xxxl, marginBottom: space.md,
   },
   sectionTitle: { fontSize: 20, lineHeight: 25, fontWeight: '700', letterSpacing: -0.35 },
+  groupedHeader: {
+    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline',
+    paddingHorizontal: space.gutter + 2, marginTop: 28, marginBottom: 8,
+  },
+  groupedTitle: { fontSize: 13, lineHeight: 18, fontWeight: '600', letterSpacing: 0.6 },
+  groupFootnote: {
+    paddingHorizontal: space.gutter + 2, marginTop: 8,
+    fontSize: 13, lineHeight: 18, letterSpacing: -0.05,
+  },
   sectionAction: { fontSize: 15, lineHeight: 20, fontWeight: '600', letterSpacing: -0.1 },
   heroOuter: { borderRadius: radius.xl, ...shadow.hero },
   heroInner: { borderRadius: radius.xl, overflow: 'hidden', padding: space.xl },
   progressTrack: { overflow: 'hidden' },
-  group: { marginHorizontal: space.gutter, borderRadius: radius.card },
-  groupClip: { borderRadius: radius.card, overflow: 'hidden' },
+  group: { marginHorizontal: space.gutter, borderRadius: 24 },
+  groupClip: { borderRadius: 24, overflow: 'hidden' },
   row: {
     flexDirection: 'row', alignItems: 'center', gap: space.md,
-    paddingHorizontal: space.lg, paddingVertical: 13, minHeight: 62,
+    paddingHorizontal: space.lg, paddingVertical: 12, minHeight: 64,
   },
-  rowIcon: { width: 36, height: 36, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
   rowBody: { flex: 1 },
   rowTitle: { fontSize: 17, lineHeight: 22, fontWeight: '400', letterSpacing: -0.2 },
   rowSub: { fontSize: 13, lineHeight: 18, marginTop: 1 },
@@ -1124,7 +1263,6 @@ const s = StyleSheet.create({
   skeletonRow: { flexDirection: 'row', alignItems: 'center', gap: space.lg, paddingVertical: 14 },
   skeletonMedallion: { width: 36, height: 36, borderRadius: 10, transform: [{ rotate: '45deg' }], marginHorizontal: 4 },
   center: { padding: space.xxxl, alignItems: 'center' },
-  emptyCircle: { width: 92, height: 92, borderRadius: 46, alignItems: 'center', justifyContent: 'center' },
   retry: { marginTop: space.lg, borderRadius: radius.md, paddingHorizontal: 20, paddingVertical: 10, minHeight: 44, justifyContent: 'center' },
   medallion: {
     width: 34, height: 34, borderRadius: 9, alignItems: 'center', justifyContent: 'center',

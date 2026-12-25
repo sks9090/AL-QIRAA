@@ -164,16 +164,20 @@ type Ctx = {
 // dark muted 9.0, primary 10.0 (ink on it 8.6), gold 8.9,
 // heroMuted/heroGold on heroTo 8.4/9.0.
 export const DARK = {
-  bg: '#0A100D', surface: '#131A16', surface2: '#1B241E', text: '#F2F1EC',
-  muted: '#9DB8A6', gold: '#D3AC55', goldLight: '#E0BE6E', border: '#243029',
+  // Grouped ground: near-black green behind elevated cards, so a
+  // group reads as a card the way white-on-grey does in light.
+  bg: '#0A100D', surface: '#171F1A', surface2: '#212B24', text: '#F2F1EC',
+  muted: '#9DB8A6', gold: '#D3AC55', goldLight: '#E0BE6E', border: '#28342C',
   primary: '#35D48C', primarySoft: '#123527', onPrimary: '#04241A',
-  separator: '#202A23', danger: '#E08A6F',
+  separator: '#232E27', danger: '#E08A6F',
   heroFrom: '#0A4A32', heroTo: '#052E20', heroText: '#FFFFFF',
-  heroMuted: '#A9CBBB', heroGold: '#E3C878', shadow: '#000000', pressed: '#18211B',
+  heroMuted: '#A9CBBB', heroGold: '#E3C878', shadow: '#000000', pressed: '#1E2821',
 };
 export const LIGHT = {
-  bg: '#F8F6F1', surface: '#FFFFFF', surface2: '#F0EBE0', text: '#1C1A17',
-  muted: '#6E675C', gold: '#9A7B2D', goldLight: '#7A5F1E', border: '#E6DFD2',
+  // Grouped ground: warm grey behind pure-white cards — the card
+  // edge comes from the ground contrast, not a heavy border.
+  bg: '#F2F0EA', surface: '#FFFFFF', surface2: '#EAE6DA', text: '#1C1A17',
+  muted: '#6E675C', gold: '#9A7B2D', goldLight: '#7A5F1E', border: '#E4DED0',
   primary: '#087A4B', primarySoft: '#E1F2E8', onPrimary: '#FFFFFF',
   separator: '#ECE6D9', danger: '#B3402E',
   heroFrom: '#0A5C3F', heroTo: '#052E20', heroText: '#FFFFFF',

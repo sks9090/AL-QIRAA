@@ -10,6 +10,7 @@
 
 Quran · Hadith · Prayer Times · Qibla · Adhkar · Ask ALQIRAA
 
+**Version 2.1.0 (v15)**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-00BF62.svg)](./LICENSE)
 [![Free Forever](https://img.shields.io/badge/Free-Forever-00BF62.svg)](#-the-mission)
@@ -48,14 +49,14 @@ devices — never as a gate.
 | 🎨 **Tajweed Colours** | Rule-based colouring (ghunnah, qalqalah, madd and more) with a legend, in ayah view and mushaf mode. |
 | 💬 **Ask ALQIRAA** | Ask has its own tab: pick a topic — Duas, Salah, Fasting, Family, Hardship and more — or ask anything, and get answers composed only from the Quran, tafsir, hadith and duas, every answer with its sources. Recent questions stay on your phone. No guessing, no paid AI, free forever. |
 | 🎧 **Made For You Mixes** | Sleep, For Study, Morning, Night Prayer and more — curated recitation mixes with an immersive full-screen player. |
-| ▶️ **Continuous Player** | Whole surah as one track: scrub to any second, mini-player above the tab bar while you browse, previous/next surah. |
+| ▶️ **Continuous Player** | Whole surah as one flowing track: ayahs join without cutting off, playback carries into the next surah and keeps going when you leave the reader — mini-player above the tab bar, only the X stops it. Scrub to any second, previous/next surah. |
 | 🌙 **Ramadan Mode** | Countdown, suhoor/iftar times, taraweeh tracker and khatmah pace. |
 | 🧒 **Kids Mode** | Arabic letters, short surahs with real recitation, duas, stars and badges. |
 | 🕌 **Mosque & Halal Finder** | Nearby mosques and halal places, distance-sorted with directions. |
 | 🕌 **Mushaf Mode** | Read page by page through the true 604-page Madani mushaf — swipe right to turn the page, exactly like holding the book. |
 | 🔊 **41 Reciters · 46 Voices** | Mishary Alafasy, Yasser Ad-Dosari, Abdurrahman As-Sudais, Mahmoud Al-Husary, Abdul Basit and many more — one entry per reciter (Murattal / Mujawwad / Muallim styles inside the entry, never duplicates), searchable, every voice verified streaming, with previews. 25 reciters carry a real licence-safe portrait; the rest have unique designed artwork, because no freely-shareable portrait of them exists. Play a single ayah or the whole surah continuously. |
 | 🔍 **Powerful Search** | Search the translation *and* the Arabic text (offline, diacritic-insensitive), jump straight to a reference like `2:255` or a mushaf page like `page 293`. |
-| 🕋 **Prayer Times & Qibla** | Times calculated on-device from your location (13 calculation methods, Hanafi/Standard Asr), live countdown to the next prayer, gentle reminders, and a beautifully themed qibla compass. |
+| 🕋 **Prayer Times & Qibla** | Times calculated on-device from your location (13 calculation methods, Hanafi/Standard Asr), live countdown to the next prayer, gentle reminders, and a beautifully themed qibla compass with true-north heading, declination correction, tilt compensation and calibration guidance. |
 | 📜 **Hadith Library** | Bukhari, Muslim, Abu Dawud, Tirmidhi, Nasa'i, Ibn Majah, Muwatta Malik, 40 Nawawi and 40 Qudsi — Arabic + English, searchable, with gradings where the source provides them. |
 | 🤲 **Adhkar & Duas** | Morning and evening remembrances and daily duas with Arabic, transliteration, translation, sources and smooth tap counters — plus a standalone tasbih. |
 | 📿 **Habit Tracking** | Daily reading goal, honest streaks, khatmah progress, and a prayer & fasting tracker with qada counting — designed with mercy, never guilt. |

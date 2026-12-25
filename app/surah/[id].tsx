@@ -7,7 +7,12 @@ import AsyncStorage from '../../src/storage';
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { createAudioPlayer, setAudioModeAsync, AudioPlayer } from 'expo-audio';
-import { claimAudio, IS_REAL_BUILD, killPlayer, tunePlayer } from '../../src/playback';
+import {
+  claimAudio, EARLY_SWAP_SEC, getReaderSession, isPlayerReady, IS_REAL_BUILD,
+  killPlayer, PRELOAD_DEPTH, RECITATION_PLAYER_OPTIONS, setMiniPlayer,
+  setReaderSession, subscribeMiniPlayer, SWAP_ARM_SEC, TAIL_OVERLAP_MS, tunePlayer,
+  type ReaderSession,
+} from '../../src/playback';
 import { SymbolView } from 'expo-symbols';
 import androidMedium from 'expo-symbols/androidWeights/medium';
 import { symbolName } from '../../src/icons';
@@ -213,9 +218,15 @@ const AyahRow = memo(function AyahRow({
   useEffect(() => { if (!isPlaying) setTappedWord(null); }, [isPlaying]);
   const showFollow = isPlaying && followWords && followWords.length > 0 && !hidden;
   // Mushaf-page Arabic: generous ~2.0 line-height so the vocalised
-  // script breathes and lines never collide.
+  // script breathes and lines never collide. No paddingHorizontal
+  // on the Text itself: RN does not reliably inset glyph layout
+  // for Text padding (justified/RTL lines still ran flush to the
+  // box edge and Scheherazade ink overhanging the advance width
+  // was clipped at the left, line-end edge). The inset lives on
+  // the wrapping View (s.arabicWrap) instead, so overhanging
+  // glyphs/diacritics draw into real container padding.
   const arabicStyle = [arabicText(arabicSize), {
-    color: colors.text, lineHeight: Math.round(arabicSize * 2.15), paddingHorizontal: 14,
+    color: colors.text, lineHeight: Math.round(arabicSize * 2.15),
   }];
   // Colour runs for tajweed mode; computed only when the toggle is
   // on, and memoised per ayah text so scrolling never re-derives it.
@@ -239,17 +250,26 @@ const AyahRow = memo(function AyahRow({
       style={({ pressed }) => [
         s.ayah,
         { opacity: dimmed ? 0.32 : 1 },
-        isPlaying
-          ? { backgroundColor: theme === 'dark' ? 'rgba(53,212,140,0.07)' : 'rgba(8,122,75,0.06)' }
-          : tint ? { backgroundColor: tint }
-          : pressed ? { backgroundColor: colors.pressed } : null,
+        // Playing ground is NOT painted here: a full-bleed square
+        // background read as a hard mint block. It is the inset,
+        // rounded s.playingGround below instead.
+        !isPlaying && tint ? { backgroundColor: tint }
+          : !isPlaying && pressed ? { backgroundColor: colors.pressed } : null,
         !isLast && {
           borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.separator,
         },
       ]}>
       {isPlaying && (
-        <View pointerEvents="none"
-          style={[s.playingAccent, { backgroundColor: colors.primary }]} />
+        <>
+          <View pointerEvents="none" style={[s.playingGround, {
+            backgroundColor: theme === 'dark' ? 'rgba(53,212,140,0.06)' : 'rgba(8,122,75,0.045)',
+            borderColor: theme === 'dark' ? 'rgba(211,172,85,0.35)' : 'rgba(154,123,45,0.30)',
+          }]} />
+          {/* Gold bar on the RTL start (right) edge, inset and
+              rounded — the clear signal now the tint is softer. */}
+          <View pointerEvents="none"
+            style={[s.playingAccent, { backgroundColor: colors.gold }]} />
+        </>
       )}
 
       <View style={s.ayahHead}>
@@ -304,6 +324,8 @@ const AyahRow = memo(function AyahRow({
         </Pressable>
       </View>
 
+      {/* Container inset (not Text padding) — see arabicStyle. */}
+      <View style={s.arabicWrap}>
       {showFollow ? (
         <View>
           <Text style={arabicStyle}>
@@ -344,6 +366,7 @@ const AyahRow = memo(function AyahRow({
           <Text style={[s.endMarker, { color: colors.gold }]}>۝{item.numberInSurah}</Text>
         </Text>
       )}
+      </View>
       {hidden && (
         <View style={s.reveal}>
           <RowIcon name="eye" size={16} color={colors.primary} />
@@ -438,7 +461,7 @@ const MushafPageView = memo(function MushafPageView({
   const fit = chars <= 850 ? 31 : chars <= 1250 ? 28 : chars <= 1750 ? 25 : 22;
   const size = Math.max(20, Math.min(arabicSize, fit + 4));
   return (
-    <View style={{ width, flex: 1, paddingHorizontal: space.gutter }}>
+    <View style={{ width, height: '100%', paddingHorizontal: space.gutter }}>
       <View style={[s.pageSheet, {
         backgroundColor: colors.surface, borderColor: colors.border,
         shadowColor: colors.shadow,
@@ -451,7 +474,7 @@ const MushafPageView = memo(function MushafPageView({
             Juz {page.juz}
           </Text>
         </View>
-        <ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false}
+        <ScrollView style={s.pageScroll} nestedScrollEnabled
           contentContainerStyle={s.pageBody}>
           {isFirst && (
             <View style={[s.pagePlate, { borderColor: colors.gold }]}>
@@ -466,6 +489,13 @@ const MushafPageView = memo(function MushafPageView({
               {BISMILLAH}
             </Text>
           )}
+          {/* Inset on this container View, never padding on the
+              Text: justified RTL lines ran flush to the Text box
+              edge despite its paddingHorizontal, clipping
+              Scheherazade glyphs/diacritics that overhang their
+              advance width at the left (line-end) edge. Container
+              padding gives that ink real room to draw into. */}
+          <View style={s.pageTextWrap}>
           <Text accessibilityLanguage="ar" style={[arabicText(size), s.pageText, {
             color: colors.text, lineHeight: Math.round(size * 2.15),
           }]}>
@@ -478,7 +508,16 @@ const MushafPageView = memo(function MushafPageView({
                   onLongPress={() => onLongPressAyah(a)}
                   style={[
                     isPlaying
-                      ? { color: colors.primary, backgroundColor: resolvedTheme === 'dark' ? 'rgba(53,212,140,0.10)' : 'rgba(8,122,75,0.08)' }
+                      // Softer than the old mint block: roughly half
+                      // the tint, primary ink, and a gold underline
+                      // (inline spans cannot take a border radius,
+                      // so the underline is the defined edge).
+                      ? {
+                        color: colors.primary,
+                        backgroundColor: resolvedTheme === 'dark' ? 'rgba(53,212,140,0.07)' : 'rgba(8,122,75,0.05)',
+                        textDecorationLine: 'underline' as const,
+                        textDecorationColor: colors.gold,
+                      }
                       : note?.color
                         ? { backgroundColor: highlightTint(note.color, resolvedTheme) ?? undefined }
                         : undefined,
@@ -502,6 +541,7 @@ const MushafPageView = memo(function MushafPageView({
               );
             })}
           </Text>
+          </View>
           {isLast && (
             <Text style={[s.pageEnd, { color: colors.muted }]}>
               End of Surah {surahName}
@@ -509,7 +549,7 @@ const MushafPageView = memo(function MushafPageView({
           )}
         </ScrollView>
         <View style={s.pageFoot}>
-          <Text style={[s.pageFootText, { color: colors.muted }]}>
+          <Text style={[s.pageFootText, { color: colors.muted }]} numberOfLines={1}>
             {pageLabel}
             {playing !== null ? ` · Ayah ${playing}${paused ? ' · Paused' : ''}` : ''}
           </Text>
@@ -572,6 +612,9 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
 
   // Player preferences (persisted).
   const [speed, setSpeed] = useState(1);
+  // Continuous recitation: a chain (whole surah / play from here)
+  // carries on into the next surah like one long track. Default ON.
+  const [continueNext, setContinueNext] = useState(true);
   const [dimOthers, setDimOthers] = useState(false);
   const [followWords, setFollowWords] = useState(true);
   const [rangeFrom, setRangeFrom] = useState(1);
@@ -589,10 +632,28 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
   const [audioNotice, setAudioNotice] = useState<string | null>(null);
 
   const playerRef = useRef<AudioPlayer | null>(null);
-  // Gapless pool: the next three ayahs are created (and buffering)
-// ahead of time, keyed by reciter+ayah, so advancing never waits
-// on the network or a cold player.
+  // Gapless pool: the next PRELOAD_DEPTH ayahs are created (and
+  // buffering) ahead of time, keyed by reciter+surah+ayah, so
+  // advancing never waits on the network or a cold player.
   const prefetchRef = useRef<Map<string, AudioPlayer>>(new Map());
+  const swapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const swapArmedForRef = useRef<AudioPlayer | null>(null);
+  const prefetchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const retiringRef = useRef<Set<AudioPlayer>>(new Set());
+  const errorPlayerRef = useRef<AudioPlayer | null>(null);
+  const retryRef = useRef<{ key: string; count: number }>({ key: '', count: 0 });
+  // The surah the ENGINE is playing, which can move past this
+  // screen's surah when continuous playback crosses a boundary
+  // after the user has left the reader.
+  const engineSurahRef = useRef(surahNo);
+  // True when this mount adopted a live session from a previous
+  // reader mount: controls delegate to that engine, UI mirrors it.
+  const adoptedRef = useRef(false);
+  const engineIdRef = useRef(Math.random());
+  const continueNextRef = useRef(true);
+  continueNextRef.current = continueNext;
+  const translationRef = useRef(settings.translation);
+  translationRef.current = settings.translation;
   const queueRef = useRef<Queue | null>(null);
   const delayTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Queue waiting out a repeat gap, so pause/resume during the gap
@@ -713,12 +774,13 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
       try {
         const p = JSON.parse(raw);
         if (SPEEDS.includes(p.speed)) setSpeed(p.speed);
+        if (typeof p.continueNextSurah === 'boolean') setContinueNext(p.continueNextSurah);
         if (typeof p.dimOthers === 'boolean') setDimOthers(p.dimOthers);
         if (typeof p.followWords === 'boolean') setFollowWords(p.followWords);
       } catch { /* defaults */ }
     }).catch(() => {});
   }, []);
-  const savePrefs = useCallback((p: Partial<{ speed: number; dimOthers: boolean; followWords: boolean }>) => {
+  const savePrefs = useCallback((p: Partial<{ speed: number; dimOthers: boolean; followWords: boolean; continueNextSurah: boolean }>) => {
     AsyncStorage.getItem('alqiraa:playerPrefs').then(raw => {
       const cur = raw ? JSON.parse(raw) : {};
       AsyncStorage.setItem('alqiraa:playerPrefs', JSON.stringify({ ...cur, ...p })).catch(() => {});
@@ -738,8 +800,25 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
       interruptionMode: 'doNotMix',
     }).catch(() => {});
     return () => {
+      mountedRef.current = false;
+      // Leaving the reader (mushaf or scroll) must NOT stop the
+      // recitation: if a queue is live, hand it to the mini-player
+      // session and let the engine closures keep advancing ayahs.
+      // Only the mini/reader X, the queue ending, a sleep timer, or
+      // another player claiming audio stops it. An adopting mount
+      // likewise leaves the engine untouched (it never owned it).
+      const sess = getReaderSession();
+      const handedOff = adoptedRef.current
+        || (!!queueRef.current && !!playerRef.current
+          && sess?.player === playerRef.current);
+      if (adoptedRef.current && sess?.uiNotify) sess.uiNotify = null;
+      if (handedOff) return;
       if (delayTimerRef.current) clearTimeout(delayTimerRef.current);
       if (loadWatchdogRef.current) clearTimeout(loadWatchdogRef.current);
+      if (swapTimerRef.current) clearTimeout(swapTimerRef.current);
+      if (prefetchTimerRef.current) clearTimeout(prefetchTimerRef.current);
+      retiringRef.current.forEach(pl => killPlayer(pl));
+      retiringRef.current.clear();
       try { playerRef.current?.pause(); } catch { /* noop */ }
       playerRef.current?.remove();
       prefetchRef.current.forEach(pl => { try { pl.remove(); } catch { /* noop */ } });
@@ -893,22 +972,108 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
     prefetchRef.current.forEach(pl => { try { pl.remove(); } catch { /* noop */ } });
     prefetchRef.current.clear();
   }, []);
+  const killRetiring = useCallback(() => {
+    retiringRef.current.forEach(pl => killPlayer(pl));
+    retiringRef.current.clear();
+  }, []);
+  const clearSwapTimer = useCallback(() => {
+    if (swapTimerRef.current) { clearTimeout(swapTimerRef.current); swapTimerRef.current = null; }
+    swapArmedForRef.current = null;
+  }, []);
+  // Latest control callbacks, for the session/mini-player. Assigned
+  // once the controls are defined below; the session always calls
+  // through this ref so it never holds a stale closure.
+  const controlsRef = useRef<ReaderSession['controls']>({
+    toggle: () => {}, stop: () => {}, skip: () => {},
+    startQueue: () => {}, setSpeed: () => {}, setReciter: () => {},
+    setSleep: () => {}, setContinueNext: () => {},
+  });
+
+  /** Mirror engine state to an adopting reader mount, if any. */
+  const notifyUi = useCallback((ayah: number | null) => {
+    const sess = getReaderSession();
+    if (!sess?.uiNotify || sess.player !== playerRef.current) return;
+    const q = queueRef.current;
+    sess.uiNotify({
+      surahNo: engineSurahRef.current,
+      ayah,
+      paused: pausedRef.current,
+      waiting: waitingRef.current,
+      buffering: false,
+      playback: q && ayah !== null
+        ? { mode: q.mode, from: q.list[0], total: q.list.length, index: q.index }
+        : null,
+      currentWord: currentWordRef.current,
+    });
+  }, []);
+
+  /** Publish the live session + mini-player. The mini is hidden
+   *  while this surah's reader bar is on screen (MiniPlayer checks
+   *  the route), so publishing continuously is what makes it appear
+   *  the moment the user exits the reader — and only the X stops it. */
+  const publishSession = useCallback((ayahNo: number, isPaused: boolean) => {
+    if (!playerRef.current || !queueRef.current) return;
+    const reciter = findReciter(reciterRef.current);
+    const prev = getReaderSession();
+    setReaderSession({
+      engineId: engineIdRef.current,
+      surahNo: engineSurahRef.current,
+      player: playerRef.current,
+      prefetch: prefetchRef.current,
+      queue: queueRef.current,
+      playingAyah: ayahNo,
+      paused: isPaused,
+      waiting: waitingRef.current,
+      buffering: false,
+      speed: speedRef.current,
+      controls: controlsRef.current,
+      uiNotify: prev?.engineId === engineIdRef.current ? prev.uiNotify : null,
+    });
+    setMiniPlayer({
+      title: metaRef.current?.englishName ?? `Surah ${engineSurahRef.current}`,
+      subtitle: `${reciter?.label ?? 'ALQIRAA'} · Ayah ${ayahNo}${isPaused ? ' · Paused' : ''}`,
+      playing: !isPaused,
+      photo: reciter?.photo, label: reciter?.label ?? 'ALQIRAA',
+      arabic: reciter?.arabic,
+      surahNo: engineSurahRef.current,
+      fromReader: true,
+      expandRoute: `/surah/${engineSurahRef.current}?ayah=${ayahNo}`,
+      toggle: () => controlsRef.current.toggle(),
+      stop: () => controlsRef.current.stop(),
+    });
+  }, []);
 
   const stopAudio = useCallback(() => {
+    if (adoptedRef.current) { getReaderSession()?.controls.stop(); return; }
     if (delayTimerRef.current) { clearTimeout(delayTimerRef.current); delayTimerRef.current = null; }
     pendingNextRef.current = null; waitingRef.current = false;
     if (loadWatchdogRef.current) { clearTimeout(loadWatchdogRef.current); loadWatchdogRef.current = null; }
+    clearSwapTimer();
+    if (prefetchTimerRef.current) { clearTimeout(prefetchTimerRef.current); prefetchTimerRef.current = null; }
+    killRetiring();
     setBuffering(false);
     queueRef.current = null;
+    const stopping = playerRef.current;
     try {
-      playerRef.current?.pause();
-      if (IS_REAL_BUILD) {
-        playerRef.current?.clearLockScreenControls();
-      }
+      stopping?.pause();
+      if (IS_REAL_BUILD) stopping?.clearLockScreenControls();
     } catch { /* noop */ }
+    stopping?.remove();
+    playerRef.current = null;
     setPlaying(null); setPaused(false); setWaiting(false); setCurrentWord(null); setPlayback(null);
     clearPrefetch();
-  }, [clearPrefetch]);
+    // The X / queue end / sleep timer: session and mini go away.
+    const sess = getReaderSession();
+    if (sess && (sess.player === stopping || !stopping)) {
+      sess.uiNotify?.({
+        surahNo: engineSurahRef.current,
+        ayah: null, paused: false, waiting: false,
+        buffering: false, playback: null, currentWord: null,
+      });
+      setReaderSession(null);
+      setMiniPlayer(null);
+    }
+  }, [clearPrefetch, clearSwapTimer, killRetiring]);
 
   const wordIndexAt = useCallback((seconds: number, duration: number): number | null => {
     const { segments, words: w } = segmentsRef.current;
@@ -939,8 +1104,12 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
 
   const finishedPlayerRef = useRef<AudioPlayer | null>(null);
   const lastStartRef = useRef(0);
-  const startAyahRef = useRef<(queue: Queue) => void>(() => {});
-  const startAyah = useCallback((queue: Queue, startPaused = false) => {
+  const startAyahRef = useRef<(queue: Queue, startPaused?: boolean, overlap?: boolean) => void>(() => {});
+  const startAyah = useCallback((queue: Queue, startPaused = false, overlap = false) => {
+    if (adoptedRef.current) {
+      getReaderSession()?.controls.startQueue(queue, startPaused);
+      return;
+    }
     // A repeat-gap timer from the previous queue must never fire
     // into this one (tapping another ayah / changing reciter during
     // the gap used to get hijacked back to the old queue).
@@ -950,216 +1119,361 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
     // Double-tap / autoplay+manual guard: re-starting the ayah that
     // just started would stack a second player on the same audio.
     const nowMs = Date.now();
-    if (playingRef.current === ayahNo && nowMs - lastStartRef.current < 900) return;
+    if (playingRef.current === ayahNo && queueRef.current?.mode === queue.mode
+      && engineSurahRef.current === surahNo && nowMs - lastStartRef.current < 900) return;
     lastStartRef.current = nowMs;
     const ayah = ayahsRef.current.find(a => a.numberInSurah === ayahNo);
     if (!ayah) { stopAudio(); return; }
     const reciter = reciterRef.current;
-    const uri = localAudioUri(reciter, surahNo, ayah.number) ?? audioUrl(reciter, ayah.number);
+    const engineSurah = engineSurahRef.current;
+    const uri = localAudioUri(reciter, engineSurah, ayah.number) ?? audioUrl(reciter, ayah.number);
 
     let player: AudioPlayer;
-    const poolKey = `${reciter}:${ayahNo}`;
+    const poolKey = `${reciter}:${engineSurah}:${ayahNo}`;
     const pooled = prefetchRef.current.get(poolKey);
     if (pooled) {
       player = pooled;
       prefetchRef.current.delete(poolKey);
     } else {
-      // A jump to an unpooled ayah: stale pool entries are for a
-      // different place in the surah — drop them, start fresh.
-      clearPrefetch();
-      player = tunePlayer(createAudioPlayer({ uri }, { updateInterval: 100 }));
+      // Keep the pool: still-upcoming entries stay warm, the fill
+      // below prunes the rest. Wiping it made every unpooled start
+      // (seek, retry, reciter change) cold-start the next ayahs too.
+      player = tunePlayer(createAudioPlayer({ uri }, RECITATION_PLAYER_OPTIONS));
     }
-    killPlayer(playerRef.current);
+    clearSwapTimer();
+    if (prefetchTimerRef.current) { clearTimeout(prefetchTimerRef.current); prefetchTimerRef.current = null; }
     playerRef.current = player;
     finishedPlayerRef.current = null;
+    errorPlayerRef.current = null;
     queueRef.current = queue;
-    setPlayback({ mode: queue.mode, from: queue.list[0], total: queue.list.length, index: queue.index });
-    setPlaying(ayahNo); setPaused(false); setWaiting(false);
-    setAudioNotice(null);
-    setBuffering(uri.startsWith('http') && !startPaused);
-    if (loadWatchdogRef.current) clearTimeout(loadWatchdogRef.current);
-    {
-      // A dead connection (or a corrupt local file) must not leave a
-      // silent "playing" state: if nothing has loaded in 15s, stop
-      // and say so calmly. While paused, keep waiting instead.
-      const armWatchdog = () => {
-        loadWatchdogRef.current = setTimeout(() => {
-          if (playerRef.current !== player) return;
-          if (pausedRef.current) { armWatchdog(); return; }
-          stopAudio();
-          setAudioNotice('Recitation could not load — you may be offline. Download this surah\'s audio while online and it will always play.');
-        }, 15000);
-      };
-      armWatchdog();
-    }
-    setCurrentWord(null); currentWordRef.current = null;
-    segmentsRef.current = { ayah: ayahNo, segments: null, words: null };
-    setPlayingWords(null);
+    // Refs are set directly, not only via state: after the reader
+    // unmounts (mini-player handoff) there is no render to sync them.
+    playingRef.current = ayahNo;
+    pausedRef.current = startPaused;
 
-    try {
-      player.setPlaybackRate(speedRef.current);
-      // In Expo Go on Android this native call fails with a system
-      // toast ("Failed to activate lock screen controls") that JS
-      // cannot catch — only activate in a real build.
-      if (IS_REAL_BUILD) {
-        player.setActiveForLockScreen(true, {
-        title: `${metaRef.current?.englishName ?? 'Surah'} · Ayah ${ayahNo}`,
-        artist: findReciter(reciter)?.label ?? 'ALQIRAA',
-          albumTitle: 'ALQIRAA',
-        });
-      }
-    } catch { /* lock screen is a dev-build surface; playback continues */ }
-
-    // Word follow-along data for this ayah (only when enabled).
-    // Guard on the segments object identity, not just the ayah
-    // number: restarting the same ayah in a new reciter must not
-    // accept the old reciter's timings landing late.
-    const segState = segmentsRef.current;
-    if (followWordsRef.current) fetchWords(surahNo, ayahNo).then(w => {
-      if (segmentsRef.current === segState && playingRef.current === ayahNo) {
-        segState.words = w;
-        setPlayingWords(w);
-      }
-    }).catch(() => {});
-    if (followWordsRef.current) fetchWordSegments(reciter, surahNo, ayahNo).then(seg => {
-      if (segmentsRef.current === segState && playingRef.current === ayahNo) {
-        segState.segments = seg;
-      }
-    }).catch(() => {});
-
-    // Preload the next three ayahs (wrapping on repeats) so the
-    // recitation flows with no network or cold-start gap.
-    {
-      const upcoming: number[] = [];
-      for (let k = 1; k <= 3; k++) {
-        const n = queue.list[queue.index + k]
-          ?? (queue.repeatsLeft > 1 || queue.repeatsLeft === Infinity
-            ? queue.list[(queue.index + k) % queue.list.length] : undefined);
-        if (n !== undefined && n !== ayahNo && !upcoming.includes(n)) upcoming.push(n);
-      }
-      // Prune pool entries that are no longer upcoming.
-      for (const [key, pl] of [...prefetchRef.current]) {
-        if (!upcoming.some(n => key === `${reciter}:${n}`)) {
-          try { pl.remove(); } catch { /* noop */ }
-          prefetchRef.current.delete(key);
-        }
-      }
-      for (const n of upcoming) {
-        const key = `${reciter}:${n}`;
-        if (prefetchRef.current.has(key)) continue;
-        const nextAyah = ayahsRef.current.find(a => a.numberInSurah === n);
-        if (!nextAyah) continue;
-        const nextUri = localAudioUri(reciter, surahNo, nextAyah.number)
-          ?? audioUrl(reciter, nextAyah.number);
-        try {
-          prefetchRef.current.set(key,
-            tunePlayer(createAudioPlayer({ uri: nextUri }, { updateInterval: 100 })));
-        } catch { /* the ayah will load on demand instead */ }
-      }
-    }
-
-    if (queue.mode !== 'single' && !mushafRef.current) {
-      try {
-        listRef.current?.scrollToIndex({ index: ayahNo - 1, viewPosition: 0.25, animated: true });
-      } catch { /* row not laid out yet */ }
-    }
-
+    try { player.setPlaybackRate(speedRef.current); } catch { /* applies next ayah */ }
     player.addListener('playbackStatusUpdate', (status: any) => {
       if (playerRef.current !== player) return;
       if (status.error) {
-        stopAudio();
-        setAudioNotice('Recitation could not load — you may be offline. Download this surah\'s audio while online and it will always play.');
+        // One bad file / network blip must not end the recitation:
+        // retry this ayah with a fresh player twice first.
+        if (errorPlayerRef.current === player) return;
+        errorPlayerRef.current = player;
+        const key = `${engineSurah}:${ayahNo}`;
+        const count = retryRef.current.key === key ? retryRef.current.count : 0;
+        if (count < 2) {
+          retryRef.current = { key, count: count + 1 };
+          setBuffering(true);
+          setTimeout(() => {
+            if (playerRef.current === player) startAyahRef.current(queue, pausedRef.current);
+          }, 1200);
+        } else {
+          stopAudio();
+          setAudioNotice('Recitation could not load — you may be offline. Download this surah\'s audio while online and it will always play.');
+        }
         return;
       }
       if (status.isLoaded) {
         if (loadWatchdogRef.current) { clearTimeout(loadWatchdogRef.current); loadWatchdogRef.current = null; }
+        retryRef.current = { key: '', count: 0 };
         setBuffering(!!status.isBuffering && !pausedRef.current);
+      }
+      // Sleep timer expiry mid-ayah, including while exited to the
+      // mini-player (the label interval dies with the screen).
+      const slNow = sleepRef.current;
+      if (slNow.kind === 'minutes' && Date.now() >= slNow.endsAt && !pausedRef.current) {
+        stopAudio();
+        return;
       }
       if (status.isLoaded && !status.didJustFinish) {
         const idx = wordIndexAt(status.currentTime ?? 0, status.duration ?? 0);
         if (idx !== currentWordRef.current) {
           currentWordRef.current = idx;
           setCurrentWord(idx);
+          notifyUi(ayahNo);
         }
       }
-      // Gapless swap: per-ayah files carry a breath of trailing
-      // silence. When the next ayah is already pooled and no repeat
-      // gap is set, advance ~0.25s before the file ends so the
-      // recitation flows like one continuous reading.
       const qNow = queueRef.current;
-      const earlySwap = !status.didJustFinish && status.isLoaded
-        && !pausedRef.current && qNow && qNow.delaySec === 0
-        && qNow.index + 1 < qNow.list.length
-        && status.duration > 1.5
-        && (status.currentTime ?? 0) >= status.duration - 0.25;
-      if (!status.didJustFinish && !earlySwap) return;
-      // didJustFinish can be delivered more than once for one play;
-      // advancing twice would skip an ayah (and double-count reads).
-      if (finishedPlayerRef.current === player) return;
-      finishedPlayerRef.current = player;
-      // Listened to completion counts as read, once per day per ayah.
-      recordAyahsRead(surahNo, [ayahNo], status.duration ?? 0);
-      if (!countedRef.current.has(ayahNo)) {
-        countedRef.current.add(ayahNo);
-        setSeenCount(countedRef.current.size);
-      }
-      const sl = sleepRef.current;
-      if (sl.kind === 'minutes' && Date.now() >= sl.endsAt) { stopAudio(); return; }
-      const q = queueRef.current;
-      if (!q) { setPlaying(null); return; }
-      const advance = (next: Queue) => {
-        if (next.list[next.index] === ayahNo && q.delaySec === 0) {
-          queueRef.current = next;
-          setPlayback({ mode: next.mode, from: next.list[0], total: next.list.length, index: next.index });
-          setCurrentWord(null); currentWordRef.current = null;
-          player.seekTo(0).then(() => {
-            // The user may have stopped / tapped another ayah while
-            // the seek was in flight; never resurrect a replaced
-            // player over the new one.
-            if (playerRef.current !== player) return;
-            finishedPlayerRef.current = null;
-            player.play();
-          }).catch(() => {
-            if (playerRef.current === player) startAyahRef.current(next);
-          });
-          return;
+      if (!qNow) return;
+      // What plays after this ayah, for the early swap: next in
+      // queue, a repeat wrap, or ayah 1 of the next surah when
+      // continuous playback will cross the boundary.
+      const nextInfo = ((): { surah: number; ayahNo: number } | null => {
+        if (qNow.index + 1 < qNow.list.length) {
+          return { surah: engineSurah, ayahNo: qNow.list[qNow.index + 1] };
         }
-        if (q.delaySec > 0 && q.mode === 'range') {
-          setWaiting(true); waitingRef.current = true;
-          pendingNextRef.current = next;
-          delayTimerRef.current = setTimeout(() => {
-            pendingNextRef.current = null; waitingRef.current = false;
-            startAyahRef.current(next);
-          }, q.delaySec * 1000);
+        if (qNow.repeatsLeft === Infinity || qNow.repeatsLeft > 1) {
+          return { surah: engineSurah, ayahNo: qNow.list[0] };
+        }
+        if (qNow.mode === 'chain' && continueNextRef.current
+          && engineSurah < 114 && sleepRef.current.kind !== 'surah') {
+          return { surah: engineSurah + 1, ayahNo: 1 };
+        }
+        return null;
+      })();
+      const advance = (withOverlap: boolean) => {
+        if (finishedPlayerRef.current === player || playerRef.current !== player) return;
+        finishedPlayerRef.current = player;
+        clearSwapTimer();
+        recordAyahsRead(engineSurah, [ayahNo], status.duration ?? 0);
+        if (mountedRef.current && !countedRef.current.has(ayahNo)) {
+          countedRef.current.add(ayahNo);
+          setSeenCount(countedRef.current.size);
+        }
+        const q = queueRef.current;
+        if (!q) { setPlaying(null); return; }
+        const go = (next: Queue) => {
+          if (next.list[next.index] === ayahNo && q.delaySec === 0
+            && engineSurahRef.current === engineSurah) {
+            // Repeating the same ayah: seek the same player back.
+            queueRef.current = next;
+            setPlayback({ mode: next.mode, from: next.list[0], total: next.list.length, index: next.index });
+            setCurrentWord(null); currentWordRef.current = null;
+            player.seekTo(0).then(() => {
+              if (playerRef.current !== player) return;
+              finishedPlayerRef.current = null;
+              player.play();
+            }).catch(() => {
+              if (playerRef.current === player) startAyahRef.current(next);
+            });
+            return;
+          }
+          if (q.delaySec > 0 && q.mode === 'range') {
+            setWaiting(true); waitingRef.current = true;
+            pendingNextRef.current = next;
+            publishSession(ayahNo, pausedRef.current);
+            notifyUi(ayahNo);
+            delayTimerRef.current = setTimeout(() => {
+              pendingNextRef.current = null; waitingRef.current = false;
+              startAyahRef.current(next);
+            }, q.delaySec * 1000);
+          } else {
+            startAyahRef.current(next, false, withOverlap);
+          }
+        };
+        if (q.index + 1 < q.list.length) {
+          go({ ...q, index: q.index + 1 });
+        } else if (q.repeatsLeft === Infinity || q.repeatsLeft > 1) {
+          go({
+            ...q, index: 0,
+            repeatsLeft: q.repeatsLeft === Infinity ? Infinity : q.repeatsLeft - 1,
+          });
+        } else if (q.mode === 'chain' && continueNextRef.current
+          && engineSurah < 114 && sleepRef.current.kind !== 'surah') {
+          // Continuous recitation: carry on into the next surah.
+          // Ayah 1's file already includes the bismillah (except
+          // surah 9, which has none; surah 1's ayah 1 IS it), so
+          // no separate bismillah track — that would double it.
+          const nextSurah = engineSurah + 1;
+          const queueAtBoundary = q;
+          fetchSurah(nextSurah, translationRef.current).then(({ meta: m, ayahs: a }) => {
+            if (queueRef.current !== queueAtBoundary) return; // stopped meanwhile
+            engineSurahRef.current = nextSurah;
+            ayahsRef.current = a;
+            metaRef.current = m;
+            countedRef.current = new Set();
+            startAyahRef.current({
+              mode: 'chain',
+              list: a.map(x => x.numberInSurah),
+              index: 0, repeatsLeft: 1, delaySec: 0,
+            }, false, withOverlap);
+            // If the reader is still open, follow the recitation
+            // into the next surah; the new mount adopts the live
+            // session instead of restarting. If the user has left,
+            // playback simply continues under the mini-player.
+            if (mountedRef.current && surahNo !== nextSurah) {
+              router.replace(`/surah/${nextSurah}?ayah=1` as never);
+            }
+          }).catch(() => {
+            if (queueRef.current === queueAtBoundary) {
+              stopAudio();
+              setAudioNotice('The next surah could not load just now. Check your connection and tap play to continue.');
+            }
+          });
         } else {
-          startAyahRef.current(next);
+          // End of surah / range / single ayah. A sleep timer set to
+          // "end of surah" also lands here and simply stops.
+          stopAudio();
         }
       };
-      if (q.index + 1 < q.list.length) {
-        advance({ ...q, index: q.index + 1 });
-      } else if (q.repeatsLeft === Infinity || q.repeatsLeft > 1) {
-        advance({
-          ...q, index: 0,
-          repeatsLeft: q.repeatsLeft === Infinity ? Infinity : q.repeatsLeft - 1,
-        });
-      } else {
-        // End of surah / range / single ayah. A sleep timer set to
-        // "end of surah" also lands here and simply stops.
-        stopAudio();
+      if (status.didJustFinish) { advance(false); return; }
+      if (!status.isLoaded || !nextInfo || qNow.delaySec !== 0
+        || pausedRef.current || !(status.duration > 1.5)) return;
+      const remaining = status.duration - (status.currentTime ?? 0);
+      const nextKey = `${reciter}:${nextInfo.surah}:${nextInfo.ayahNo}`;
+      const nextReady = () => isPlayerReady(prefetchRef.current.get(nextKey));
+      // Gapless swap: start the next ayah EARLY_SWAP_SEC before
+      // this file ends (its voice has already decayed by then) and
+      // let the tail decay underneath — but only into a player
+      // that is already loaded. If it is still buffering, this
+      // ayah plays out naturally instead of truncating into a wait.
+      if (remaining <= EARLY_SWAP_SEC) {
+        if (nextReady()) advance(true);
+        return;
+      }
+      // Precise timer for the swap moment, so the 100ms status
+      // interval does not quantise the join.
+      if (remaining <= SWAP_ARM_SEC && swapArmedForRef.current !== player) {
+        swapArmedForRef.current = player;
+        swapTimerRef.current = setTimeout(() => {
+          swapTimerRef.current = null;
+          swapArmedForRef.current = null;
+          if (playerRef.current !== player || pausedRef.current) return;
+          if (nextReady()) advance(true);
+        }, Math.max(0, ((remaining - EARLY_SWAP_SEC) / speedRef.current) * 1000));
       }
     });
-    // Single-player guarantee: claiming playback kills any other
-    // player in the app (mix player, previews, a previous reader),
-    // so recitation can never echo over itself.
-    claimAudio(() => killPlayer(player));
+    // Publish before claiming: claiming hard-kills the previous
+    // player, whose kill closure clears the session only if the
+    // session still points at it (an external claim), not when we
+    // have already moved on to this ayah.
+    publishSession(ayahNo, startPaused);
+    claimAudio(() => {
+      killPlayer(player);
+      const sess = getReaderSession();
+      if (sess?.player === player) {
+        setReaderSession(null);
+        setMiniPlayer(null);
+      }
+    }, {
+      softRetirePrevious: overlap,
+      softKill: () => {
+        retiringRef.current.add(player);
+        setTimeout(() => {
+          retiringRef.current.delete(player);
+          killPlayer(player);
+        }, TAIL_OVERLAP_MS);
+      },
+    });
+    // Play FIRST. State, lock screen, word timings and creating
+    // preload players all used to run before play(), so their cost
+    // was silence between ayahs.
     player.play();
     if (startPaused) {
       // Skipping / changing reciter while paused stays paused.
       try { player.pause(); } catch { /* noop */ }
-      setPaused(true);
-      setBuffering(false);
     }
-  }, [surahNo, clearPrefetch, stopAudio, wordIndexAt, recordAyahsRead]);
+
+    setPlayback({ mode: queue.mode, from: queue.list[0], total: queue.list.length, index: queue.index });
+    setPlaying(ayahNo); setPaused(startPaused); setWaiting(false);
+    setAudioNotice(null);
+    setBuffering(!isPlayerReady(player) && !startPaused);
+    setCurrentWord(null); currentWordRef.current = null;
+    segmentsRef.current = { ayah: ayahNo, segments: null, words: null };
+    setPlayingWords(null);
+    notifyUi(ayahNo);
+    if (loadWatchdogRef.current) clearTimeout(loadWatchdogRef.current);
+    {
+      // A dead connection (or a corrupt local file) must not leave a
+      // silent "playing" state: retry twice, then stop and say so.
+      // While paused, keep waiting instead.
+      const armWatchdog = () => {
+        loadWatchdogRef.current = setTimeout(() => {
+          if (playerRef.current !== player) return;
+          if (pausedRef.current) { armWatchdog(); return; }
+          const key = `${engineSurah}:${ayahNo}`;
+          const count = retryRef.current.key === key ? retryRef.current.count : 0;
+          if (count < 2) {
+            retryRef.current = { key, count: count + 1 };
+            startAyahRef.current(queue, pausedRef.current);
+          } else {
+            stopAudio();
+            setAudioNotice('Recitation could not load — you may be offline. Download this surah\'s audio while online and it will always play.');
+          }
+        }, 15000);
+      };
+      armWatchdog();
+    }
+    try {
+      // In Expo Go on Android this native call fails with a system
+      // toast ("Failed to activate lock screen controls") that JS
+      // cannot catch — only activate in a real build.
+      if (IS_REAL_BUILD) {
+        player.setActiveForLockScreen(true, {
+          title: `${metaRef.current?.englishName ?? 'Surah'} · Ayah ${ayahNo}`,
+          artist: findReciter(reciter)?.label ?? 'ALQIRAA',
+          albumTitle: 'ALQIRAA',
+        });
+      }
+    } catch { /* lock screen is a real-build surface; playback continues */ }
+
+    // Word follow-along data for this ayah (only when enabled).
+    const segState = segmentsRef.current;
+    if (followWordsRef.current) fetchWords(engineSurah, ayahNo).then(w => {
+      if (segmentsRef.current === segState && playingRef.current === ayahNo) {
+        segState.words = w;
+        setPlayingWords(w);
+      }
+    }).catch(() => {});
+    if (followWordsRef.current) fetchWordSegments(reciter, engineSurah, ayahNo).then(seg => {
+      if (segmentsRef.current === segState && playingRef.current === ayahNo) {
+        segState.segments = seg;
+      }
+    }).catch(() => {});
+
+    // Preload ahead: next ayah immediately, the rest shortly after,
+    // so creating PRELOAD_DEPTH native players does not compete
+    // with this ayah starting. At a surah boundary the pool crosses
+    // into the next surah, and its text is warmed too.
+    const fillPrefetch = (createUpTo: number) => {
+      const upcoming: { key: string; uri: string }[] = [];
+      const lastGlobal = ayahsRef.current[ayahsRef.current.length - 1]?.number ?? ayah.number;
+      for (let k = 1; k <= PRELOAD_DEPTH; k++) {
+        let nSurah = engineSurah;
+        let nAyah = queue.list[queue.index + k];
+        let nGlobal: number | undefined;
+        if (nAyah === undefined && (queue.repeatsLeft > 1 || queue.repeatsLeft === Infinity)) {
+          nAyah = queue.list[(queue.index + k) % queue.list.length];
+        }
+        if (nAyah === undefined && queue.mode === 'chain' && continueNextRef.current
+          && engineSurah < 114 && sleepRef.current.kind !== 'surah') {
+          nSurah = engineSurah + 1;
+          nAyah = queue.index + k - queue.list.length + 1;
+          nGlobal = lastGlobal + nAyah;
+        }
+        if (nAyah === undefined || (nSurah === engineSurah && nAyah === ayahNo)) continue;
+        const key = `${reciter}:${nSurah}:${nAyah}`;
+        if (upcoming.some(u => u.key === key)) continue;
+        const global = nGlobal
+          ?? ayahsRef.current.find(a => a.numberInSurah === nAyah)?.number;
+        if (!global) continue;
+        upcoming.push({
+          key,
+          uri: localAudioUri(reciter, nSurah, global) ?? audioUrl(reciter, global),
+        });
+      }
+      for (const [key, pl] of [...prefetchRef.current]) {
+        if (!upcoming.some(u => u.key === key)) {
+          try { pl.remove(); } catch { /* noop */ }
+          prefetchRef.current.delete(key);
+        }
+      }
+      upcoming.slice(0, createUpTo).forEach(u => {
+        if (prefetchRef.current.has(u.key)) return;
+        try {
+          prefetchRef.current.set(u.key,
+            tunePlayer(createAudioPlayer({ uri: u.uri }, RECITATION_PLAYER_OPTIONS)));
+        } catch { /* the ayah will load on demand instead */ }
+      });
+    };
+    fillPrefetch(1);
+    prefetchTimerRef.current = setTimeout(() => {
+      prefetchTimerRef.current = null;
+      if (playerRef.current === player) fillPrefetch(PRELOAD_DEPTH);
+    }, 600);
+    // Warm the next surah's text during the last ayah so the
+    // boundary transition never waits on it.
+    if (queue.mode === 'chain' && continueNextRef.current
+      && queue.index === queue.list.length - 1 && engineSurah < 114) {
+      fetchSurah(engineSurah + 1, translationRef.current).catch(() => {});
+    }
+
+    if (mountedRef.current && queue.mode !== 'single' && !mushafRef.current) {
+      try {
+        listRef.current?.scrollToIndex({ index: ayahNo - 1, viewPosition: 0.25, animated: true });
+      } catch { /* row not laid out yet */ }
+    }
+  }, [surahNo, clearSwapTimer, notifyUi, publishSession, router, stopAudio, wordIndexAt, recordAyahsRead]);
   startAyahRef.current = startAyah;
 
   const playSingle = useCallback((ayah: Ayah) => {
@@ -1177,6 +1491,7 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
   const playWholeSurah = useCallback(() => { playFrom(1); }, [playFrom]);
 
   const skipAyah = useCallback((dir: 1 | -1) => {
+    if (adoptedRef.current) { getReaderSession()?.controls.skip(dir); return; }
     const q = queueRef.current;
     if (!q) return;
     const next = q.index + dir;
@@ -1192,8 +1507,14 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
   useEffect(() => {
     if (!autoplay || autoplayDoneRef.current || !ayahs.length || !meta) return;
     autoplayDoneRef.current = true;
+    // A live session for this surah (continuous playback arriving
+    // from the previous surah, or re-entry) is adopted below —
+    // autoplay must never restart it.
+    if (adoptedRef.current) return;
+    const sess = getReaderSession();
+    if (sess?.surahNo === surahNo && sess.player) return;
     playWholeSurah();
-  }, [autoplay, ayahs, meta, playWholeSurah]);
+  }, [autoplay, ayahs, meta, playWholeSurah, surahNo]);
 
   const playRange = useCallback(() => {
     const from = Math.min(rangeFrom, rangeTo);
@@ -1209,35 +1530,62 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
   }, [rangeFrom, rangeTo, rangeCount, rangeDelay, startAyah]);
 
   const togglePlayPause = useCallback(() => {
+    if (adoptedRef.current) { getReaderSession()?.controls.toggle(); return; }
     if (playingRef.current === null) return;
     // Pausing during a repeat gap: hold the pending ayah instead of
     // letting the timer fire through the pause; resume re-arms it.
     if (waitingRef.current && pendingNextRef.current) {
       if (pausedRef.current) {
         const next = pendingNextRef.current;
+        pausedRef.current = false;
         setPaused(false);
+        if (playingRef.current !== null) publishSession(playingRef.current, false);
+        notifyUi(playingRef.current);
         delayTimerRef.current = setTimeout(() => {
           pendingNextRef.current = null; waitingRef.current = false;
           startAyahRef.current(next);
         }, Math.max(0, next.delaySec) * 1000);
       } else {
         if (delayTimerRef.current) { clearTimeout(delayTimerRef.current); delayTimerRef.current = null; }
+        pausedRef.current = true;
         setPaused(true);
+        if (playingRef.current !== null) publishSession(playingRef.current, true);
+        notifyUi(playingRef.current);
       }
       return;
     }
     const p = playerRef.current;
     if (!p) return;
-    if (pausedRef.current) { p.play(); setPaused(false); }
-    else { p.pause(); setPaused(true); setBuffering(false); }
-  }, []);
+    if (pausedRef.current) {
+      pausedRef.current = false;
+      p.play(); setPaused(false);
+    } else {
+      // Pause means pause: no decaying tail, no pending swap.
+      clearSwapTimer();
+      killRetiring();
+      pausedRef.current = true;
+      p.pause(); setPaused(true); setBuffering(false);
+    }
+    if (playingRef.current !== null) {
+      publishSession(playingRef.current, pausedRef.current);
+      notifyUi(playingRef.current);
+    }
+  }, [clearSwapTimer, killRetiring, notifyUi, publishSession]);
 
   const changeSpeed = useCallback((rate: number) => {
     setSpeed(rate); savePrefs({ speed: rate });
+    if (adoptedRef.current) { getReaderSession()?.controls.setSpeed(rate); return; }
+    speedRef.current = rate;
     try { playerRef.current?.setPlaybackRate(rate); } catch { /* applies next ayah */ }
-  }, [savePrefs]);
+    if (playingRef.current !== null) publishSession(playingRef.current, pausedRef.current);
+  }, [publishSession, savePrefs]);
 
   const changeReciter = useCallback((reciter: string) => {
+    if (adoptedRef.current) {
+      update({ reciter });
+      getReaderSession()?.controls.setReciter(reciter);
+      return;
+    }
     if (reciter === reciterRef.current) return; // re-tapping must not restart the ayah
     update({ reciter });
     reciterRef.current = reciter;
@@ -1270,6 +1618,88 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
     }, 1000);
     return () => clearInterval(timer);
   }, [sleep, stopAudio]);
+
+  const applySleep = useCallback((next: Sleep) => {
+    setSleep(next);
+    if (adoptedRef.current) getReaderSession()?.controls.setSleep(next);
+    else sleepRef.current = next;
+  }, []);
+  const applyContinueNext = useCallback((value: boolean) => {
+    setContinueNext(value);
+    savePrefs({ continueNextSurah: value });
+    if (adoptedRef.current) getReaderSession()?.controls.setContinueNext(value);
+    else continueNextRef.current = value;
+  }, [savePrefs]);
+
+  // Keep the session/mini-player controls pointing at the latest
+  // callbacks. When adopted, controlsRef is unused (delegation goes
+  // to the owning engine's session controls).
+  if (!adoptedRef.current) {
+    controlsRef.current = {
+      toggle: togglePlayPause,
+      stop: stopAudio,
+      skip: skipAyah,
+      startQueue: (q: Queue, startPaused?: boolean) => startAyah(q, startPaused),
+      setSpeed: changeSpeed,
+      setReciter: changeReciter,
+      setSleep: (next: Sleep) => { setSleep(next); sleepRef.current = next; },
+      setContinueNext: (value: boolean) => {
+        setContinueNext(value); continueNextRef.current = value;
+      },
+    };
+  }
+
+  // Re-entering a surah whose recitation is still playing (exited
+  // to the mini-player, or continuous playback just crossed into
+  // it): adopt the live session — mirror its state in the reader
+  // bar/highlight and delegate controls — never restart it.
+  useEffect(() => {
+    const tryAdopt = () => {
+    if (adoptedRef.current) return;
+    const sess = getReaderSession();
+    if (!sess || sess.surahNo !== surahNo || !sess.player || !sess.queue) return;
+    adoptedRef.current = true;
+    setPlaying(sess.playingAyah);
+    setPaused(sess.paused);
+    setWaiting(sess.waiting);
+    setSpeed(sess.speed);
+    const q = sess.queue as Queue;
+    setPlayback({ mode: q.mode, from: q.list[0], total: q.list.length, index: q.index });
+    sess.uiNotify = (st) => {
+      if (st.ayah === null) {
+        adoptedRef.current = false;
+        setPlaying(null); setPaused(false); setWaiting(false);
+        setBuffering(false); setCurrentWord(null); setPlayback(null);
+        return;
+      }
+      if (st.surahNo !== surahNo) {
+        // Continuous playback crossed into the next surah while
+        // this reader was open: follow it; the new mount adopts.
+        router.replace(`/surah/${st.surahNo}?ayah=${st.ayah}` as never);
+        return;
+      }
+      setPlaying(st.ayah);
+      setPaused(st.paused);
+      setWaiting(st.waiting);
+      setBuffering(st.buffering);
+      setPlayback(st.playback);
+      setCurrentWord(st.currentWord);
+      if (st.playback && st.playback.mode !== 'single' && !mushafRef.current) {
+        try {
+          listRef.current?.scrollToIndex({
+            index: st.ayah - 1, viewPosition: 0.25, animated: true,
+          });
+        } catch { /* row not laid out yet */ }
+      }
+    };
+    };
+    tryAdopt();
+    // Continuous playback may cross into this surah while the
+    // reader is already open; adopt then too, so the reader bar
+    // (which replaces the mini on this route) controls the audio.
+    return subscribeMiniPlayer(tryAdopt);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const sleepLabel = sleep.kind === 'minutes'
     ? `${Math.max(0, Math.ceil((sleep.endsAt - nowTick) / 60000))} min left`
@@ -1754,7 +2184,8 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
   // together stay under ~230pt, so the first ayahs are already on
   // screen when the surah opens. It also says, plainly, that this is
   // the complete surah and how many ayahs it contains.
-  const reciterLabel = findReciter(settings.reciter)?.label ?? 'Reciter';
+  const reciter = findReciter(settings.reciter);
+  const reciterLabel = reciter?.label ?? 'Reciter';
   const wholePlaying = playback?.mode === 'chain' && playback.from === 1 && playing !== null;
 
   /** THE button: one clear, prominent control that recites the whole
@@ -1870,7 +2301,7 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
       </Text>
       {surahNo < 114 ? (
         <PressScale
-          onPress={() => { stopAudio(); router.replace(`/surah/${surahNo + 1}`); }}
+          onPress={() => router.replace(`/surah/${surahNo + 1}`)}
           haptic="light"
           accessibilityLabel={nextSurahName
             ? `Read next surah, ${nextSurahName}` : 'Read next surah'}
@@ -1896,6 +2327,13 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
     </View>
   ) : null;
 
+  // The reader's ONE bottom bar, in the global MiniPlayer's exact
+  // pill style (src/MiniPlayer.tsx: surface card, hairline border,
+  // reciter face, title, reciter · ayah, pause, close) — the
+  // MiniPlayer itself is hidden on this route, so the two can
+  // never stack. Tapping face/title opens player options
+  // (speed/repeat/sleep/reciter); idle shows that as a slider
+  // button instead of close, since there is nothing to stop yet.
   const toolbar = (
     <Animated.View
       pointerEvents={chromeHidden ? 'none' : 'auto'}
@@ -1904,7 +2342,7 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
       style={[s.toolbar, {
         bottom: insets.bottom + 12,
         backgroundColor: colors.surface,
-        borderColor: colors.separator, shadowColor: colors.shadow,
+        borderColor: colors.border, shadowColor: colors.shadow,
         opacity: chromeAnim.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }),
         transform: [{
           translateY: chromeAnim.interpolate({ inputRange: [0, 1], outputRange: [0, 110] }),
@@ -1916,53 +2354,60 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
         </View>
       )}
       <View style={s.pillRow}>
-        <PressScale
-          onPress={() => playing ? togglePlayPause() : playFrom(1)}
-          haptic="selection"
-          accessibilityLabel={playing ? (paused ? 'Resume' : 'Pause') : 'Play whole surah'}
-          style={[s.playCircle, { backgroundColor: colors.primary }]}>
-          <Icon name={playing && !paused ? 'pause.fill' : 'play.fill'} size={19}
-            color={colors.onPrimary} weight="semibold" />
-        </PressScale>
         <Pressable onPress={() => setPlayerOpen(true)} accessibilityRole="button"
           accessibilityLabel="Player options: speed, repeat, sleep, reciter"
           style={({ pressed }) => [s.pillCentre, pressed && { opacity: 0.6 }]}>
-          <Text style={[s.pillTitle, { color: colors.text }]} numberOfLines={1}>
-            {playing
-              ? `Ayah ${playing}${meta ? ` of ${meta.numberOfAyahs}` : ''}${paused ? ' · Paused' : buffering ? ' · Loading' : waiting ? ' · Gap' : ''}`
-              : 'Play whole surah'}
-          </Text>
-          <Text style={[s.pillSub, { color: colors.muted }]} numberOfLines={1}>
-            {playing ? reciterLabel : `${reciterLabel} · ${meta?.englishName ?? 'Surah'}`}
-            {speed !== 1 ? ` · ${speed}×` : ''}
-            {sleep.kind !== 'off' ? ` · sleep ${sleepLabel}` : ''}
-          </Text>
+          <ReciterAvatar id={reciter?.id} label={reciterLabel}
+            arabic={reciter?.arabic} photo={reciter?.photo} size={40} />
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={[s.pillTitle, { color: colors.text }]}
+              numberOfLines={1} maxFontSizeMultiplier={1.4}>
+              {meta?.englishName ?? 'Surah'}
+            </Text>
+            <Text style={[s.pillSub, { color: colors.muted }]}
+              numberOfLines={1} maxFontSizeMultiplier={1.4}>
+              {playing
+                ? `${reciterLabel} · Ayah ${playing}${meta ? ` of ${meta.numberOfAyahs}` : ''}${paused ? ' · Paused' : buffering ? ' · Loading' : waiting ? ' · Gap' : ''}`
+                : `${reciterLabel} · ${meta ? `${meta.numberOfAyahs} ayahs · ` : ''}Play whole surah`}
+              {speed !== 1 ? ` · ${speed}×` : ''}
+              {sleep.kind !== 'off' ? ` · sleep ${sleepLabel}` : ''}
+            </Text>
+          </View>
         </Pressable>
         {!!playing && playback && playback.total > 1 && (
           <>
-            <PressScale onPress={() => skipAyah(-1)} haptic="selection"
+            <PressScale onPress={() => skipAyah(-1)} haptic="selection" hitSlop={6}
               disabled={playback.index <= 0}
-              accessibilityLabel="Previous ayah" style={s.pillIconBtn}>
-              <Icon name="backward.fill" size={17} color={colors.text} weight="semibold" />
+              accessibilityLabel="Previous ayah" style={s.pillSkipBtn}>
+              <Icon name="backward.fill" size={16} color={colors.text} weight="semibold" />
             </PressScale>
-            <PressScale onPress={() => skipAyah(1)} haptic="selection"
+            <PressScale onPress={() => skipAyah(1)} haptic="selection" hitSlop={6}
               disabled={playback.index >= playback.total - 1}
-              accessibilityLabel="Next ayah" style={s.pillIconBtn}>
-              <Icon name="forward.fill" size={17} color={colors.text} weight="semibold" />
+              accessibilityLabel="Next ayah" style={s.pillSkipBtn}>
+              <Icon name="forward.fill" size={16} color={colors.text} weight="semibold" />
             </PressScale>
           </>
         )}
-        {!!playing && (
-          <PressScale onPress={stopAudio} haptic="selection" accessibilityLabel="Stop"
-            style={s.pillIconBtn}>
-            <Icon name="stop.fill" size={17} color={colors.text} weight="semibold" />
+        <PressScale
+          onPress={() => playing ? togglePlayPause() : playFrom(1)}
+          haptic="light" hitSlop={8}
+          accessibilityLabel={playing ? (paused ? 'Resume' : 'Pause') : 'Play whole surah'}
+          style={s.pillIconBtn}>
+          <Icon name={playing && !paused ? 'pause.fill' : 'play.fill'} size={24}
+            color={colors.primary} weight="bold" solid />
+        </PressScale>
+        {playing ? (
+          <PressScale onPress={stopAudio} haptic="selection" hitSlop={8}
+            accessibilityLabel="Stop and close player" style={s.pillIconBtn}>
+            <Icon name="xmark" size={17} color={colors.muted} weight="semibold" />
+          </PressScale>
+        ) : (
+          <PressScale onPress={() => setPlayerOpen(true)} haptic="selection" hitSlop={8}
+            accessibilityLabel="Player settings" style={s.pillIconBtn}>
+            <Icon name="slider.horizontal.3" size={20}
+              color={speed !== 1 || sleep.kind !== 'off' ? colors.primary : colors.muted} weight="regular" />
           </PressScale>
         )}
-        <PressScale onPress={() => setPlayerOpen(true)} haptic="selection"
-          accessibilityLabel="Player settings" style={s.pillIconBtn}>
-          <Icon name="slider.horizontal.3" size={20}
-            color={speed !== 1 || sleep.kind !== 'off' ? colors.primary : colors.text} weight="regular" />
-        </PressScale>
       </View>
     </Animated.View>
   );
@@ -2033,11 +2478,18 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
         ),
       }} />
       {mushaf ? (
-        <View style={{ flex: 1, paddingBottom: insets.bottom + 86 }}>
+        <View style={{ flex: 1, paddingBottom: insets.bottom + 92 }}>
           {playWholeButton}
           {modeToggle}
           {pageReady && pages.length > 0 ? (
+            /* flex: 1 on the pager is load-bearing: without it the
+               pager sized to the tallest page's text, ran past the
+               bottom of the screen under the player pill, and the
+               page's own ScrollView never had a bounded height to
+               scroll within — ayahs at the foot of the page were
+               clipped with no way to reach them. */
             <FlatList key={`pager-${pageWidth}`} ref={pagerRef} data={reversedPages}
+              style={{ flex: 1 }}
               keyExtractor={pg => pg.key}
               renderItem={renderPage}
               horizontal pagingEnabled showsHorizontalScrollIndicator={false}
@@ -2056,9 +2508,11 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
           ) : (
             <SkeletonRows count={4} />
           )}
-          <Text style={[s.pageHint, { color: colors.muted }]}>
+          {/* No page number here: the sheet footer already carries
+              "Page N of 604" — repeating it read as a duplicate. */}
+          <Text style={[s.pageHint, { color: colors.muted }]} numberOfLines={1}
+            maxFontSizeMultiplier={1.3}>
             {hifz ? 'Hifz · tap a hidden ayah to reveal it' : 'Swipe right for the next page · tap an ayah for options'}
-            {pages[pageIdx]?.pageNo ? ` · Page ${pages[pageIdx].pageNo} of 604` : ''}
           </Text>
         </View>
       ) : (
@@ -2404,14 +2858,14 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
           <Text style={[s.section, { color: colors.muted }]}>Sleep timer · {sleepLabel}</Text>
           <View style={s.chipRow}>
             <Chip label="Off" active={sleep.kind === 'off'} accessibilityLabel="Sleep timer off"
-              onPress={() => setSleep({ kind: 'off' })} />
+              onPress={() => applySleep({ kind: 'off' })} />
             {SLEEP_OPTIONS.map(m => (
               <Chip key={m} label={`${m}m`} accessibilityLabel={`Sleep in ${m} minutes`}
                 active={sleep.kind === 'minutes' && sleepMinutes === m}
-                onPress={() => { setSleepMinutes(m); setSleep({ kind: 'minutes', endsAt: Date.now() + m * 60000 }); }} />
+                onPress={() => { setSleepMinutes(m); applySleep({ kind: 'minutes', endsAt: Date.now() + m * 60000 }); }} />
             ))}
             <Chip label="End of surah" active={sleep.kind === 'surah'}
-              onPress={() => setSleep({ kind: 'surah' })} />
+              onPress={() => applySleep({ kind: 'surah' })} />
           </View>
 
           <Text style={[s.section, { color: colors.muted }]}>Reciter</Text>
@@ -2441,6 +2895,8 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
               ))}
             </View>) : null; })()}
           <Text style={[s.section, { color: colors.muted }]}>While listening</Text>
+          {toggleRow('Continue to next surah', 'When a surah ends, recitation carries on into the next surah, like one continuous reading. Leaving the reader keeps it playing in the mini-player; only the X stops it.',
+            continueNext, () => applyContinueNext(!continueNext))}
           {toggleRow('Dim other ayahs', 'Fade everything except the ayah being recited.',
             dimOthers, () => { setDimOthers(!dimOthers); savePrefs({ dimOthers: !dimOthers }); })}
           {toggleRow('Follow word by word', 'Highlight each word as it is recited. Tap a word for its meaning. Timing is exact where the reciter publishes it, estimated otherwise.',
@@ -2698,16 +3154,18 @@ const s = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   pageSheet: {
-    flex: 1, borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.xl,
-    paddingHorizontal: space.xl, paddingTop: space.lg, paddingBottom: space.md,
+    flex: 1, minHeight: 0,
+    borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.xl,
+    paddingHorizontal: space.lg, paddingTop: space.lg, paddingBottom: space.md,
     shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.08, shadowRadius: 14, elevation: 3,
   },
   pageHead: {
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    gap: space.md, paddingBottom: space.md,
+    gap: space.md, paddingBottom: space.md, flexShrink: 0,
   },
   pageHeadText: { ...type.caption, fontWeight: '600', fontVariant: ['tabular-nums'] },
-  pageBody: { paddingBottom: space.lg },
+  pageScroll: { flex: 1, minHeight: 0 },
+  pageBody: { flexGrow: 1, paddingTop: space.sm, paddingBottom: space.xxxl },
   pagePlate: {
     borderWidth: 1, borderRadius: radius.md, alignItems: 'center',
     paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: space.md,
@@ -2720,9 +3178,14 @@ const s = StyleSheet.create({
   },
   pagePlateMeta: { ...type.caption, fontWeight: '400', letterSpacing: 0, fontVariant: ['tabular-nums'] },
   pageBismillah: { textAlign: 'center', paddingTop: space.sm, paddingBottom: space.sm },
-  pageText: { textAlign: Platform.OS === 'android' ? 'right' : 'justify', writingDirection: 'rtl', paddingHorizontal: 14 },
+  // Container inset for the mushaf text (see MushafPageView):
+  // 18pt of real padding the justified lines sit inside, so
+  // glyph/diacritic ink overhanging its advance width at either
+  // edge is drawn, not clipped. No padding on the Text itself.
+  pageTextWrap: { paddingHorizontal: 18 },
+  pageText: { textAlign: Platform.OS === 'android' ? 'right' : 'justify', writingDirection: 'rtl' },
   pageEnd: { ...type.footnote, fontWeight: '600', textAlign: 'center', marginTop: space.xl },
-  pageFoot: { alignItems: 'center', paddingTop: space.md },
+  pageFoot: { alignItems: 'center', paddingTop: space.md, flexShrink: 0 },
   pageFootText: { ...type.caption, fontWeight: '600', fontVariant: ['tabular-nums'] },
   topBarBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   plate: {
@@ -2753,37 +3216,48 @@ const s = StyleSheet.create({
     ...type.caption, fontWeight: '600', textAlign: 'center',
     marginTop: space.sm, fontVariant: ['tabular-nums'],
   },
-  bismillah: { textAlign: 'center', paddingHorizontal: space.gutter, paddingTop: space.md, paddingBottom: space.xs },
+  bismillah: { textAlign: 'center', paddingTop: space.md, paddingBottom: space.xs },
   loadingLabel: {
     ...type.subhead, fontWeight: '600', textAlign: 'center',
     paddingHorizontal: space.gutter, paddingTop: space.xl, paddingBottom: space.xs,
   },
   toolbar: {
-    position: 'absolute', left: space.gutter, right: space.gutter,
-    borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth,
-    shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.1, shadowRadius: 16, elevation: 6,
+    position: 'absolute', left: space.md, right: space.md,
+    borderRadius: radius.card, borderWidth: StyleSheet.hairlineWidth,
+    shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.22, shadowRadius: 18, elevation: 8,
   },
-  toolbarProgress: { paddingHorizontal: space.xxl, paddingTop: space.sm },
+  toolbarProgress: { paddingHorizontal: space.xl, paddingTop: space.sm },
   pillRow: {
-    flexDirection: 'row', alignItems: 'center', gap: space.md,
-    paddingHorizontal: space.md, paddingVertical: space.md,
+    flexDirection: 'row', alignItems: 'center', gap: space.sm,
+    paddingHorizontal: space.md, paddingVertical: 8, minHeight: 58,
   },
-  pillCentre: { flex: 1, minHeight: 44, justifyContent: 'center' },
-  pillTitle: { ...type.subhead, fontWeight: '600' },
-  pillSub: { ...type.caption, fontWeight: '400', letterSpacing: 0, marginTop: 2 },
+  pillCentre: {
+    flex: 1, minWidth: 0, minHeight: 44,
+    flexDirection: 'row', alignItems: 'center', gap: space.md,
+  },
+  pillTitle: { fontSize: 15, fontWeight: '600' },
+  pillSub: { fontSize: 13, marginTop: 1 },
   pillIconBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  pillSkipBtn: { width: 36, height: 44, alignItems: 'center', justifyContent: 'center' },
   miniChrome: {
     position: 'absolute', right: space.gutter, width: 48, height: 48,
     borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center', justifyContent: 'center',
     shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.12, shadowRadius: 12, elevation: 5,
   },
-  playCircle: {
-    width: 48, height: 48, borderRadius: radius.pill,
-    alignItems: 'center', justifyContent: 'center',
-  },
   ayah: { paddingVertical: space.xl, paddingHorizontal: space.gutter + 8 },
-  playingAccent: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 3 },
+  arabicWrap: { paddingHorizontal: 14 },
+  // Inset, rounded playing ground (was a full-bleed square mint
+  // block) with a hairline gold edge; accent is a short rounded
+  // gold bar on the RTL start edge, clear of the text.
+  playingGround: {
+    position: 'absolute', left: 8, right: 8, top: 6, bottom: 6,
+    borderRadius: radius.card, borderWidth: StyleSheet.hairlineWidth,
+  },
+  playingAccent: {
+    position: 'absolute', right: space.md, top: space.lg, bottom: space.lg,
+    width: 3, borderRadius: radius.pill,
+  },
   ayahHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginBottom: space.md },
   // Gold-ring verse medallion, like the marker printed in a mushaf.
   verseMarker: {

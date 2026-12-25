@@ -4,7 +4,7 @@ import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { markWhatsNewSeen, WHATS_NEW } from '../src/firstrun';
 import { useStore } from '../src/store';
-import { arabicText, Group, Icon, PrimaryButton } from '../src/ui';
+import { arabicText, Group, GroupFootnote, IconTile, PrimaryButton } from '../src/ui';
 import { BISMILLAH, radius, space, type as typeScale } from '../src/theme';
 
 /**
@@ -45,9 +45,7 @@ export default function WhatsNew() {
               borderBottomColor: colors.separator,
             },
           ]}>
-            <View style={[s.itemIcon, { backgroundColor: colors.primarySoft }]}>
-              <Icon name={item.icon} size={18} color={colors.primary} weight="medium" />
-            </View>
+            <IconTile icon={item.icon} size={40} />
             <View style={{ flex: 1 }}>
               <Text style={[s.itemTitle, { color: colors.text }]}>{item.title}</Text>
               <Text style={[s.itemBody, { color: colors.muted }]}>{item.body}</Text>
@@ -59,9 +57,11 @@ export default function WhatsNew() {
       <View style={{ marginHorizontal: space.gutter, marginTop: space.xxxl }}>
         <PrimaryButton label="Continue" icon="checkmark" onPress={close} />
       </View>
-      <Text style={[s.note, { color: colors.muted }]}>
-        ALQIRAA is free forever — no ads, no paywall. Provided by Zakaria for the Muslim community.
-      </Text>
+      <View style={{ marginTop: space.lg }}>
+        <GroupFootnote>
+          ALQIRAA is free forever — no ads, no paywall. Provided by Zakaria for the Muslim community.
+        </GroupFootnote>
+      </View>
     </ScrollView>
   );
 }
@@ -76,8 +76,6 @@ const s = StyleSheet.create({
   },
   intro: { ...typeScale.subhead, lineHeight: 23, textAlign: 'center', marginTop: space.md, paddingHorizontal: space.sm },
   item: { flexDirection: 'row', gap: space.lg, alignItems: 'center', paddingHorizontal: space.lg, paddingVertical: space.lg, minHeight: 72 },
-  itemIcon: { width: 40, height: 40, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
   itemTitle: { fontSize: 16, fontWeight: '600', letterSpacing: -0.2 },
   itemBody: { fontSize: 14, lineHeight: 21, marginTop: space.xs },
-  note: { ...typeScale.footnote, lineHeight: 19, textAlign: 'center', paddingHorizontal: space.xxxl, marginTop: space.lg },
 });
