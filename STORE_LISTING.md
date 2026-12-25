@@ -36,7 +36,7 @@ PRAYER & DAILY LIFE
 PRIVATE BY DESIGN
 Optional account (never required), no ads, no analytics, no tracking. Prayer times are calculated on-device — your precise location never leaves your phone. Signed out, bookmarks and settings never leave your phone; signed in, they sync via Supabase and can be deleted in-app. Content is fetched from free public services (AlQuran Cloud, Quran.com) and cached/downloaded for offline reading.
 
-Built by Wiley, in the spirit of sadaqah jariyah. May it benefit everyone who reads, listens and remembers.
+Built by Zakaria, in the spirit of sadaqah jariyah. May it benefit everyone who reads, listens and remembers.
 
 - **Privacy label (App Privacy):** If accounts ship: Contact Info (email) + User Content (bookmarks/notes/settings) linked to user, for app functionality only, no tracking. Location: not collected (on-device calculation only). If accounts are disabled in the submitted build: Data Not Collected.
 - **Privacy policy URL:** host the in-app Privacy Policy text (app/legal.tsx) at a public URL before submission (e.g. GitHub Pages from the AL-QIRAA repo) and paste that URL.

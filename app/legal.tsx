@@ -11,7 +11,7 @@ const PAGES: Record<string, { title: string; body: string }> = {
     title: 'Privacy Policy',
     body: `Last updated: 25 December 2026
 
-ALQIRAA is provided by Wiley, free for the Muslim community. It contains no advertising, no paywall and no tracking. An account is entirely optional — every feature works fully without signing in.
+ALQIRAA is provided by Zakaria, free for the Muslim community. It contains no advertising, no paywall and no tracking. An account is entirely optional — every feature works fully without signing in.
 
 What we collect: if you never sign in, we collect no personal data about you. Signed out, nothing about you is stored by us. The app only makes the content requests described below, and your precise location is never sent to us or used for tracking. There is no advertising, no analytics and no third-party tracking in the app.
 
@@ -29,13 +29,13 @@ Your rights: you may ask us to access, correct or delete personal data held with
 
 Children: ALQIRAA contains religious educational content suitable for all ages and collects no data from anyone who does not create an account, including children.
 
-Contact: via the app store listing for ALQIRAA by Wiley.`,
+Contact: via the app store listing for ALQIRAA by Zakaria.`,
   },
   terms: {
     title: 'Terms of Use',
     body: `Last updated: 25 December 2026
 
-ALQIRAA is provided free of charge by Wiley for personal, non-commercial religious study and practice. By using the app you agree to these terms.
+ALQIRAA is provided free of charge by Zakaria for personal, non-commercial religious study and practice. By using the app you agree to these terms.
 
 Optional account: signing in is optional and free, and every feature works without an account. If you sign in, your email address and the bookmarks, settings and progress you keep with your account are stored for you so they are available on your other devices; you are responsible for keeping your sign-in details safe, and you can delete your account and its data at any time from the Profile screen. We may suspend accounts used to abuse the service.
 
@@ -43,7 +43,7 @@ Religious content: Quran text is presented in the Uthmani script with published 
 
 Prayer times and qibla: times are calculated for the city and calculation method you select — or, if you enable “Use my location”, for where you are — and the qibla is a calculated bearing. Local masjid timetables may differ by a few minutes; where they differ, follow your local masjid. Compass readings can be affected by metal and magnets.
 
-No warranty: the app and its content are provided "as is", without warranty of any kind. Wiley is not liable for any loss arising from reliance on calculated times or content. Always verify time-critical matters (such as fasting start/end) locally.
+No warranty: the app and its content are provided "as is", without warranty of any kind. Zakaria is not liable for any loss arising from reliance on calculated times or content. Always verify time-critical matters (such as fasting start/end) locally.
 
 Acceptable use: do not misuse the app or the services it relies on, attempt to disrupt them, or misrepresent the app or its content. Sharing verses and hadith from the app for good is encouraged, with their references intact.
 
@@ -51,13 +51,13 @@ Changes: these terms may be updated; the version in the app is the current one.`
   },
   credits: {
     title: 'Credits & Licences',
-    body: `ALQIRAA is free forever: no ads, no paywall, no subscriptions. It is provided by Wiley for the Muslim community, in the spirit of sadaqah jariyah — may it benefit everyone who reads, listens and remembers.
+    body: `ALQIRAA is free forever: no ads, no paywall, no subscriptions. It is provided by Zakaria for the Muslim community, in the spirit of sadaqah jariyah — may it benefit everyone who reads, listens and remembers.
 
 Content: the Quran text is in the public domain. English translations are the work of their translators (Asad, Saheeh International, Pickthall, Yusuf Ali, Hilali & Khan) and recitations are the work of their reciters (Alafasy, Husary, Minshawi, Abdul Basit, As-Sudais). Word meanings, transliteration and the abridged Tafsir Ibn Kathir, hadith collections (Bukhari, Muslim, Abu Dawud, Tirmidhi, Nasa'i, Ibn Majah, Muwatta Malik, 40 Nawawi, 40 Qudsi), calendar information and the 99 Names are provided through free public content services, with thanks to those who maintain them. Morning and evening adhkar and duas are well-known remembrances, with their sources shown in the app.
 
 Licences: ALQIRAA includes open-source components used under their respective licences, and an Arabic typeface used under the SIL Open Font License 1.1 (copyright SIL Global). Required licence notices are retained with those components.
 
-If you are a rights holder and believe content is misattributed, contact Wiley via the app store listing and it will be corrected.`,
+If you are a rights holder and believe content is misattributed, contact Zakaria via the app store listing and it will be corrected.`,
   },
 };
 
@@ -128,7 +128,7 @@ export default function Legal() {
       <FadeIn key={page} delay={30}>
         <View style={s.measure}>
           <Card style={{ borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, padding: 24 }}>
-            <Text style={[s.eyebrow, { color: colors.goldLight }]}>ALQIRAA by Wiley</Text>
+            <Text style={[s.eyebrow, { color: colors.goldLight }]}>ALQIRAA by Zakaria</Text>
             <Text accessibilityRole="header" style={[s.title, { color: colors.text }]}>{PAGES[page].title}</Text>
             <View style={s.ornament} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
               <View style={[s.ornamentRule, { backgroundColor: colors.border }]} />

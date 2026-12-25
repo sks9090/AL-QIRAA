@@ -65,7 +65,7 @@ export default function WhatsNew() {
           <PrimaryButton label="Continue" icon="checkmark" onPress={close} />
         </View>
         <Text style={[s.note, { color: colors.muted }]}>
-          ALQIRAA is free forever — no ads, no paywall. Provided by Wiley for the Muslim community.
+          ALQIRAA is free forever — no ads, no paywall. Provided by Zakaria for the Muslim community.
         </Text>
       </FadeIn>
     </ScrollView>

@@ -65,11 +65,11 @@
       "resizeMode": "contain"
     },
     "userInterfaceStyle": "automatic",
-    "version": "1.9.0",
+    "version": "1.9.1",
     "web": {
       "bundler": "metro",
       "favicon": "./assets/alqiraa-favicon.png"
     },
-    "description": "ALQIRAA \u2014 the complete Quran, hadith, prayer times, adhkar and more. Free forever: no ads, no paywall, no tracking. Provided by Wiley for the Muslim community."
+    "description": "ALQIRAA \u2014 the complete Quran, hadith, prayer times, adhkar and more. Free forever: no ads, no paywall, no tracking. Provided by Zakaria for the Muslim community."
   }
 }

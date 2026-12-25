@@ -662,7 +662,7 @@ export default function More() {
           </View>
           <Text maxFontSizeMultiplier={1.6} style={[s.aboutMission, { color: colors.muted }]}>
             Free forever: no ads, no paywall, no subscriptions, no tracking — everything
-            other apps charge for, given freely. Provided by Wiley for the Muslim community,
+            other apps charge for, given freely. Provided by Zakaria for the Muslim community,
             in the spirit of sadaqah jariyah.
           </Text>
         </View>

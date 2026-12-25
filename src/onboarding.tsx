@@ -454,7 +454,7 @@ export function Onboarding({ enabled = true }: { enabled?: boolean }) {
         <Image source={require('../assets/logo.png')} style={s.logo} resizeMode="contain" accessibilityLabel="ALQIRAA logo" />
         <Text style={[s.heroTitle, { color: colors.text }]}>Welcome to ALQIRAA</Text>
         <Text style={[s.heroMission, { color: colors.muted }]}>
-          The complete Quran, hadith, prayer times, adhkar and more — provided by Wiley
+          The complete Quran, hadith, prayer times, adhkar and more — provided by Zakaria
           for the Muslim community, in the spirit of sadaqah jariyah.
         </Text>
         <Text style={[s.badgeLine, { color: colors.primary }]}>
