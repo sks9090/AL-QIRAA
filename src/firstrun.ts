@@ -281,6 +281,14 @@ export type WhatsNewRelease = {
  */
 export const WHATS_NEW_RELEASES: WhatsNewRelease[] = [
   {
+    version: '2.15.0',
+    title: "What's New",
+    intro: 'Ask, without the gap — on iPhone too.',
+    items: [
+      { icon: 'text.bubble.fill', title: 'Ask sits where it should', body: 'On iPhone the message box now rests right above the tabs, and right above the keyboard while you type — the big empty gap underneath it is gone, same as Android.' },
+    ],
+  },
+  {
     version: '2.14.0',
     title: "What's New",
     intro: 'Faster on Android. Ask, without the gap.',

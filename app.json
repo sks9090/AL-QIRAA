@@ -126,7 +126,7 @@
       "resizeMode": "contain"
     },
     "userInterfaceStyle": "automatic",
-    "version": "2.14.0",
+    "version": "2.15.0",
     "web": {
       "bundler": "metro",
       "favicon": "./assets/alqiraa-favicon.png"

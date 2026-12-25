@@ -281,9 +281,9 @@ export default function Ask() {
   const [busy, setBusy] = useState(false);
   const [topic, setTopic] = useState<string | null>(null);
   const [history, setHistory] = useState<string[]>([]);
-  // iOS only: the composer clears the (translucent, overlaying) tab
-  // bar by padding, and drops that padding when the keyboard covers
-  // the bar. Android needs no such state — see the layout note below.
+  // iOS only: while the keyboard is up the composer drops its
+  // tab-bar clearance and sits on the keyboard instead. Android
+  // needs no such state — see the layout note below.
   const [keyboardUp, setKeyboardUp] = useState(false);
 
   useEffect(() => {
@@ -383,15 +383,23 @@ export default function Ask() {
           The old insets.bottom + 72 pad double-counted the tab bar
           (the big gap), and KeyboardAvoidingView 'height'
           double-counted the keyboard (the lag + float).
-        - iOS: content runs under the translucent tab bar, so the
-          pill pads clear of it, dropping the pad while the keyboard
-          covers the bar. Unchanged from before.
+        - iOS: insets.bottom inside a NativeTabs scene ALREADY
+          includes the tab bar (home indicator + bar height, ~80pt
+          on a floating-pill phone), so insets.bottom + space.sm
+          rests the pill 8pt above the bar. The old
+          insets.bottom + 72 double-counted the bar — that was the
+          big gap in Zakaria's screenshot, same root cause as the
+          Android gap. While the keyboard is up,
+          KeyboardAvoidingView 'padding' lifts the pill and a plain
+          space.md pad sits it right on the keyboard.
+        scripts/check-composer.mjs guards both formulas — this gap
+        has regressed twice, do not re-add a tab-bar-sized constant.
       */}
       <View style={{
         paddingHorizontal: space.gutter, paddingTop: space.md,
         paddingBottom: IS_ANDROID
           ? space.md
-          : keyboardUp ? space.md : insets.bottom + 72,
+          : keyboardUp ? space.md : insets.bottom + space.sm,
         backgroundColor: colors.bg,
       }}>
         <Composer colors={colors} busy={busy} showNew={turns.length > 0}
