@@ -782,10 +782,6 @@ export default function Prayer() {
               <View style={s.sunArcWrap}>
                 <MemoSunArc timings={today.timings} color={colors.primary}
                   mutedColor={colors.separator} accentColor={colors.gold} height={74} />
-                <View style={s.sunArcLabels}>
-                  <Text maxFontSizeMultiplier={1.3} style={[s.sunArcLabel, { color: colors.muted }]}>Fajr {fmtTime(today.timings.Fajr)}</Text>
-                  <Text maxFontSizeMultiplier={1.3} style={[s.sunArcLabel, { color: colors.muted }]}>Isha {fmtTime(today.timings.Isha)}</Text>
-                </View>
               </View>
             </View>
             <Text maxFontSizeMultiplier={1.6} style={[s.provenance, { color: colors.muted }]}>
@@ -1017,8 +1013,6 @@ const s = StyleSheet.create({
   countdownDot: { width: 8, height: 8, borderRadius: 4 },
   countdownText: { ...type.callout, fontWeight: '600', fontVariant: ['tabular-nums'] },
   sunArcWrap: { marginTop: space.sm, marginHorizontal: -4 },
-  sunArcLabels: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 6, marginTop: -6 },
-  sunArcLabel: { ...type.caption, fontVariant: ['tabular-nums'] },
   prayerRow: {
     flexDirection: 'row', alignItems: 'center', gap: space.md,
     paddingHorizontal: space.lg, paddingVertical: 10, minHeight: 64,

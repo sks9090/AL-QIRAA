@@ -1,0 +1,406 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Stack, useLocalSearchParams } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import {
+  AudioPlayer, createAudioPlayer, RecordingPresets, requestRecordingPermissionsAsync,
+  setAudioModeAsync, useAudioRecorder, useAudioRecorderState,
+} from 'expo-audio';
+import { audioUrl, Ayah, fetchSurah, SurahMeta } from '../src/api';
+import {
+  formatClock, normalizeArabicWord, SelfMark, selfCheckSummary, splitWords,
+} from '../src/recitation';
+import { RECITERS, useStore } from '../src/store';
+import { tajweedColor, tajweedSegments } from '../src/tajweed';
+import { radius, space, type } from '../src/theme';
+import { arabicText, ErrorBox, haptic, Icon, PressScale, SkeletonRows } from '../src/ui';
+
+/**
+ * Recitation practice for one ayah: listen -> record -> compare ->
+ * self-check word by word.
+ *
+ * Honest by design: there is NO automatic scoring here. Automatic
+ * checking needs on-device speech recognition, which requires a
+ * development build (see src/recitation.ts); until then the learner
+ * marks their own words after hearing both recordings side by side,
+ * and the screen says exactly that.
+ */
+export default function Practice() {
+  const params = useLocalSearchParams<{ surah?: string; ayah?: string }>();
+  const surahNo = Math.min(114, Math.max(1, Number(params.surah) || 1));
+  const startAyah = Math.max(1, Number(params.ayah) || 1);
+  const { colors, settings, resolvedTheme } = useStore();
+  const insets = useSafeAreaInsets();
+
+  const [meta, setMeta] = useState<SurahMeta | null>(null);
+  const [ayahs, setAyahs] = useState<Ayah[]>([]);
+  const [error, setError] = useState(false);
+  const [ayahNo, setAyahNo] = useState(startAyah);
+  const [marks, setMarks] = useState<SelfMark[]>([]);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const [reciterPlaying, setReciterPlaying] = useState(false);
+  const [minePlaying, setMinePlaying] = useState(false);
+  const [followWord, setFollowWord] = useState<number | null>(null);
+  const [myUri, setMyUri] = useState<string | null>(null);
+  const [mySeconds, setMySeconds] = useState(0);
+
+  const reciterRef = useRef<AudioPlayer | null>(null);
+  const mineRef = useRef<AudioPlayer | null>(null);
+  const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
+  const recorderState = useAudioRecorderState(recorder);
+  const recording = recorderState.isRecording;
+
+  const ayah = ayahs.find(a => a.numberInSurah === ayahNo) ?? null;
+
+  const words = useMemo(() => {
+    if (!ayah) return [];
+    let w = splitWords(ayah.arabic);
+    // Ayah 1 of most surahs arrives with the bismillah prefixed;
+    // practice the ayah itself, not the plate heading.
+    if (ayah.numberInSurah === 1 && surahNo !== 1 && w.length > 4
+      && w.slice(0, 4).map(normalizeArabicWord).join(' ') === 'بسم الله الرحمن الرحيم') {
+      w = w.slice(4);
+    }
+    return w;
+  }, [ayah, surahNo]);
+  const summary = selfCheckSummary(marks);
+
+  const load = useCallback(() => {
+    setError(false);
+    fetchSurah(surahNo, settings.translation)
+      .then(({ meta: m, ayahs: a }) => {
+        setMeta(m); setAyahs(a);
+        setAyahNo(prev => Math.min(prev, a.length || prev));
+      })
+      .catch(() => setError(true));
+  }, [surahNo, settings.translation]);
+  useEffect(load, [load]);
+
+  // Fresh ayah = fresh attempt.
+  useEffect(() => {
+    setMarks(words.map(() => 'unmarked'));
+    setMyUri(null); setMySeconds(0); setFollowWord(null);
+    stopPlayers();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ayahNo, words.length]);
+
+  useEffect(() => () => {
+    reciterRef.current?.remove();
+    mineRef.current?.remove();
+    if (recorder.isRecording) recorder.stop().catch(() => {});
+  }, [recorder]);
+
+  function stopPlayers() {
+    try { reciterRef.current?.pause(); } catch { /* noop */ }
+    try { mineRef.current?.pause(); } catch { /* noop */ }
+    setReciterPlaying(false); setMinePlaying(false);
+  }
+
+  const playReciter = useCallback(() => {
+    if (!ayah) return;
+    if (reciterPlaying) { stopPlayers(); return; }
+    stopPlayers();
+    setNotice(null);
+    setAudioModeAsync({ playsInSilentMode: true, allowsRecording: false })
+      .catch(() => {});
+    reciterRef.current?.remove();
+    const player = createAudioPlayer({ uri: audioUrl(settings.reciter, ayah.number) });
+    reciterRef.current = player;
+    player.addListener('playbackStatusUpdate', (status: any) => {
+      if (reciterRef.current !== player) return;
+      if (status.error) {
+        setReciterPlaying(false); setFollowWord(null);
+        setNotice('The recitation could not load — you may be offline.');
+        return;
+      }
+      // Word follow-along is estimated from playback position
+      // (even pace across the ayah), not exact word timing.
+      if (status.isLoaded && status.duration > 0 && words.length > 0) {
+        const idx = Math.min(words.length - 1,
+          Math.floor((status.currentTime / status.duration) * words.length));
+        setFollowWord(idx);
+      }
+      if (status.didJustFinish) { setReciterPlaying(false); setFollowWord(null); }
+    });
+    player.play();
+    setReciterPlaying(true);
+  }, [ayah, reciterPlaying, settings.reciter, words.length]);
+
+  const toggleRecord = useCallback(async () => {
+    setNotice(null);
+    if (recording) {
+      try {
+        await recorder.stop();
+        setMyUri(recorder.uri);
+        setMySeconds(Math.round(recorderState.durationMillis / 1000));
+        haptic('success');
+      } catch {
+        setNotice('Recording could not be saved. Please try again.');
+      }
+      return;
+    }
+    stopPlayers();
+    const perm = await requestRecordingPermissionsAsync().catch(() => null);
+    if (!perm?.granted) {
+      setNotice('Microphone permission is needed to record yourself. '
+        + 'You can allow it in your phone Settings, then come back.');
+      return;
+    }
+    try {
+      await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: true });
+      await recorder.prepareToRecordAsync();
+      recorder.record();
+      haptic('light');
+    } catch {
+      setNotice('Recording could not start on this device.');
+    }
+  }, [recording, recorder, recorderState.durationMillis]);
+
+  const playMine = useCallback(() => {
+    if (!myUri) return;
+    if (minePlaying) { stopPlayers(); return; }
+    stopPlayers();
+    setAudioModeAsync({ playsInSilentMode: true, allowsRecording: false })
+      .catch(() => {});
+    mineRef.current?.remove();
+    const player = createAudioPlayer({ uri: myUri });
+    mineRef.current = player;
+    player.addListener('playbackStatusUpdate', (status: any) => {
+      if (mineRef.current !== player) return;
+      if (status.didJustFinish || status.error) setMinePlaying(false);
+    });
+    player.play();
+    setMinePlaying(true);
+  }, [myUri, minePlaying]);
+
+  const cycleMark = (i: number) => {
+    haptic('selection');
+    setMarks(prev => prev.map((m, k) => (k !== i ? m
+      : m === 'unmarked' ? 'good' : m === 'good' ? 'stumbled' : 'unmarked')));
+  };
+
+  const reciterLabel = RECITERS.find(r => r.id === settings.reciter)?.label ?? 'Reciter';
+
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <Stack.Screen options={{
+        title: meta ? `Practise · ${meta.englishName} ${surahNo}:${ayahNo}` : 'Practise',
+      }} />
+      <ScrollView
+        contentContainerStyle={{
+          paddingHorizontal: space.gutter, paddingTop: space.md,
+          paddingBottom: insets.bottom + space.xxxl, gap: space.lg,
+        }}
+        showsVerticalScrollIndicator={false}>
+
+        <View style={[s.honest, { backgroundColor: colors.primarySoft }]}>
+          <Icon name="info.circle.fill" size={17} color={colors.primary} weight="semibold" />
+          <Text style={{ color: colors.text, ...type.footnote, flex: 1, lineHeight: 19 }}>
+            Listen, record yourself, then compare and mark each word.
+            This is self-checking — the app does not score your
+            recitation automatically yet.
+          </Text>
+        </View>
+
+        {error ? (
+          <ErrorBox message="This surah could not load. It needs a connection the first time, then it is saved on your phone."
+            onRetry={load} />
+        ) : !ayah ? (
+          <SkeletonRows count={3} />
+        ) : (
+          <>
+            {/* The ayah, word by word */}
+            <View style={[s.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              <View style={s.cardHead}>
+                <Text style={[s.cardTitle, { color: colors.muted }]}>
+                  {meta?.englishName} · {surahNo}:{ayahNo}
+                </Text>
+                <View style={{ flex: 1 }} />
+                <PressScale onPress={() => setAyahNo(Math.max(1, ayahNo - 1))}
+                  disabled={ayahNo <= 1} haptic="selection"
+                  accessibilityLabel="Previous ayah" style={s.navBtn}>
+                  <Icon name="chevron.left" size={16}
+                    color={ayahNo <= 1 ? colors.border : colors.primary} weight="semibold" />
+                </PressScale>
+                <PressScale onPress={() => setAyahNo(Math.min(ayahs.length, ayahNo + 1))}
+                  disabled={ayahNo >= ayahs.length} haptic="selection"
+                  accessibilityLabel="Next ayah" style={s.navBtn}>
+                  <Icon name="chevron.right" size={16}
+                    color={ayahNo >= ayahs.length ? colors.border : colors.primary} weight="semibold" />
+                </PressScale>
+              </View>
+
+              <View style={s.words}>
+                {words.map((w, i) => {
+                  const mark = marks[i] ?? 'unmarked';
+                  const following = followWord === i && reciterPlaying;
+                  return (
+                    <Pressable key={i} onPress={() => cycleMark(i)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Word ${i + 1}: ${w}. ${
+                        mark === 'good' ? 'Marked good'
+                          : mark === 'stumbled' ? 'Marked stumbled' : 'Not marked yet'
+                      }. Tap to change.`}
+                      style={({ pressed }) => [s.word, {
+                        backgroundColor: following ? colors.primarySoft
+                          : mark === 'good' ? colors.primarySoft
+                          : mark === 'stumbled' ? colors.surface2
+                          : 'transparent',
+                        borderColor: following ? colors.primary
+                          : mark === 'good' ? colors.primary
+                          : mark === 'stumbled' ? colors.danger
+                          : colors.separator,
+                        opacity: pressed ? 0.6 : 1,
+                      }]}>
+                      <Text accessibilityLanguage="ar" style={[arabicText(26), { color: colors.text }]}>
+                        {settings.showTajweed
+                          ? tajweedSegments(w).map((seg, k) => (
+                            <Text key={k} style={seg.rule
+                              ? { color: tajweedColor(seg.rule, resolvedTheme) } : undefined}>
+                              {seg.text}
+                            </Text>
+                          ))
+                          : w}
+                      </Text>
+                      {mark !== 'unmarked' && (
+                        <Icon
+                          name={mark === 'good' ? 'checkmark.circle.fill' : 'exclamationmark.circle.fill'}
+                          size={14}
+                          color={mark === 'good' ? colors.primary : colors.danger} />
+                      )}
+                    </Pressable>
+                  );
+                })}
+              </View>
+
+              {!!ayah.translation && (
+                <Text style={{ color: colors.muted, ...type.subhead, lineHeight: 22, marginTop: space.md }}>
+                  {ayah.translation}
+                </Text>
+              )}
+              <Text style={{ color: colors.muted, ...type.footnote, marginTop: space.sm }}>
+                Tap a word after listening back: once for “good”, again
+                for “stumbled”, again to clear.
+                {summary.total > 0 && (summary.complete
+                  ? `  All ${summary.total} words marked — ${summary.good} good, ${summary.stumbled} to work on.`
+                  : `  ${summary.good + summary.stumbled} of ${summary.total} marked.`)}
+              </Text>
+            </View>
+
+            {/* Listen / record / compare */}
+            <View style={[s.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              <Text style={[s.cardTitle, { color: colors.muted }]}>1 · Listen</Text>
+              <PressScale onPress={playReciter} haptic="light"
+                accessibilityLabel={reciterPlaying ? 'Stop the recitation' : `Listen to ${reciterLabel}`}
+                style={[s.bigBtn, { backgroundColor: colors.primarySoft }]}>
+                <Icon name={reciterPlaying ? 'stop.fill' : 'play.fill'} size={20}
+                  color={colors.primary} weight="semibold" />
+                <Text style={{ color: colors.primary, ...type.headline }}>
+                  {reciterPlaying ? 'Stop' : `Listen · ${reciterLabel}`}
+                </Text>
+              </PressScale>
+
+              <Text style={[s.cardTitle, { color: colors.muted, marginTop: space.xl }]}>
+                2 · Record yourself
+              </Text>
+              <PressScale onPress={toggleRecord} haptic="light"
+                accessibilityLabel={recording ? 'Stop recording' : 'Start recording'}
+                style={[s.bigBtn, {
+                  backgroundColor: recording ? colors.danger : colors.primary,
+                }]}>
+                <Icon name={recording ? 'stop.fill' : 'waveform'} size={20}
+                  color="#FFFFFF" weight="semibold" />
+                <Text style={{ color: '#FFFFFF', ...type.headline }}>
+                  {recording
+                    ? `Recording… ${formatClock(recorderState.durationMillis / 1000)} — tap to stop`
+                    : myUri ? 'Record again' : 'Record'}
+                </Text>
+              </PressScale>
+              <Text style={{ color: colors.muted, ...type.footnote, marginTop: space.sm }}>
+                Your recording stays on this phone and is replaced when
+                you record again or move to another ayah.
+              </Text>
+
+              <Text style={[s.cardTitle, { color: colors.muted, marginTop: space.xl }]}>
+                3 · Compare
+              </Text>
+              <View style={s.compareRow}>
+                <PressScale onPress={playReciter} haptic="selection"
+                  accessibilityLabel="Play the reciter again"
+                  style={[s.compareBtn, { backgroundColor: colors.surface2 }]}>
+                  <Icon name="speaker.wave.2.fill" size={18} color={colors.text} />
+                  <Text style={{ color: colors.text, ...type.subhead, fontWeight: '600' }}>
+                    Reciter
+                  </Text>
+                </PressScale>
+                <PressScale onPress={playMine} haptic="selection" disabled={!myUri}
+                  accessibilityLabel={myUri ? 'Play your recording' : 'Record yourself first'}
+                  style={[s.compareBtn, {
+                    backgroundColor: colors.surface2, opacity: myUri ? 1 : 0.45,
+                  }]}>
+                  <Icon name={minePlaying ? 'pause.fill' : 'play.fill'} size={18} color={colors.text} />
+                  <Text style={{ color: colors.text, ...type.subhead, fontWeight: '600' }}>
+                    You{myUri && mySeconds > 0 ? ` · ${formatClock(mySeconds)}` : ''}
+                  </Text>
+                </PressScale>
+              </View>
+              {!myUri && (
+                <Text style={{ color: colors.muted, ...type.footnote, marginTop: space.sm }}>
+                  Record yourself above, then play both back and mark
+                  the words you stumbled on.
+                </Text>
+              )}
+            </View>
+
+            {!!notice && (
+              <View style={[s.honest, { backgroundColor: colors.surface2 }]}>
+                <Icon name="exclamationmark.circle.fill" size={17} color={colors.danger} />
+                <Text style={{ color: colors.text, ...type.footnote, flex: 1, lineHeight: 19 }}>
+                  {notice}
+                </Text>
+              </View>
+            )}
+          </>
+        )}
+      </ScrollView>
+    </View>
+  );
+}
+
+const s = StyleSheet.create({
+  honest: {
+    flexDirection: 'row', gap: space.sm, alignItems: 'flex-start',
+    borderRadius: radius.card, padding: space.md,
+  },
+  card: {
+    borderRadius: radius.card, borderWidth: StyleSheet.hairlineWidth,
+    padding: space.lg,
+  },
+  cardHead: { flexDirection: 'row', alignItems: 'center', marginBottom: space.md },
+  cardTitle: {
+    ...type.footnote, fontWeight: '600', letterSpacing: 0.6,
+    textTransform: 'uppercase',
+  },
+  navBtn: {
+    width: 36, height: 36, borderRadius: 18,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  words: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: space.sm },
+  word: {
+    borderWidth: 1, borderRadius: radius.md,
+    paddingHorizontal: space.md, paddingVertical: 2,
+    alignItems: 'center', gap: 2, minHeight: 52, justifyContent: 'center',
+  },
+  bigBtn: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
+    gap: space.sm, borderRadius: radius.card, minHeight: 56,
+    paddingHorizontal: space.lg, marginTop: space.sm,
+  },
+  compareRow: { flexDirection: 'row', gap: space.sm, marginTop: space.sm },
+  compareBtn: {
+    flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
+    gap: space.sm, borderRadius: radius.card, minHeight: 52,
+    paddingHorizontal: space.md,
+  },
+});

@@ -421,8 +421,17 @@ export default function More() {
             subtitle="Asma ul-Husna" onPress={() => router.push('/names')} />
           <Row icon="calendar" title="Hijri calendar"
             subtitle="Months and prayer times" onPress={() => router.push('/calendar')} />
-          <Row icon="circle.dotted" title="Tasbih counter" last
+          <Row icon="circle.dotted" title="Tasbih counter"
             subtitle="Digital dhikr counter" onPress={() => router.push('/tasbih')} />
+          <Row icon="moon.stars.fill" title="Ramadan"
+            subtitle="Suhoor, iftar, taraweeh and your Quran goal"
+            onPress={() => router.push('/ramadan')} />
+          <Row icon="star.fill" title="Kids"
+            subtitle="Letters, short surahs and duas with stars"
+            onPress={() => router.push('/kids')} />
+          <Row icon="building.columns.fill" title="Mosques & Halal" last
+            subtitle="Nearby masjids and halal food"
+            onPress={() => router.push('/places')} />
         </Group>
       </FadeIn>
 

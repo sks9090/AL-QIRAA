@@ -8,13 +8,23 @@
  *   never precise GPS). iOS keeps at most 64 pending notifications, so we
  *   schedule the soonest 60 and top up on every app open / settings change.
  *
- * Sound: the system default for now. A partial-adhan sound needs a
- * licence-clear recording bundled via the expo-notifications config plugin
- * (≤30s .wav on iOS) and only applies in a dev/production build — Expo Go
- * always plays the default sound. No copyrighted adhan is bundled.
+ * Sound: per prayer, 'adhan' (default) or the system 'default' tone.
+ * The adhan only actually plays in a development/production build once
+ * a licence-clear recording is bundled (ADHAN_BUNDLED below + the
+ * expo-notifications plugin `sounds` entry — see WIDGETS_ADHAN.md).
+ * Expo Go always plays the default sound, and iOS caps any
+ * notification sound at 30 seconds, so the notification carries the
+ * opening of the adhan; a full-length adhan can only play in-app.
+ * No unlicensed adhan is bundled.
+ *
+ * Widgets: every (re)schedule also pushes the upcoming prayers to the
+ * home/Lock Screen widget and iOS Live Activity (widgets/), which are
+ * no-ops in Expo Go.
  */
 import { Platform } from 'react-native';
+import Constants, { ExecutionEnvironment } from 'expo-constants';
 import * as Notifications from 'expo-notifications';
+import { syncPrayerWidget, type PrayerTimelineEntry } from '../widgets/syncPrayerWidget';
 import { fetchPrayerMonthByCity } from './api';
 import {
   computePrayerDay, formatTime, isValidCoords, ObligatoryPrayer, PrayerCalcOptions,
@@ -24,6 +34,50 @@ import type { Settings } from './store';
 export const ALERT_PRAYERS: ObligatoryPrayer[] =
   ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
 export const PRE_REMINDER_OPTIONS = [0, 5, 10, 15, 30] as const;
+
+/** Per-prayer alert sound. Stored (once the settings UI lands) as
+ *  settings.prayerSounds[prayer]; read defensively until then. */
+export type PrayerSoundMode = 'adhan' | 'default';
+
+/**
+ * The bundled adhan recording. To enable it (WIDGETS_ADHAN.md has the
+ * verified CC0 sources and exact steps):
+ *   1. Drop a licence-clear recording at assets/adhan.wav
+ *      (≤30s, mono WAV — iOS ignores longer notification sounds).
+ *   2. Add "sounds": ["./assets/adhan.wav"] to the expo-notifications
+ *      plugin entry in app.json.
+ *   3. Flip ADHAN_BUNDLED to true and make a new dev/production build.
+ * Until then every prayer gracefully uses the system default sound —
+ * referencing a missing sound file would silence Android alerts.
+ */
+export const ADHAN_BUNDLED = false;
+export const ADHAN_SOUND_FILE = 'adhan.wav'; // iOS: filename with extension
+export const ADHAN_ANDROID_SOUND = 'adhan'; // Android: raw resource name
+
+const IS_REAL_BUILD = Platform.OS !== 'web'
+  && Constants.executionEnvironment !== ExecutionEnvironment.StoreClient;
+
+/** True only when the adhan can really play on this install. */
+export function adhanSoundAvailable(): boolean {
+  return ADHAN_BUNDLED && IS_REAL_BUILD;
+}
+
+type SoundSettings = {
+  prayerSounds?: Partial<Record<ObligatoryPrayer, PrayerSoundMode>>;
+  adhanEnabled?: boolean;
+  liveActivityEnabled?: boolean;
+};
+
+function soundModeFor(settings: Settings, prayer: ObligatoryPrayer): PrayerSoundMode {
+  const extra = settings as Settings & SoundSettings;
+  if (extra.adhanEnabled === false) return 'default';
+  const mode = extra.prayerSounds?.[prayer];
+  return mode === 'default' || mode === 'adhan' ? mode : 'adhan';
+}
+
+function liveActivityEnabled(settings: Settings): boolean {
+  return (settings as Settings & SoundSettings).liveActivityEnabled !== false;
+}
 
 const ID_PREFIX = 'alqiraa-prayer-';
 const DAYS_AHEAD = 30;
@@ -69,6 +123,18 @@ async function ensureAndroidChannels() {
     importance: Notifications.AndroidImportance.DEFAULT,
     sound: 'default',
   }).catch(() => {});
+  // Separate channel: Android binds the sound to the channel, and a
+  // channel's sound cannot be changed after creation — adhan prayers
+  // need their own. Only created once the recording is bundled, so a
+  // missing raw resource can never silence prayer alerts.
+  if (adhanSoundAvailable()) {
+    await Notifications.setNotificationChannelAsync('prayer-adhan', {
+      name: 'Prayer times (adhan)',
+      importance: Notifications.AndroidImportance.HIGH,
+      sound: ADHAN_ANDROID_SOUND,
+      vibrationPattern: [0, 250, 250, 250],
+    }).catch(() => {});
+  }
 }
 
 export async function requestNotificationPermission(): Promise<boolean> {
@@ -108,17 +174,23 @@ export function cancelPrayerNotifications(): Promise<void> {
   return enqueue(cancelPrayerNotificationsNow);
 }
 
-type Planned = { at: Date; title: string; body: string; silent: boolean; reminder: boolean };
+type Planned = {
+  at: Date; title: string; body: string; silent: boolean; reminder: boolean;
+  prayer: ObligatoryPrayer; sound: PrayerSoundMode;
+};
+
+type UpcomingPrayer = { name: ObligatoryPrayer; at: Date };
 
 async function planNotifications(
   settings: Settings, place: SchedulePlace,
-): Promise<Planned[]> {
+): Promise<{ planned: Planned[]; upcoming: UpcomingPrayer[] }> {
   const calc: PrayerCalcOptions = {
     method: settings.method, madhab: settings.madhab,
     highLatitude: settings.highLatitude, adjustments: settings.adjustments,
   };
   const now = new Date();
   const planned: Planned[] = [];
+  const upcoming: UpcomingPrayer[] = [];
   // Corrupt stored coords must degrade to the city path, not throw
   // inside computePrayerDay and kill the whole schedule.
   const coords = isValidCoords(place.coords) ? place.coords : null;
@@ -169,7 +241,11 @@ async function planNotifications(
       const rawMode = settings.prayerAlerts?.[name];
       const mode = rawMode === 'off' || rawMode === 'silent' ? rawMode : 'notification';
       const at = times[name];
-      if (mode === 'off' || !at || !Number.isFinite(at.getTime())) continue;
+      if (!at || !Number.isFinite(at.getTime())) continue;
+      // The widget/Live Activity show the next prayer even when its
+      // alert is off or silent, so collect every future prayer.
+      if (at > now) upcoming.push({ name, at });
+      if (mode === 'off') continue;
       if (at > now) {
         planned.push({
           at,
@@ -177,6 +253,8 @@ async function planNotifications(
           body: `It is time for ${name}${inCity} (${formatTime(at, settings.timeFormat)}).`,
           silent: mode === 'silent',
           reminder: false,
+          prayer: name,
+          sound: soundModeFor(settings, name),
         });
       }
       if (pre > 0) {
@@ -188,6 +266,9 @@ async function planNotifications(
             body: `${name} is at ${formatTime(at, settings.timeFormat)}${inCity}.`,
             silent: mode === 'silent',
             reminder: true,
+            prayer: name,
+            // A pre-reminder is a nudge, never the adhan itself.
+            sound: 'default',
           });
         }
       }
@@ -200,7 +281,7 @@ async function planNotifications(
   // pre-reminder on, 60 slots cover ~6 days rather than 30 — the
   // schedule is topped up on every app open (see sync below).
   const seen = new Set<string>();
-  return planned
+  const deduped = planned
     .sort((a, b) => a.at.getTime() - b.at.getTime())
     .filter(p => {
       const key = `${p.at.getTime()}:${p.title}`;
@@ -209,6 +290,36 @@ async function planNotifications(
       return true;
     })
     .slice(0, MAX_SCHEDULED);
+  upcoming.sort((a, b) => a.at.getTime() - b.at.getTime());
+  return { planned: deduped, upcoming };
+}
+
+/** Widget timeline: each entry becomes "next prayer" at the previous
+ *  prayer's time, so iOS rolls the widget forward on its own. */
+function widgetEntries(
+  settings: Settings, place: SchedulePlace, upcoming: UpcomingPrayer[],
+): PrayerTimelineEntry[] {
+  const next = upcoming.slice(0, 12);
+  return next.map((prayer, i) => ({
+    startsAt: i === 0 ? new Date() : next[i - 1].at,
+    props: {
+      nextPrayer: prayer.name,
+      nextPrayerAt: prayer.at.getTime(),
+      timeLabel: formatTime(prayer.at, settings.timeFormat),
+      city: (place.city ?? '').trim(),
+      followingPrayer: next[i + 1]?.name ?? '',
+      followingTimeLabel: next[i + 1]
+        ? formatTime(next[i + 1].at, settings.timeFormat) : '',
+    },
+  }));
+}
+
+async function syncWidgets(
+  settings: Settings, place: SchedulePlace, upcoming: UpcomingPrayer[],
+): Promise<void> {
+  await syncPrayerWidget(widgetEntries(settings, place, upcoming), {
+    liveActivity: liveActivityEnabled(settings),
+  }).catch(() => {});
 }
 
 /**
@@ -226,25 +337,39 @@ async function schedulePrayerNotificationsNow(
   settings: Settings, place: SchedulePlace,
 ): Promise<number> {
   ensureHandler();
+  const { planned, upcoming } = await planNotifications(settings, place);
+  // Widgets/Live Activity don't need notification permission and must
+  // stay fresh even if alerts are denied or switched off.
+  await syncWidgets(settings, place, upcoming);
+  if (!settings.notifications) return 0;
   const perm = await Notifications.getPermissionsAsync().catch(() => null);
   if (!perm?.granted) return -1;
   await ensureAndroidChannels();
-  const planned = await planNotifications(settings, place);
   await cancelPrayerNotificationsNow();
+  const adhan = adhanSoundAvailable();
   let count = 0;
   for (const [i, p] of planned.entries()) {
     // Planning + cancelling takes a moment; a trigger already well
     // in the past would fire immediately on iOS as a stale alert.
     if (p.at.getTime() < Date.now() - 60_000) continue;
+    const useAdhan = adhan && !p.silent && !p.reminder && p.sound === 'adhan';
     await Notifications.scheduleNotificationAsync({
       identifier: `${ID_PREFIX}${p.at.getTime()}-${p.reminder ? 'pre' : 'at'}-${i}`,
       content: {
         title: p.title,
         body: p.body,
-        sound: p.silent ? false : 'default',
-        data: { silent: p.silent, reminder: p.reminder },
+        // iOS picks the sound from here (≤30s file in the bundle);
+        // Android ignores this and uses the channel's sound below.
+        sound: p.silent ? false : useAdhan ? ADHAN_SOUND_FILE : 'default',
+        data: { silent: p.silent, reminder: p.reminder, prayer: p.prayer, adhan: useAdhan },
         ...(Platform.OS === 'android'
-          ? { channelId: p.silent ? 'prayer-silent' : p.reminder ? 'prayer-reminder' : 'prayer' }
+          ? {
+              channelId: p.silent
+                ? 'prayer-silent'
+                : p.reminder
+                  ? 'prayer-reminder'
+                  : useAdhan ? 'prayer-adhan' : 'prayer',
+            }
           : {}),
       },
       trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: p.at },
@@ -267,6 +392,9 @@ export function prayerNotificationSignature(settings: Settings, place: ScheduleP
     method: settings.method, madhab: settings.madhab,
     highLatitude: settings.highLatitude, adjustments: settings.adjustments,
     alerts: settings.prayerAlerts, pre: settings.preReminderMinutes,
+    sounds: (settings as Settings & SoundSettings).prayerSounds ?? null,
+    adhanEnabled: (settings as Settings & SoundSettings).adhanEnabled ?? null,
+    liveActivity: liveActivityEnabled(settings),
     // Notification bodies embed formatted times: a 12h/24h switch must
     // rebuild them, or reminders keep the old format for up to a day.
     timeFormat: settings.timeFormat,
@@ -295,7 +423,12 @@ function clearPendingSync() {
 export function syncPrayerNotifications(
   settings: Settings, place: SchedulePlace, force = false,
 ): Promise<void> {
-  if (!settings.notifications) { clearPendingSync(); return Promise.resolve(); }
+  // Notifications off still syncs the widget/Live Activity below:
+  // the Lock Screen countdown is not a notification.
+  if (!settings.notifications && !IS_REAL_BUILD) {
+    clearPendingSync();
+    return Promise.resolve();
+  }
   return new Promise(resolve => {
     const resolvers = pendingSync ? [...pendingSync.resolvers, resolve] : [resolve];
     if (pendingSync) clearTimeout(pendingSync.timer);
@@ -305,7 +438,6 @@ export function syncPrayerNotifications(
       if (!pending) { resolve(); return; }
       void (async () => {
         try {
-          if (!pending.settings.notifications) return;
           const signature = prayerNotificationSignature(pending.settings, pending.place);
           if (!pending.force && lastSync?.signature === signature
             && Date.now() - lastSync.at < 60 * 60_000) return;

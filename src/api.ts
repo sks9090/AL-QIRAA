@@ -824,9 +824,40 @@ const stripHtml = (s: string) => s
   .replace(/&amp;/g, '&')
   .replace(/\s+/g, ' ').trim();
 
-export async function fetchTafsir(surah: number, ayah: number): Promise<string> {
-  const j = await cached<any>(`alqiraa:tafsir:${surah}:${ayah}`,
-    `https://api.quran.com/api/v4/tafsirs/169/by_ayah/${surah}:${ayah}`);
+/**
+ * Tafsirs offered in the reader. Every id was verified returning
+ * real text for ayah 2:255 from the same free source already in
+ * use, 2026-12-25. (No Jalalayn is offered by that source; Muyassar
+ * and Sa'di are the short Arabic options.) The first entry is the
+ * long-standing default — existing callers that pass no id keep
+ * getting exactly what they got before.
+ */
+export const TAFSIRS: { id: number; label: string; language: string }[] = [
+  { id: 169, label: 'Ibn Kathir (abridged)', language: 'English' },
+  { id: 168, label: "Ma'arif al-Qur'an", language: 'English' },
+  { id: 817, label: 'Tazkirul Quran · Wahiduddin Khan', language: 'English' },
+  { id: 16, label: 'Tafsir Muyassar', language: 'Arabic' },
+  { id: 91, label: "Tafsir as-Sa'di", language: 'Arabic' },
+  { id: 14, label: 'Ibn Kathir (full)', language: 'Arabic' },
+  { id: 159, label: 'Bayan ul Quran · Israr Ahmad', language: 'Urdu' },
+  { id: 160, label: 'Ibn Kathir', language: 'Urdu' },
+  { id: 165, label: 'Ahsanul Bayaan', language: 'Bengali' },
+];
+export const DEFAULT_TAFSIR_ID = TAFSIRS[0].id;
+
+export async function fetchTafsir(
+  surah: number, ayah: number, tafsirId: number = DEFAULT_TAFSIR_ID,
+): Promise<string> {
+  // Unknown ids (corrupt settings, newer app version) fall back to
+  // the default rather than fetching a 404 into the cache.
+  const id = TAFSIRS.some(t => t.id === tafsirId) ? tafsirId : DEFAULT_TAFSIR_ID;
+  // The default keeps its pre-existing cache key, so tafsir already
+  // saved on the phone for offline reading stays valid.
+  const key = id === DEFAULT_TAFSIR_ID
+    ? `alqiraa:tafsir:${surah}:${ayah}`
+    : `alqiraa:tafsir:${id}:${surah}:${ayah}`;
+  const j = await cached<any>(key,
+    `https://api.quran.com/api/v4/tafsirs/${id}/by_ayah/${surah}:${ayah}`);
   return stripHtml(j.tafsir?.text ?? '');
 }
 

@@ -281,6 +281,19 @@ export type WhatsNewRelease = {
  */
 export const WHATS_NEW_RELEASES: WhatsNewRelease[] = [
   {
+    version: '2.0.0',
+    title: "What's New",
+    intro: 'A more beautiful ALQIRAA, made for you.',
+    items: [
+      { icon: 'sparkles', title: 'Made For You mixes', body: 'Sleep, For Study, Morning and more — curated listening with a beautiful full-screen player.' },
+      { icon: 'sun.max.fill', title: 'The living sun', body: 'Watch the sun cross the sky and give way to the moon, so prayer times read at a glance.' },
+      { icon: 'book.pages.fill', title: 'Tajweed colours', body: 'Coloured letters in the reader to help your pronunciation, with a clear legend.' },
+      { icon: 'waveform', title: 'Practise your recitation', body: 'Listen, record yourself, and compare side by side, word by word.' },
+      { icon: 'moon.stars.fill', title: 'Ramadan, kids, and nearby places', body: 'Suhoor and iftar countdowns, a joyful kids corner, and mosques and halal food near you.' },
+      { icon: 'text.book.closed.fill', title: 'More languages', body: 'Thirty translations and nine tafsirs, all free, like everything in ALQIRAA.' },
+    ],
+  },
+  {
     version: '1.9.0',
     title: "What's New",
     intro: 'More voices, calmer Android.',

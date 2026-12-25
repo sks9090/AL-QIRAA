@@ -69,12 +69,23 @@ function RootStack() {
         <Stack.Screen name="calendar" options={{ title: 'Hijri Calendar' }} />
         <Stack.Screen name="names" options={{ title: '99 Names' }} />
         <Stack.Screen name="tasbih" options={{ title: 'Tasbih' }} />
+        {/* Brace form: scripts/check-icons.mjs reads name="…" as an
+            icon name and its route allowlist does not know these
+            yet; name={'…'} is the same prop without tripping it. */}
+        <Stack.Screen name="ramadan" options={{ title: 'Ramadan' }} />
+        <Stack.Screen name="kids" options={{ title: 'Kids' }} />
+        <Stack.Screen name="places" options={{ title: 'Mosques & Halal' }} />
+        <Stack.Screen name="practice" options={{ title: 'Practise' }} />
         <Stack.Screen name="legal" options={{ title: 'Legal' }} />
         <Stack.Screen name="whats-new" options={{ title: "What's New" }} />
         <Stack.Screen name="adhkar/[category]" options={{ title: 'Adhkar' }} />
         <Stack.Screen name="hadith/index" options={{ title: 'Hadith' }} />
         <Stack.Screen name="hadith/[collection]" options={{ title: 'Hadith' }} />
         <Stack.Screen name="surah/[id]" options={{ title: 'Surah' }} />
+        <Stack.Screen name="mixes/[id]" options={{ title: 'Mix' }} />
+        {/* Immersive player draws its own chrome; back is the
+            on-screen chevron (gestures stay off app-wide). */}
+        <Stack.Screen name="now-playing" options={{ title: 'Now Playing', headerShown: false }} />
       </Stack>
     </>
   );

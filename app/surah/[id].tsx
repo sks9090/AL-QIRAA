@@ -13,8 +13,9 @@ import androidMedium from 'expo-symbols/androidWeights/medium';
 import { symbolName } from '../../src/icons';
 import {
   Ayah, audioUrl, fetchSurah, fetchSurahInfo, fetchSurahs, fetchTafsir, fetchWords, fetchWordSegments, SurahInfo,
-  SurahMeta, Word, WordSegment,
+  SurahMeta, TAFSIRS, Word, WordSegment,
 } from '../../src/api';
+import { tajweedColor, TAJWEED_LEGEND, tajweedSegments } from '../../src/tajweed';
 import {
   downloadSurahAudio, downloadSurahText, formatBytes, isTextDownloaded, listAudioDownloads,
   localAudioUri,
@@ -191,19 +192,20 @@ const RowIcon = memo(function RowIcon({ name, size, color }: {
  */
 const AyahRow = memo(function AyahRow({
   item, surahNo, arabic, colors, isPlaying, paused, bookmarked, hidden,
-  showTranslation, arabicSize, translationSize, isLast, dimmed, tint, hasNote,
+  showTranslation, showTajweed, theme, arabicSize, translationSize, isLast, dimmed, tint, hasNote,
   followWords, currentWord,
-  onPressAyah, onLongPressAyah, onPlay, onBookmark, onOpen,
+  onPressAyah, onLongPressAyah, onPlay, onBookmark, onOpen, onPractice,
 }: {
   item: Ayah; surahNo: number; arabic: string; colors: Colors;
   isPlaying: boolean; paused: boolean;
   bookmarked: boolean; hidden: boolean; showTranslation: boolean;
+  showTajweed: boolean; theme: 'light' | 'dark';
   arabicSize: number; translationSize: number; isLast: boolean;
   dimmed: boolean; tint: string | null; hasNote: boolean;
   followWords: Word[] | null; currentWord: number | null;
   onPressAyah: (a: Ayah) => void; onLongPressAyah: (a: Ayah) => void;
   onPlay: (a: Ayah) => void; onBookmark: (a: Ayah) => void;
-  onOpen: (a: Ayah) => void;
+  onOpen: (a: Ayah) => void; onPractice: (a: Ayah) => void;
 }) {
   const [tappedWord, setTappedWord] = useState<number | null>(null);
   // A meaning box opened during one playback must not still be open
@@ -215,6 +217,11 @@ const AyahRow = memo(function AyahRow({
   const arabicStyle = [arabicText(arabicSize), {
     color: colors.text, lineHeight: Math.round(arabicSize * 2),
   }];
+  // Colour runs for tajweed mode; computed only when the toggle is
+  // on, and memoised per ayah text so scrolling never re-derives it.
+  const tajweed = useMemo(
+    () => (showTajweed ? tajweedSegments(arabic) : null),
+    [showTajweed, arabic]);
 
   return (
     <Pressable onPress={() => onPressAyah(item)} onLongPress={() => onLongPressAyah(item)}
@@ -282,6 +289,12 @@ const AyahRow = memo(function AyahRow({
           <RowIcon name={bookmarked ? 'bookmark.fill' : 'bookmark'} size={17}
             color={bookmarked ? colors.primary : colors.muted} />
         </Pressable>
+        <Pressable onPress={() => { haptic('selection'); onPractice(item); }} hitSlop={6}
+          accessibilityRole="button"
+          accessibilityLabel={`Practise reciting ayah ${item.numberInSurah}`}
+          style={({ pressed }) => [s.ayahAction, pressed && { opacity: 0.5 }]}>
+          <RowIcon name="waveform" size={17} color={colors.muted} />
+        </Pressable>
         <Pressable onPress={() => { haptic('selection'); onOpen(item); }} hitSlop={6}
           accessibilityRole="button"
           accessibilityLabel={`Options for ayah ${item.numberInSurah}: note, share, tafsir and word by word`}
@@ -321,7 +334,13 @@ const AyahRow = memo(function AyahRow({
         </View>
       ) : (
         <Text accessibilityLanguage="ar" style={[arabicStyle, { opacity: hidden ? 0.08 : 1 }]}>
-          {arabic}{' '}
+          {tajweed
+            ? tajweed.map((seg, i) => (
+              <Text key={i} style={seg.rule ? { color: tajweedColor(seg.rule, theme) } : undefined}>
+                {seg.text}
+              </Text>
+            ))
+            : arabic}{' '}
           <Text style={[s.endMarker, { color: colors.gold }]}>۝{item.numberInSurah}</Text>
         </Text>
       )}
@@ -396,7 +415,7 @@ function groupIntoPages(ayahs: Ayah[]): MushafPage[] {
 const MushafPageView = memo(function MushafPageView({
   page, width, surahNo, surahName, arabicName, isFirst, isLast, pageLabel,
   colors, arabicSize, playing, paused, dimOthers, dimPage, noteByAyah, resolvedTheme,
-  hifz, revealedKey, stripBismillah, onPressAyah, onLongPressAyah,
+  hifz, revealedKey, showTajweed, stripBismillah, onPressAyah, onLongPressAyah,
 }: {
   page: MushafPage; width: number; surahNo: number; surahName: string;
   arabicName: string; isFirst: boolean; isLast: boolean; pageLabel: string;
@@ -410,6 +429,7 @@ const MushafPageView = memo(function MushafPageView({
   /** Revealed hifz ayahs ON THIS PAGE as ",3,5," — a Set prop changed
    *  identity on every reveal and re-rendered every mounted page. */
   hifz: boolean; revealedKey: string;
+  showTajweed: boolean;
   stripBismillah: (a: Ayah) => string;
   onPressAyah: (a: Ayah) => void; onLongPressAyah: (a: Ayah) => void;
 }) {
@@ -467,7 +487,14 @@ const MushafPageView = memo(function MushafPageView({
                     // ayahs fade until tapped (onPressAyah reveals).
                     hifz && !revealedKey.includes(`,${a.numberInSurah},`) ? { opacity: 0.08 } : undefined,
                   ]}>
-                  {stripBismillah(a)}{' '}
+                  {showTajweed && !isPlaying
+                    ? tajweedSegments(stripBismillah(a)).map((seg, i) => (
+                      <Text key={i} style={seg.rule
+                        ? { color: tajweedColor(seg.rule, resolvedTheme) } : undefined}>
+                        {seg.text}
+                      </Text>
+                    ))
+                    : stripBismillah(a)}{' '}
                   <Text style={{ color: isPlaying ? colors.primary : colors.gold, fontSize: Math.round(size * 0.72) }}>
                     ۝{a.numberInSurah}
                   </Text>{' '}
@@ -1344,20 +1371,29 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
 
   /* ---------------- misc row callbacks ---------------- */
   const sheetSeqRef = useRef(0);
-  const openActions = useCallback((ayah: Ayah) => {
+  const loadTafsir = useCallback((ayah: Ayah, tafsirId: number) => {
     const seq = ++sheetSeqRef.current;
     const fresh = () => seq === sheetSeqRef.current;
-    setSelected(ayah); setTafsir(null); setTafsirError(false);
-    setWords(null); setTappedSheetWord(null);
-    // Tapping ayah B while A's tafsir is in flight must not show
-    // A's tafsir under B.
-    fetchTafsir(surahNo, ayah.numberInSurah)
+    setTafsir(null); setTafsirError(false);
+    // Tapping ayah B (or another tafsir) while A's tafsir is in
+    // flight must not show A's text under B.
+    fetchTafsir(surahNo, ayah.numberInSurah, tafsirId)
       .then(x => { if (fresh()) setTafsir(x); })
       .catch(() => { if (fresh()) setTafsirError(true); });
+  }, [surahNo]);
+  // Words get their own sequence: switching tafsir mid-load must
+  // not discard the word-by-word result (and vice versa).
+  const wordsSeqRef = useRef(0);
+  const openActions = useCallback((ayah: Ayah) => {
+    const seq = ++wordsSeqRef.current;
+    const fresh = () => seq === wordsSeqRef.current;
+    setSelected(ayah);
+    setWords(null); setTappedSheetWord(null);
+    loadTafsir(ayah, settings.tafsir);
     fetchWords(surahNo, ayah.numberInSurah)
       .then(x => { if (fresh()) setWords(x); })
       .catch(() => { if (fresh()) setWords([]); });
-  }, [surahNo]);
+  }, [surahNo, settings.tafsir, loadTafsir]);
   const loadSurahInfo = useCallback(() => {
     setInfoError(false);
     fetchSurahInfo(surahNo).then(setSurahInfo).catch(() => setInfoError(true));
@@ -1399,6 +1435,13 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
     });
   }, [surahNo, toggleBookmark, stripBismillah]);
 
+  const onPracticeRow = useCallback((ayah: Ayah) => {
+    router.push({
+      pathname: '/practice',
+      params: { surah: String(surahNo), ayah: String(ayah.numberInSurah) },
+    });
+  }, [router, surahNo]);
+
   // Reading-time estimate: Arabic at a careful recitation pace plus
   // translation at normal reading speed. Labelled an estimate.
   const estimate = useMemo(() => {
@@ -1430,6 +1473,7 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
   rowStateRef.current = {
     colors, playing, paused: paused || waiting, bookmarkedSet, hifz, revealed,
     showTranslation: settings.showTranslation,
+    showTajweed: settings.showTajweed,
     arabicSize: settings.arabicSize, translationSize: settings.translationSize,
     ayahCount: ayahs.length, dimOthers, noteByAyah, resolvedTheme,
     followWords, playingWords, currentWord,
@@ -1437,6 +1481,7 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
   const rowHandlersRef = useRef<any>(null);
   rowHandlersRef.current = {
     onPressAyah, openNoteEditor, onPlayRow, onBookmarkRow, openActions, stripBismillah,
+    onPracticeRow,
   };
   // Stable wrappers handed to rows: identity never changes, so memo
   // comparisons never fail on callbacks.
@@ -1445,6 +1490,7 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
   const rowOnPlay = useCallback((a: Ayah) => rowHandlersRef.current.onPlayRow(a), []);
   const rowOnBookmark = useCallback((a: Ayah) => rowHandlersRef.current.onBookmarkRow(a), []);
   const rowOnOpen = useCallback((a: Ayah) => rowHandlersRef.current.openActions(a), []);
+  const rowOnPractice = useCallback((a: Ayah) => rowHandlersRef.current.onPracticeRow(a), []);
 
   const renderAyah = useCallback(({ item, index }: { item: Ayah; index: number }) => {
     const st = rowStateRef.current;
@@ -1459,6 +1505,7 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
         bookmarked={st.bookmarkedSet.has(item.numberInSurah)}
         hidden={st.hifz && !st.revealed.has(item.numberInSurah)}
         showTranslation={st.showTranslation}
+        showTajweed={st.showTajweed} theme={st.resolvedTheme}
         arabicSize={st.arabicSize} translationSize={st.translationSize}
         isLast={index === st.ayahCount - 1}
         dimmed={st.dimOthers && st.playing !== null && !isPlaying}
@@ -1467,16 +1514,18 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
         followWords={isPlaying && st.followWords ? st.playingWords : null}
         currentWord={isPlaying ? st.currentWord : null}
         onPressAyah={rowOnPress} onLongPressAyah={rowOnLongPress}
-        onPlay={rowOnPlay} onBookmark={rowOnBookmark} onOpen={rowOnOpen} />
+        onPlay={rowOnPlay} onBookmark={rowOnBookmark} onOpen={rowOnOpen}
+        onPractice={rowOnPractice} />
     );
-  }, [surahNo, rowOnPress, rowOnLongPress, rowOnPlay, rowOnBookmark, rowOnOpen]);
+  }, [surahNo, rowOnPress, rowOnLongPress, rowOnPlay, rowOnBookmark, rowOnOpen, rowOnPractice]);
 
   // Precise invalidation for the stable renderItem: changes only when
   // something a row actually displays changes. (Sets/maps are folded
   // in by their contents — all small.)
   const listExtraData = [
     playing, paused, waiting, currentWord, hifz, dimOthers, followWords,
-    settings.showTranslation, settings.arabicSize, settings.translationSize,
+    settings.showTranslation, settings.showTajweed,
+    settings.arabicSize, settings.translationSize,
     resolvedTheme, ayahs.length,
     playingWords ? `${playing}:${playingWords.length}` : '',
     [...bookmarkedSet].join(','),
@@ -1629,10 +1678,11 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
         revealedKey={hifz
           ? `,${pg.ayahs.filter(a => revealed.has(a.numberInSurah)).map(a => a.numberInSurah).join(',')},`
           : ''}
+        showTajweed={settings.showTajweed}
         stripBismillah={stripBismillah}
         onPressAyah={rowOnPress} onLongPressAyah={rowOnLongPress} />
     );
-  }, [pageWidth, surahNo, colors, settings.arabicSize, playing, paused, waiting,
+  }, [pageWidth, surahNo, colors, settings.arabicSize, settings.showTajweed, playing, paused, waiting,
       dimOthers, noteByAyah, resolvedTheme, hifz, revealed,
       stripBismillah, rowOnPress, rowOnLongPress]);
 
@@ -2065,6 +2115,10 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
                   active: noteByAyah.has(selected.numberInSurah),
                   onPress: () => { const a = selected; setSelected(null); openNoteEditor(a); },
                 },
+                {
+                  icon: 'waveform', label: 'Practise', active: false,
+                  onPress: () => { const a = selected; setSelected(null); onPracticeRow(a); },
+                },
                 { icon: 'square.and.arrow.up', label: 'Share', active: false, onPress: () => shareAyah(selected) },
               ].map(a => (
                 <PressScale key={a.label} onPress={a.onPress} accessibilityLabel={a.label}
@@ -2126,7 +2180,21 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
                 </View>
               )}
 
-            <Text style={[s.section, { color: colors.muted }]}>Tafsir · Ibn Kathir (abridged)</Text>
+            <Text style={[s.section, { color: colors.muted }]}>
+              Tafsir · {TAFSIRS.find(t => t.id === settings.tafsir)?.label ?? TAFSIRS[0].label}
+            </Text>
+            <View style={[s.chipRow, { marginBottom: space.md }]}>
+              {TAFSIRS.map(t => (
+                <Chip key={t.id} label={`${t.label} · ${t.language}`}
+                  active={settings.tafsir === t.id}
+                  accessibilityLabel={`Tafsir: ${t.label}, in ${t.language}`}
+                  onPress={() => {
+                    if (settings.tafsir === t.id) return;
+                    update({ tafsir: t.id });
+                    loadTafsir(selected, t.id);
+                  }} />
+              ))}
+            </View>
             {tafsirError || tafsir === '' ? (
               <View>
                 <Text style={{ color: colors.muted, ...type.subhead, lineHeight: 22 }}>
@@ -2214,13 +2282,36 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
         <View style={[s.displayPreview, { backgroundColor: colors.surface2 }]}>
           <Text accessibilityLanguage="ar"
             style={[arabicText(settings.arabicSize), { color: colors.text, textAlign: 'center' }]}>
-            {BISMILLAH}
+            {settings.showTajweed
+              ? tajweedSegments(BISMILLAH).map((seg, i) => (
+                <Text key={i} style={seg.rule
+                  ? { color: tajweedColor(seg.rule, resolvedTheme) } : undefined}>
+                  {seg.text}
+                </Text>
+              ))
+              : BISMILLAH}
           </Text>
         </View>
         <Text style={[s.section, { color: colors.muted }]}>Reading</Text>
-        {toggleRow('Translation', 'Show the English translation under each ayah.',
+        {toggleRow('Translation', 'Show the translation under each ayah.',
           settings.showTranslation,
           () => update({ showTranslation: !settings.showTranslation }))}
+        {toggleRow('Tajweed colours', 'Colour the Arabic by recitation rule — ghunnah, qalqalah, madd and the noon rules. A guide from the written script; lengths and stopping rules still need a teacher.',
+          settings.showTajweed,
+          () => update({ showTajweed: !settings.showTajweed }))}
+        {settings.showTajweed && (
+          <View style={{ paddingBottom: space.md }}>
+            {TAJWEED_LEGEND.map(l => (
+              <View key={l.rule} style={s.legendRow}>
+                <View style={[s.legendDot, { backgroundColor: tajweedColor(l.rule, resolvedTheme) }]} />
+                <Text style={{ color: colors.text, ...type.subhead, fontWeight: '600', minWidth: 84 }}>
+                  {l.label}
+                </Text>
+                <Text style={{ color: colors.muted, ...type.footnote, flex: 1 }}>{l.hint}</Text>
+              </View>
+            ))}
+          </View>
+        )}
         {toggleRow('Mushaf pages', 'Swipe page by page through the printed mushaf (604 pages). Swipe right for the next page, like an Arabic book.',
           mushaf, () => setMode(mushaf ? 'scroll' : 'page'))}
         {toggleRow('Hifz mode', 'Hide ayahs and reveal them as you memorise.',
@@ -2704,6 +2795,11 @@ const s = StyleSheet.create({
   word: { borderRadius: radius.md, padding: space.sm, alignItems: 'center', minWidth: 78, gap: 2 },
   wordArabic: { textAlign: 'center' }, // line-height from arabicText (1.95x)
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  legendRow: {
+    flexDirection: 'row', alignItems: 'center', gap: space.sm,
+    paddingVertical: 5,
+  },
+  legendDot: { width: 12, height: 12, borderRadius: 6 },
   displayPreview: {
     borderRadius: radius.card, paddingHorizontal: space.lg,
     paddingVertical: space.md, marginTop: space.md,

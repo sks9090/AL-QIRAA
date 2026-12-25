@@ -5,7 +5,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { fetchAyah, fetchSurahs, nextPrayer, PrayerData } from '../../src/api';
 import { useStore } from '../../src/store';
 import { useAuth } from '../../src/auth';
-import { AnimatedProgress, arabicText, Card, ErrorBox, FadeIn, HeroGradient, Icon, PressScale, SectionHeader, SkeletonRows, SunArc } from '../../src/ui';
+import { AnimatedProgress, arabicText, Card, ErrorBox, FadeIn, HeroGradient, Icon, PatternWatermark, PressScale, ReciterAvatar, SectionHeader, SkeletonRows, SunArc } from '../../src/ui';
+import { LinearGradient } from 'expo-linear-gradient';
+import { MIXES, mixAyahCount, type Mix } from '../../src/mixes';
+import { RECITERS } from '../../src/reciters';
+import { MosqueArtwork } from '../now-playing';
 import { hadithOfTheDay, Hadith } from '../../src/hadith';
 import { radius, space, type } from '../../src/theme';
 import { calcOptionsFrom, CountdownPill, fetchPrayerAt, resolveLocation } from './prayer';
@@ -45,6 +49,43 @@ const PrayerStripCell = memo(function PrayerStripCell({ name, label, time, isNex
         {time}
       </Text>
     </View>
+  );
+});
+
+/** One Made For You mix in the home rail: drawn mosque artwork in
+ *  the mix's own night palette, title beneath, and a play button
+ *  that starts the full-screen player without opening the mix. */
+const MixCard = memo(function MixCard({ mix, onOpen, onPlay }: {
+  mix: Mix; onOpen: (mix: Mix) => void; onPlay: (mix: Mix) => void;
+}) {
+  return (
+    <PressScale onPress={() => onOpen(mix)} haptic="light"
+      accessibilityLabel={`${mix.title} mix. ${mix.tagline}. ${mix.items.length} surahs, ${mixAyahCount(mix)} ayahs.`}
+      style={s.mixCard}>
+      <LinearGradient colors={[mix.palette[0], mix.palette[1]]}
+        start={{ x: 0, y: 0 }} end={{ x: 0.3, y: 1 }} style={s.mixCardInner}>
+        <View>
+          <MosqueArtwork palette={mix.palette} seed={mix.id} height={104} />
+          <Text accessibilityLanguage="ar" maxFontSizeMultiplier={1.2}
+            style={[arabicText(24), s.mixArabic]}>{mix.arabic}</Text>
+          <PressScale onPress={() => onPlay(mix)} haptic="light" hitSlop={6}
+            accessibilityLabel={`Play ${mix.title} mix now`}
+            style={[s.mixPlay, { backgroundColor: mix.palette[2] }]}>
+            <Icon name="play.fill" size={15} color={mix.palette[1]} weight="bold" solid />
+          </PressScale>
+        </View>
+        <View style={s.mixText}>
+          <View style={s.mixTitleRow}>
+            <Icon name={mix.icon} size={14} color={mix.palette[2]} weight="semibold" solid />
+            <Text maxFontSizeMultiplier={1.35} numberOfLines={1} style={s.mixTitle}>{mix.title}</Text>
+          </View>
+          <Text maxFontSizeMultiplier={1.4} numberOfLines={2} style={s.mixTagline}>{mix.tagline}</Text>
+          <Text maxFontSizeMultiplier={1.4} style={s.mixMeta}>
+            {mix.items.length} surahs · {mixAyahCount(mix).toLocaleString()} ayahs · Free
+          </Text>
+        </View>
+      </LinearGradient>
+    </PressScale>
   );
 });
 
@@ -207,6 +248,11 @@ export default function Home() {
   // Friday: Dhuhr is Jumu‘ah, and the day carries Surah Al-Kahf —
   // the pattern leading Quran apps surface on the home screen.
   const isFriday = now.getDay() === 5;
+  // The voice every mix and the player use: whichever reciter was
+  // last selected (settings.reciter is the single source of truth).
+  const reciter = RECITERS.find(r => r.id === settings.reciter) ?? RECITERS[0];
+  const openMix = useCallback((mix: Mix) => router.push(`/mixes/${mix.id}`), [router]);
+  const playMix = useCallback((mix: Mix) => router.push(`/now-playing?mix=${mix.id}`), [router]);
   const displayName = (name: string) => (isFriday && name === 'Dhuhr' ? 'Jumu‘ah' : name);
 
   // After Isha, count down to tomorrow's real Fajr (the Prayer tab
@@ -324,6 +370,61 @@ export default function Home() {
           </PressScale>
         </FadeIn>
       )}
+
+      <FadeIn delay={90}>
+        <View style={s.duoRow}>
+          <PressScale onPress={() => router.push('/quran')} haptic="light"
+            accessibilityLabel="Browse surahs. All 114 surahs, with search, juz and page."
+            style={s.duoCardWrap}>
+            <LinearGradient colors={[colors.heroFrom, colors.heroTo]}
+              start={{ x: 0, y: 0 }} end={{ x: 0.35, y: 1 }} style={s.duoCard}>
+              <PatternWatermark color={colors.heroGold} opacity={0.07} size={56} />
+              <Icon name="book.pages.fill" size={26} color={colors.heroGold} weight="semibold" />
+              <Text maxFontSizeMultiplier={1.35} style={[s.duoTitle, { color: colors.heroText }]}>
+                Browse Surahs
+              </Text>
+              <Text maxFontSizeMultiplier={1.4} style={[s.duoSub, { color: colors.heroMuted }]}>
+                114 surahs · search, juz & page
+              </Text>
+            </LinearGradient>
+          </PressScale>
+
+          <PressScale haptic="light"
+            accessibilityLabel={`Last selected reciter, ${reciter.label}. Play ${lastRead ? `${lastRead.surahName} from ayah ${lastRead.ayah}` : 'Al-Faatiha'}.`}
+            onPress={() => router.push(
+              `/now-playing?surah=${lastRead?.surah ?? 1}&ayah=${lastRead?.ayah ?? 1}`)}
+            style={s.duoCardWrap}>
+            <Card style={s.duoCardPlain}>
+              <View style={s.reciterTopRow}>
+                <ReciterAvatar label={reciter.label} arabic={reciter.arabic} size={38} />
+                <View style={[s.reciterPlay, { backgroundColor: colors.primary }]}>
+                  <Icon name="play.fill" size={14} color={colors.onPrimary} weight="bold" solid />
+                </View>
+              </View>
+              <Text maxFontSizeMultiplier={1.3} style={[s.duoEyebrow, { color: colors.muted }]}>
+                Last selected
+              </Text>
+              <Text maxFontSizeMultiplier={1.35} numberOfLines={1}
+                style={[s.duoTitle, { color: colors.text }]}>{reciter.label}</Text>
+              <Text maxFontSizeMultiplier={1.4} numberOfLines={1}
+                style={[s.duoSub, { color: colors.muted }]}>
+                {lastRead ? `Continue ${lastRead.surahName} · ayah ${lastRead.ayah}` : 'Tap to listen'}
+              </Text>
+            </Card>
+          </PressScale>
+        </View>
+      </FadeIn>
+
+      <FadeIn delay={120}>
+        <SectionHeader title="Made For You" />
+        <ScrollView horizontal showsHorizontalScrollIndicator={false}
+          decelerationRate="fast" snapToInterval={180}
+          contentContainerStyle={s.mixRail}>
+          {MIXES.map(mix => (
+            <MixCard key={mix.id} mix={mix} onOpen={openMix} onPlay={playMix} />
+          ))}
+        </ScrollView>
+      </FadeIn>
 
       <FadeIn delay={110}>
         <SectionHeader title={lastRead ? 'Continue reading' : 'Start reading'} />
@@ -539,4 +640,47 @@ const s = StyleSheet.create({
   progressLabels: { flexDirection: 'row', justifyContent: 'space-between', gap: space.md, marginTop: space.sm },
   progressLabel: { ...type.footnote },
   translation: { ...type.callout, lineHeight: 25, marginTop: space.lg },
+  // Browse Surahs + last-selected reciter, side by side under the hero.
+  duoRow: {
+    flexDirection: 'row', gap: space.md,
+    paddingHorizontal: space.gutter, marginTop: space.lg,
+  },
+  duoCardWrap: { flex: 1 },
+  duoCard: {
+    flex: 1, borderRadius: radius.card, overflow: 'hidden',
+    padding: space.lg, minHeight: 132, justifyContent: 'flex-end',
+  },
+  duoCardPlain: { flex: 1, padding: space.lg, minHeight: 132, justifyContent: 'flex-end' },
+  duoEyebrow: {
+    ...type.caption, textTransform: 'uppercase', letterSpacing: 0.8, marginTop: space.md,
+  },
+  duoTitle: { fontSize: 17, lineHeight: 22, fontWeight: '700', letterSpacing: -0.2, marginTop: 2 },
+  duoSub: { ...type.footnote, marginTop: 2 },
+  reciterTopRow: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+  },
+  reciterPlay: {
+    width: 34, height: 34, borderRadius: 17,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  // Made For You rail: dark premium cards, drawn artwork, gold play.
+  mixRail: { paddingHorizontal: space.gutter, gap: space.md, paddingBottom: space.xs },
+  mixCard: { width: 168 },
+  mixCardInner: { borderRadius: radius.card, overflow: 'hidden', flex: 1 },
+  mixArabic: {
+    position: 'absolute', top: space.sm, left: 0, right: 0,
+    textAlign: 'center', color: 'rgba(255,255,255,0.92)',
+  },
+  mixPlay: {
+    position: 'absolute', right: space.md, bottom: -16, zIndex: 2,
+    width: 38, height: 38, borderRadius: 19,
+    alignItems: 'center', justifyContent: 'center',
+    shadowColor: '#000000', shadowOpacity: 0.35, shadowRadius: 8,
+    shadowOffset: { width: 0, height: 3 }, elevation: 4,
+  },
+  mixText: { padding: space.lg, paddingTop: space.xl },
+  mixTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  mixTitle: { fontSize: 16, fontWeight: '700', letterSpacing: -0.2, color: '#FFFFFF', flexShrink: 1 },
+  mixTagline: { ...type.footnote, color: 'rgba(255,255,255,0.78)', marginTop: 3, minHeight: 36 },
+  mixMeta: { ...type.caption, color: 'rgba(255,255,255,0.55)', marginTop: space.sm },
 });

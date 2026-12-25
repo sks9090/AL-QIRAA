@@ -68,7 +68,8 @@ for (const file of [...walk(join(root, 'app')), ...walk(join(root, 'src'))]) {
 }
 // Route names etc. captured by name= that are not icons.
 const NOT_ICONS = new Set(['index', 'quran', 'prayer', 'adhkar', 'more', 'profile',
-  'auth', 'downloads', 'names', 'legal', 'tracker', 'tasbih', '(tabs)', 'bookmarks']);
+  'auth', 'downloads', 'names', 'legal', 'tracker', 'tasbih', '(tabs)', 'bookmarks',
+  'ramadan', 'kids', 'places', 'practice', 'now-playing', 'mixes/[id]', 'auth-callback', 'edit-profile', 'calendar', 'whats-new', 'adhkar/[category]', 'hadith/index', 'hadith/[collection]', 'surah/[id]']);
 for (const [name, file] of used) {
   if (NOT_ICONS.has(name)) continue;
   if (!map.has(name)) errors.push(`${file}: icon '${name}' has no Android mapping in src/icons.ts`);

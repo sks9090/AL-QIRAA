@@ -23,6 +23,10 @@ export type Settings = {
   themePreference: 'system' | 'dark' | 'light';
   /** Show transliteration under Arabic (reader + adhkar). */
   showTransliteration: boolean;
+  /** Colour-coded tajweed rules in the reader's Arabic. */
+  showTajweed: boolean;
+  /** Chosen tafsir id (see TAFSIRS in src/api.ts); 169 = Ibn Kathir. */
+  tafsir: number;
   showTranslation: boolean; notifications: boolean; dailyGoal: number;
   useLocation: boolean; latitude: number | null; longitude: number | null;
   /** Asr shadow factor: 'standard' (Shafi'i/Maliki/Hanbali) or 'hanafi'. */
@@ -48,6 +52,8 @@ const DEFAULTS: Settings = {
   translation: 'en.asad', reciter: 'ar.alafasy', arabicSize: 36, translationSize: 17,
   city: 'Dublin', country: 'Ireland', method: 3, theme: 'light', themePreference: 'system',
   showTransliteration: true,
+  showTajweed: false,
+  tafsir: 169,
   showTranslation: true, notifications: false, dailyGoal: 10,
   useLocation: false, latitude: null, longitude: null,
   madhab: 'standard', highLatitude: 'twilightangle', // matches the angle-based rule Aladhan used before on-device calc
@@ -61,12 +67,44 @@ const DEFAULTS: Settings = {
 };
 export const DEFAULT_SETTINGS = DEFAULTS;
 
+/**
+ * Every id below was verified returning real text (ayah 2:255) from
+ * the same free source the reader already fetches, 2026-12-25.
+ * Labels carry the language first so the flat picker in Settings
+ * stays scannable across languages. Order: English, then the most
+ * requested languages, then the rest alphabetically by language.
+ */
 export const TRANSLATIONS = [
-  { id: 'en.asad', label: 'Muhammad Asad' },
-  { id: 'en.sahih', label: 'Saheeh International' },
-  { id: 'en.pickthall', label: 'Pickthall' },
-  { id: 'en.yusufali', label: 'Yusuf Ali' },
-  { id: 'en.hilali', label: 'Hilali & Khan' },
+  { id: 'en.asad', label: 'English · Muhammad Asad' },
+  { id: 'en.sahih', label: 'English · Saheeh International' },
+  { id: 'en.pickthall', label: 'English · Pickthall' },
+  { id: 'en.yusufali', label: 'English · Yusuf Ali' },
+  { id: 'en.hilali', label: 'English · Hilali & Khan' },
+  { id: 'en.itani', label: 'English · Clear Quran (Itani)' },
+  { id: 'en.arberry', label: 'English · Arberry' },
+  { id: 'en.maududi', label: 'English · Maududi' },
+  { id: 'en.shakir', label: 'English · Shakir' },
+  { id: 'ur.jalandhry', label: 'Urdu · Jalandhry' },
+  { id: 'ur.maududi', label: 'Urdu · Maududi' },
+  { id: 'fr.hamidullah', label: 'French · Hamidullah' },
+  { id: 'es.cortes', label: 'Spanish · Cortés' },
+  { id: 'es.asad', label: 'Spanish · Asad' },
+  { id: 'tr.diyanet', label: 'Turkish · Diyanet' },
+  { id: 'tr.yazir', label: 'Turkish · Elmalılı Yazır' },
+  { id: 'id.indonesian', label: 'Indonesian' },
+  { id: 'id.muntakhab', label: 'Indonesian · Quraish Shihab' },
+  { id: 'ms.basmeih', label: 'Malay · Basmeih' },
+  { id: 'bn.bengali', label: 'Bengali · Muhiuddin Khan' },
+  { id: 'bn.hoque', label: 'Bengali · Zohurul Hoque' },
+  { id: 'de.bubenheim', label: 'German · Bubenheim & Elyas' },
+  { id: 'de.aburida', label: 'German · Abu Rida' },
+  { id: 'hi.hindi', label: 'Hindi · Farooq & Nadwi' },
+  { id: 'fa.makarem', label: 'Persian · Makarem Shirazi' },
+  { id: 'ru.kuliev', label: 'Russian · Kuliev' },
+  { id: 'zh.jian', label: 'Chinese · Ma Jian' },
+  { id: 'nl.leemhuis', label: 'Dutch · Leemhuis' },
+  { id: 'pt.elhayek', label: 'Portuguese · El-Hayek' },
+  { id: 'it.piccardo', label: 'Italian · Piccardo' },
 ];
 import { RECITERS } from './reciters';
 export { RECITERS };
@@ -210,6 +248,10 @@ export function sanitizeSettings(raw: unknown, base: Settings = DEFAULTS): Setti
     theme: themePreference === 'system' ? base.theme : themePreference,
     themePreference,
     showTransliteration: boolOr(raw.showTransliteration, base.showTransliteration),
+    showTajweed: boolOr(raw.showTajweed, base.showTajweed),
+    // Range-checked only; src/api.ts validates against its tafsir
+    // list and falls back to the default for unknown ids.
+    tafsir: Math.round(clampNum(raw.tafsir, base.tafsir, 1, 100000)),
     showTranslation: boolOr(raw.showTranslation, base.showTranslation),
     notifications: boolOr(raw.notifications, base.notifications),
     dailyGoal: Math.round(clampNum(raw.dailyGoal, base.dailyGoal, 1, 500)),

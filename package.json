@@ -1,6 +1,7 @@
 {
   "dependencies": {
     "@expo/ngrok": "^4.1.3",
+    "@expo/ui": "~58.2.1",
     "@react-native-async-storage/async-storage": "2.2.0",
     "@react-native-community/netinfo": "12.0.1",
     "@supabase/supabase-js": "^2.121.0",
@@ -23,6 +24,7 @@
     "expo-store-review": "~58.0.3",
     "expo-symbols": "~58.0.5",
     "expo-web-browser": "~58.0.8",
+    "expo-widgets": "~58.0.35",
     "react": "19.3.0",
     "react-native": "0.88.2",
     "react-native-safe-area-context": "~5.11.1",
@@ -46,5 +48,5 @@
     "check:routes": "node scripts/check-routes.mjs",
     "check:icons": "node scripts/check-icons.mjs"
   },
-  "version": "1.9.1"
+  "version": "2.0.0"
 }

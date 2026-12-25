@@ -11,7 +11,9 @@
         "POST_NOTIFICATIONS",
         "VIBRATE",
         "ACCESS_COARSE_LOCATION",
-        "ACCESS_FINE_LOCATION"
+        "ACCESS_FINE_LOCATION",
+        "FOREGROUND_SERVICE",
+        "FOREGROUND_SERVICE_MEDIA_PLAYBACK"
       ]
     },
     "icon": "./assets/alqiraa-icon.png",
@@ -19,10 +21,19 @@
       "bundleIdentifier": "com.wiley.alqiraa",
       "supportsTablet": true,
       "buildNumber": "1",
+      "entitlements": {
+        "com.apple.security.application-groups": [
+          "group.com.wiley.alqiraa"
+        ]
+      },
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
         "NSMotionUsageDescription": "ALQIRAA uses the compass sensor only to point the qibla needle. Readings never leave your device.",
-        "NSLocationWhenInUseUsageDescription": "ALQIRAA uses your location only to calculate accurate prayer times and qibla direction for where you are. It is never tracked or shared."
+        "NSLocationWhenInUseUsageDescription": "ALQIRAA uses your location only to calculate accurate prayer times and qibla direction for where you are. It is never tracked or shared.",
+        "NSSupportsLiveActivities": true,
+        "UIBackgroundModes": [
+          "audio"
+        ]
       }
     },
     "name": "ALQIRAA",
@@ -33,7 +44,8 @@
       [
         "expo-audio",
         {
-          "enableBackgroundPlayback": true
+          "enableBackgroundPlayback": true,
+          "recordAudioAndroid": false
         }
       ],
       [
@@ -53,7 +65,43 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "ALQIRAA uses your photo library only so you can choose a profile picture. Photos never leave your device."
+          "photosPermission": "ALQIRAA uses your photo library only so you can choose a profile picture. Photos never leave your device.",
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-widgets",
+        {
+          "bundleIdentifier": "com.wiley.alqiraa.ExpoWidgetsTarget",
+          "groupIdentifier": "group.com.wiley.alqiraa",
+          "enableAndroid": true,
+          "enablePushNotifications": false,
+          "frequentUpdates": false,
+          "widgets": [
+            {
+              "name": "PrayerWidget",
+              "displayName": "Next Prayer",
+              "description": "Countdown to the next prayer",
+              "ios": {
+                "supportedFamilies": [
+                  "systemSmall",
+                  "systemMedium",
+                  "accessoryCircular",
+                  "accessoryRectangular",
+                  "accessoryInline"
+                ],
+                "initialLayout": "./widgets/PrayerWidget.ios.tsx"
+              },
+              "android": {
+                "minWidth": 180,
+                "minHeight": 110,
+                "targetCellWidth": 4,
+                "targetCellHeight": 2,
+                "resizeMode": "horizontal",
+                "initialLayout": "./widgets/PrayerWidget.android.tsx"
+              }
+            }
+          ]
         }
       ]
     ],
@@ -65,11 +113,11 @@
       "resizeMode": "contain"
     },
     "userInterfaceStyle": "automatic",
-    "version": "1.9.1",
+    "version": "2.0.0",
     "web": {
       "bundler": "metro",
       "favicon": "./assets/alqiraa-favicon.png"
     },
-    "description": "ALQIRAA \u2014 the complete Quran, hadith, prayer times, adhkar and more. Free forever: no ads, no paywall, no tracking. Provided by Zakaria for the Muslim community."
+    "description": "ALQIRAA — the complete Quran, hadith, prayer times, adhkar and more. Free forever: no ads, no paywall, no tracking. Provided by Zakaria for the Muslim community."
   }
 }
