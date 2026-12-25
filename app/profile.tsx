@@ -285,18 +285,18 @@ export default function ProfileScreen() {
       <SectionHeader grouped title="Settings" action="Edit" onAction={() => router.navigate('/more')} />
       <Group>
         <Row icon="character.book.closed.fill" title="Translation" subtitle={translationLabel}
-          onPress={() => router.navigate('/more')} />
+          onPress={() => router.navigate('/more?section=reading')} />
         <Row icon="waveform" title="Reciter" subtitle={reciterLabel}
-          onPress={() => router.navigate('/more')} />
+          onPress={() => router.navigate('/more?section=audio')} />
         <Row icon="location.fill" title="Prayer location"
           subtitle={`${settings.city}${settings.country ? `, ${settings.country}` : ''}`}
-          onPress={() => router.navigate('/more')} />
+          onPress={() => router.navigate('/more?section=prayer')} />
         <Row icon="bell.fill" title="Prayer notifications"
           value={settings.notifications ? 'On' : 'Off'}
-          onPress={() => router.navigate('/more')} />
+          onPress={() => router.navigate('/more?section=prayer')} />
         <Row icon="circle.lefthalf.filled" title="Appearance" last
           value={settings.themePreference === 'system' ? 'System' : settings.themePreference === 'dark' ? 'Dark' : 'Light'}
-          onPress={() => router.navigate('/more')} />
+          onPress={() => router.navigate('/more?section=appearance')} />
       </Group>
       <GroupFootnote>
         These mirror your settings in More — tap any row to change it there.

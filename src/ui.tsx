@@ -77,27 +77,15 @@ export function useReduceMotion(): boolean {
   return reduced;
 }
 
-export const FadeIn = memo(function FadeIn({ delay = 0, style, children }: {
+export const FadeIn = memo(function FadeIn({ style, children, onLayout }: {
   delay?: number; style?: StyleProp<ViewStyle>; children: React.ReactNode;
+  onLayout?: (e: { nativeEvent: { layout: { y: number } } }) => void;
 }) {
-  const reduced = useReduceMotion();
-  // Reanimated worklet: entrance runs on the UI thread, zero JS cost
-  // even while lists scroll. Plays once per mount, never replays.
-  const progress = useSharedValue(delay > 0 ? 0 : 1);
-  const done = useRef(false);
-  useEffect(() => {
-    if (done.current) return;
-    done.current = true;
-    if (delay > 0 && !reduced) progress.value = withDelay(delay, withTiming(1, { duration: 220 }));
-    else progress.value = 1;
-    return () => cancelAnimation(progress);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [reduced]);
-  const animStyle = useAnimatedStyle(() => ({
-    opacity: progress.value,
-    
-  }));
-  return <Reanimated.View style={[style, animStyle]}>{children}</Reanimated.View>;
+  // v42: NO entrance fade. Delayed opacity made the incoming screen
+  // see-through during the native slide, so Profile/More/Edit text
+  // ghosted doubled over the screen beneath. Content is opaque from
+  // the first frame; the native transition is the only motion.
+  return <View style={style} onLayout={onLayout}>{children}</View>;
 });
 
 /**

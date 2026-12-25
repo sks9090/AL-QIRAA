@@ -703,7 +703,7 @@ export default function Prayer() {
                 onPress={() => router.push('/adhan')} />
               <Row icon="mappin.and.ellipse" title={placeLabel}
                 subtitle={`${methodLabel} · change in More`} last
-                onPress={() => router.push('/more')} />
+                onPress={() => router.push('/more?section=prayer')} />
             </Group>
             {!!notice && (
               <Text accessibilityLiveRegion="polite" style={[s.note, { color: colors.primary }]}>

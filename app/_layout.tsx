@@ -100,6 +100,9 @@ function RootStack() {
           gestureEnabled: false,
           // v32: blurred screens stop rendering/ticking entirely.
           freezeOnBlur: true,
+          // v42 ghosting fix: explicit native slide, previous screen
+          // opaque content background (below) on every screen.
+          animation: 'slide_from_right',
           fullScreenGestureEnabled: false,
           contentStyle: { backgroundColor: colors.bg },
         }}>

@@ -281,6 +281,15 @@ export type WhatsNewRelease = {
  */
 export const WHATS_NEW_RELEASES: WhatsNewRelease[] = [
   {
+    version: '2.28.0',
+    title: "What's New",
+    intro: 'Clean, exact navigation.',
+    items: [
+      { icon: 'checkmark.circle.fill', title: 'No more ghosting screens', body: 'Moving between Profile, More and Edit Profile is now a clean native slide \u2014 no doubled or overlapping text while screens change.' },
+      { icon: 'mappin.and.ellipse', title: 'Rows take you to the exact place', body: 'Tapping Appearance, Translation, Reciter or Prayer location in Profile now opens More scrolled to that exact section, highlighted, so you can see where it lives.' },
+    ],
+  },
+  {
     version: '2.27.0',
     title: "What's New",
     intro: 'Your playlists, your way.',

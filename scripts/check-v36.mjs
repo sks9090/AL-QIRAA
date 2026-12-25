@@ -29,7 +29,7 @@ has('src/notifications.ts','upcoming.length === 0) return -1','offline keeps sch
 has('src/notifications.ts','notifications: settings.notifications','signature master toggle');
 has('src/ui.tsx','flat?.opacity !== 0','pressscale sharp highlight, invisible stays invisible');
 hasnt('src/ui.tsx','baseOpacity','pressscale no opacity fade (blurry numbers)');
-has('src/ui.tsx','delay > 0 ? 0 : 1','fadein no flash');
+has('src/ui.tsx','NO entrance fade','fadein no flash');
 has('app/surah/[id].tsx','(!playing || wholePlaying)','play whole stays');
 has('app/(tabs)/ask.tsx','askGenRef','ask new cancels');
 has('app/(tabs)/more.tsx','stopPreview(); update({ reciter: id })','preview stops on select');

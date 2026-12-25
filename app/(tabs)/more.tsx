@@ -5,7 +5,7 @@ import { Image as ExpoImage } from 'expo-image';
 import {
   ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Switch, View,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import Constants from 'expo-constants';
 import * as Location from 'expo-location';
 import {
@@ -160,6 +160,30 @@ export default function More() {
   const auth = useAuth();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  // v42: deep-link anchor — Profile rows land on their exact section,
+  // highlighted, instead of dumping the user at the top/bottom of More.
+  const params = useLocalSearchParams<{ section?: string }>();
+  const scrollRef = useRef<{ scrollTo: (o: { y: number; animated: boolean }) => void } | null>(null);
+  const sectionY = useRef<Record<string, number>>({});
+  const [highlight, setHighlight] = useState<string | null>(null);
+  const anchor = (name: string) => (e: { nativeEvent: { layout: { y: number } } }) => {
+    sectionY.current[name] = e.nativeEvent.layout.y;
+  };
+  const anchorStyle = (name: string) => highlight === name ? {
+    backgroundColor: colors.primarySoft, borderRadius: 20,
+    marginHorizontal: 10, paddingBottom: 6,
+  } : undefined;
+  useFocusEffect(useCallback(() => {
+    const sec = typeof params.section === 'string' ? params.section : null;
+    if (!sec) return;
+    setHighlight(sec);
+    const t1 = setTimeout(() => {
+      const y = sectionY.current[sec];
+      if (y != null) scrollRef.current?.scrollTo({ y: Math.max(0, y - insets.top - 12), animated: false });
+    }, 60);
+    const t2 = setTimeout(() => setHighlight(null), 2600);
+    return () => { clearTimeout(t1); clearTimeout(t2); };
+  }, [params.section, insets.top]));
   const [city, setCity] = useState(settings.city);
   const [country, setCountry] = useState(settings.country);
   const [locating, setLocating] = useState(false);
@@ -390,7 +414,7 @@ export default function More() {
   );
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: colors.bg }}
+    <ScrollView ref={scrollRef as never} style={{ flex: 1, backgroundColor: colors.bg }}
       contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: 48 }}
       keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive"
       automaticallyAdjustKeyboardInsets>
@@ -525,7 +549,7 @@ export default function More() {
       </FadeIn>
 
       {/* ------------------------------------------------ Reading */}
-      <FadeIn delay={80}>
+      <FadeIn delay={80} onLayout={anchor('reading')} style={anchorStyle('reading')}>
         <SectionHeader grouped title="Reading" />
         <Group>
           <Picker icon="character.book.closed.fill" title="Translation"
@@ -601,7 +625,7 @@ export default function More() {
       </FadeIn>
 
       {/* ------------------------------------------------ Audio */}
-      <FadeIn delay={120}>
+      <FadeIn delay={120} onLayout={anchor('audio')} style={anchorStyle('audio')}>
         <SectionHeader grouped title="Audio" />
         <Group>
           <Picker icon="waveform" title="Reciter" avatars
@@ -627,7 +651,7 @@ export default function More() {
       </FadeIn>
 
       {/* ------------------------------------------------ Prayer */}
-      <FadeIn delay={160}>
+      <FadeIn delay={160} onLayout={anchor('prayer')} style={anchorStyle('prayer')}>
         <SectionHeader grouped title="Prayer" />
         <Group>
           <View style={[s.locationRow, {
@@ -745,7 +769,7 @@ export default function More() {
       </FadeIn>
 
       {/* ------------------------------------------------ Appearance */}
-      <FadeIn delay={200}>
+      <FadeIn delay={200} onLayout={anchor('appearance')} style={anchorStyle('appearance')}>
         <SectionHeader grouped title={t(settings.uiLanguage,'appearance')} />
         <Group>
           <Picker icon="globe" title={t(settings.uiLanguage,'language')} last
