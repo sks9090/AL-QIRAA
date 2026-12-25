@@ -300,20 +300,21 @@ export function AuthRouter({ onDone, firstLaunch = false }: {
     </Pressable>
   ), fieldErrors.password);
 
-  const socialButtons = (
+  const anySocial = !!(auth.providers?.google || auth.providers?.apple || auth.providers?.facebook);
+  const socialButtons = !anySocial ? null : (
     <>
       <View style={s.divider}>
         <View style={[s.dividerLine, { backgroundColor: colors.separator }]} />
         <Text style={{ color: colors.muted, fontSize: 13, fontWeight: '500' }}>or</Text>
         <View style={[s.dividerLine, { backgroundColor: colors.separator }]} />
       </View>
-      <PressScale onPress={() => social('google', 'Google')} disabled={busy !== null}
+      {!!auth.providers?.google && <PressScale onPress={() => social('google', 'Google')} disabled={busy !== null}
         accessibilityLabel="Continue with Google"
         style={[s.providerBtn, { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border }]}>
         {busy === 'google' ? <ActivityIndicator color={colors.primary} /> : <GoogleLogo size={20} />}
         <Text style={{ color: colors.text, fontSize: 16, fontWeight: '600' }}>Continue with Google</Text>
-      </PressScale>
-      <PressScale onPress={() => social('apple', 'Apple')} disabled={busy !== null}
+      </PressScale>}
+      {!!auth.providers?.apple && <PressScale onPress={() => social('apple', 'Apple')} disabled={busy !== null}
         accessibilityLabel="Continue with Apple"
         style={[s.providerBtn, { backgroundColor: dark ? '#FFFFFF' : '#000000' }]}>
         {busy === 'apple'
@@ -322,13 +323,13 @@ export function AuthRouter({ onDone, firstLaunch = false }: {
         <Text style={{ color: dark ? '#000000' : '#FFFFFF', fontSize: 16, fontWeight: '600' }}>
           Continue with Apple
         </Text>
-      </PressScale>
-      <PressScale onPress={() => social('facebook', 'Facebook')} disabled={busy !== null}
+      </PressScale>}
+      {!!auth.providers?.facebook && <PressScale onPress={() => social('facebook', 'Facebook')} disabled={busy !== null}
         accessibilityLabel="Continue with Facebook"
         style={[s.providerBtn, { backgroundColor: '#1877F2' }]}>
         {busy === 'facebook' ? <ActivityIndicator color="#FFFFFF" /> : <FacebookLogo size={22} />}
         <Text style={{ color: '#FFFFFF', fontSize: 16, fontWeight: '600' }}>Continue with Facebook</Text>
-      </PressScale>
+      </PressScale>}
     </>
   );
 

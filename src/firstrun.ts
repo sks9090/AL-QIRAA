@@ -281,6 +281,15 @@ export type WhatsNewRelease = {
  */
 export const WHATS_NEW_RELEASES: WhatsNewRelease[] = [
   {
+    version: '2.2.1',
+    title: "What's New",
+    intro: 'Everything you tap does something.',
+    items: [
+      { icon: 'mic.fill', title: 'Ask by voice', body: 'The mic in Ask really records now — play your voice note back, and in the store build your words become text automatically.' },
+      { icon: 'checkmark.circle.fill', title: 'No dead buttons', body: 'We audited every button in the app. Anything that did not do something real was fixed or removed.' },
+    ],
+  },
+  {
     version: '2.2.0',
     title: "What's New",
     intro: 'Faster, stronger, in your language.',

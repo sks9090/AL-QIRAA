@@ -24,6 +24,7 @@
     "expo-screen-orientation": "~58.0.4",
     "expo-secure-store": "~58.0.4",
     "expo-sensors": "~58.0.5",
+    "expo-speech-recognition": "^58.2.0",
     "expo-status-bar": "~58.0.6",
     "expo-store-review": "~58.0.3",
     "expo-symbols": "~58.0.5",
@@ -53,5 +54,5 @@
     "check:routes": "node scripts/check-routes.mjs",
     "check:icons": "node scripts/check-icons.mjs"
   },
-  "version": "2.2.0"
+  "version": "2.2.1"
 }

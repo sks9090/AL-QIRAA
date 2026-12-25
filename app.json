@@ -45,7 +45,8 @@
         "expo-audio",
         {
           "enableBackgroundPlayback": true,
-          "recordAudioAndroid": false
+          "recordAudioAndroid": true,
+          "microphonePermission": "ALQIRAA uses the microphone only when you tap record, so you can practise recitation and ask by voice. Recordings stay on your device."
         }
       ],
       [
@@ -106,7 +107,14 @@
       ],
       "expo-image",
       "expo-secure-store",
-      "expo-localization"
+      "expo-localization",
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "ALQIRAA uses the microphone only when you tap the mic, so you can ask by voice.",
+          "speechRecognitionPermission": "ALQIRAA uses speech recognition only to turn your spoken question into text on this device."
+        }
+      ]
     ],
     "scheme": "alqiraa",
     "slug": "alqiraa",
@@ -116,11 +124,11 @@
       "resizeMode": "contain"
     },
     "userInterfaceStyle": "automatic",
-    "version": "2.2.0",
+    "version": "2.2.1",
     "web": {
       "bundler": "metro",
       "favicon": "./assets/alqiraa-favicon.png"
     },
-    "description": "ALQIRAA — the complete Quran, hadith, prayer times, adhkar and more. Free forever: no ads, no paywall, no tracking. Provided by Zakaria for the Muslim community."
+    "description": "ALQIRAA \u2014 the complete Quran, hadith, prayer times, adhkar and more. Free forever: no ads, no paywall, no tracking. Provided by Zakaria for the Muslim community."
   }
 }
