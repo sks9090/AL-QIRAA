@@ -14,7 +14,7 @@ import { audioUrl } from './api';
 import { withTimeout } from './net';
 import { markWhatsNewSeen, openAppSettings } from './firstrun';
 import { useAuth } from './auth';
-import { RECITERS, TRANSLATIONS, useStore } from './store';
+import { findReciter, RECITERS, TRANSLATIONS, useStore } from './store';
 import {
   arabicText, FadeIn, Group, haptic, Icon,
   PressScale, PrimaryButton, ReciterAvatar,
@@ -384,7 +384,7 @@ export function Onboarding({ enabled = true }: { enabled?: boolean }) {
 
   const current: Step = STEPS[step];
   const translationLabel = TRANSLATIONS.find(t => t.id === settings.translation)?.label ?? settings.translation;
-  const reciterLabel = RECITERS.find(r => r.id === settings.reciter)?.label ?? settings.reciter;
+  const reciterLabel = findReciter(settings.reciter)?.label ?? settings.reciter;
 
   const footer: { primary: string; icon?: string; onPrimary: () => void; disabled?: boolean;
     secondary?: string; onSecondary?: () => void } = (() => {

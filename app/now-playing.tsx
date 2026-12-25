@@ -16,7 +16,7 @@ import {
   globalAyah, itemAyahCount, itemFrom, itemMeta, itemTo, mixById,
   type MixItem,
 } from '../src/mixes';
-import { RECITERS } from '../src/reciters';
+import { RECITERS, findReciter } from '../src/reciters';
 import { useStore } from '../src/store';
 import { arabicText, haptic, Icon, PatternWatermark, PressScale, ReciterAvatar } from '../src/ui';
 import { radius, space, type } from '../src/theme';
@@ -182,7 +182,7 @@ export default function NowPlaying() {
   const queueKey = mix ? `mix:${mix.id}` : `surah:${singleSurah ?? 0}`;
   const palette: [string, string, string] = mix?.palette
     ?? [colors.heroFrom, colors.heroTo, colors.heroGold];
-  const reciter = RECITERS.find(r => r.id === settings.reciter) ?? RECITERS[0];
+  const reciter = findReciter(settings.reciter) ?? RECITERS[0];
 
   const startIndex = Math.min(
     Math.max(0, Number(params.start) || 0), Math.max(0, queue.length - 1));
@@ -321,7 +321,7 @@ export default function NowPlaying() {
       if (IS_REAL_BUILD) {
         player.setActiveForLockScreen(true, {
           title: `${target.name} · Ayah ${clampedAyah}`,
-          artist: RECITERS.find(r => r.id === reciterId)?.label ?? 'ALQIRAA',
+          artist: findReciter(reciterId)?.label ?? 'ALQIRAA',
           albumTitle: mix?.title ?? 'ALQIRAA',
         });
       }

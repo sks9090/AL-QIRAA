@@ -281,6 +281,15 @@ export type WhatsNewRelease = {
  */
 export const WHATS_NEW_RELEASES: WhatsNewRelease[] = [
   {
+    version: '2.8.0',
+    title: "What's New",
+    intro: 'No duplicates. Every sheikh, once.',
+    items: [
+      { icon: 'person.2.fill', title: 'One entry per reciter', body: 'Al-Husary, Al-Minshawi and Abdul Basit appeared more than once for their different styles. Now each reciter appears once — 41 reciters, 46 voices — and you pick Murattal, Mujawwad or Muallim inside their entry.' },
+      { icon: 'camera.fill', title: 'More real portraits', body: 'We searched hard for a real, freely-shareable portrait of every reciter and added every one that exists. Where no such photo exists, unique artwork stands in — we will not use a photo we have no right to share.' },
+    ],
+  },
+  {
     version: '2.7.0',
     title: "What's New",
     intro: 'Every voice has a face. Every sound, richer.',

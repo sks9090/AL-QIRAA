@@ -110,8 +110,8 @@ export const TRANSLATIONS = [
   { id: 'pt.elhayek', label: 'Portuguese · El-Hayek' },
   { id: 'it.piccardo', label: 'Italian · Piccardo' },
 ];
-import { normalizeReciterId, RECITERS } from './reciters';
-export { RECITERS };
+import { findReciter, isReciterId, normalizeReciterId, RECITERS } from './reciters';
+export { findReciter, RECITERS };
 // Ids are Aladhan-compatible (city fallback) and mapped to on-device
 // `adhan` parameters in src/prayerCalc.ts. Every method here works both
 // on-device and via the city fallback.
@@ -242,7 +242,7 @@ export function sanitizeSettings(raw: unknown, base: Settings = DEFAULTS): Setti
     // every fetch fail; fall back to a known edition instead.
     translation: TRANSLATIONS.some(t => t.id === raw.translation)
       ? raw.translation as string : base.translation,
-    reciter: RECITERS.some(r => r.id === normalizeReciterId(String(raw.reciter ?? '')))
+    reciter: isReciterId(normalizeReciterId(String(raw.reciter ?? '')))
       ? normalizeReciterId(String(raw.reciter)) : base.reciter,
     arabicSize: clampNum(raw.arabicSize, base.arabicSize, 20, 60),
     translationSize: clampNum(raw.translationSize, base.translationSize, 12, 26),

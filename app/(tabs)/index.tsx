@@ -3,7 +3,7 @@ import { Image, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { fetchAyah, fetchSurahs, nextPrayer, PrayerData } from '../../src/api';
-import { useStore } from '../../src/store';
+import { useStore, findReciter } from '../../src/store';
 import { useAuth } from '../../src/auth';
 import { AnimatedProgress, arabicText, Card, ErrorBox, FadeIn, Icon, PatternWatermark, PressScale, ReciterAvatar, Group, Row, SectionHeader, SkeletonRows, SkyHero } from '../../src/ui';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -261,7 +261,7 @@ export default function Home() {
   const isFriday = now.getDay() === 5;
   // The voice every mix and the player use: whichever reciter was
   // last selected (settings.reciter is the single source of truth).
-  const reciter = RECITERS.find(r => r.id === settings.reciter) ?? RECITERS[0];
+  const reciter = findReciter(settings.reciter) ?? RECITERS[0];
   const openMix = useCallback((mix: Mix) => router.push(`/mixes/${mix.id}`), [router]);
   const playMix = useCallback((mix: Mix) => router.push(`/now-playing?mix=${mix.id}`), [router]);
   const displayName = (name: string) => (isFriday && name === 'Dhuhr' ? 'Jumu‘ah' : name);
@@ -290,7 +290,7 @@ export default function Home() {
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: colors.bg }}
-      contentContainerStyle={{ paddingTop: insets.top + space.sm, paddingBottom: 168 }}
+      contentContainerStyle={{ paddingTop: insets.top + space.sm, paddingBottom: 248 }}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}>
       <View style={s.topRow}>
         <View style={{ flex: 1 }}>
@@ -434,7 +434,7 @@ export default function Home() {
           onPress={() => router.push('/ask')} />
       </Group>
 
-      <SectionHeader title="Voices you love" action="All 46" onAction={() => router.push('/reciters')} />
+      <SectionHeader title="Voices you love" action="All 41" onAction={() => router.push('/reciters')} />
       <ScrollView horizontal showsHorizontalScrollIndicator={false}
         contentContainerStyle={s.voiceRail}>
         {[...RECITERS].sort((a, b) => Number(!!b.photo) - Number(!!a.photo)).filter((r, i, a) => a.findIndex(x => x.label === r.label) === i).slice(0, 14).map(r => {

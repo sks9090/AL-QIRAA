@@ -9,7 +9,7 @@ import { claimAudio, killPlayer, tunePlayer } from '../../src/playback';
 import { withTimeout } from '../../src/net';
 import * as StoreReview from 'expo-store-review';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { METHODS, RECITERS, TRANSLATIONS, useStore } from '../../src/store';
+import { METHODS, RECITERS, TRANSLATIONS, useStore, findReciter } from '../../src/store';
 import { useAuth } from '../../src/auth';
 import { openFeedback, shareApp } from '../../src/firstrun';
 import {
@@ -310,7 +310,7 @@ export default function More() {
   // Saving also switches GPS off, so it stays available while synced.
   const locationDirty = settings.useLocation
     || city.trim() !== settings.city || country.trim() !== settings.country;
-  const reciterLabel = RECITERS.find(r => r.id === settings.reciter)?.label;
+  const reciterLabel = findReciter(settings.reciter)?.label;
   const visibleBookmarks = useMemo(
     () => (showAllBookmarks ? bookmarks : bookmarks.slice(0, 3)),
     [bookmarks, showAllBookmarks]);
@@ -541,11 +541,18 @@ export default function More() {
         <SectionHeader title="Audio" />
         <Group>
           <Picker icon="waveform" title="Reciter" avatars
-            options={RECITERS.map(r => ({ ...r, label: r.style ? `${r.label} (${r.style})` : r.label }))} value={settings.reciter}
+            options={RECITERS.map(r => ({ ...r }))} value={findReciter(settings.reciter)?.id ?? settings.reciter}
             open={openPicker === 'reciter'}
             onToggle={() => { if (openPicker === 'reciter') stopPreview(); togglePicker('reciter'); }}
             onPreview={togglePreview} previewingId={previewingReciter}
             onSelect={id => { update({ reciter: id }); setOpenPicker(null); }} />
+          {(() => { const sel = findReciter(settings.reciter); return sel?.styles ? (
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 16, paddingVertical: 10 }}>
+              {sel.styles.map(st => (
+                <Chip key={st.id} label={st.label} active={settings.reciter === st.id}
+                  onPress={() => update({ reciter: st.id })} />
+              ))}
+            </View>) : null; })()}
           <Row icon="arrow.down.circle.fill" title="Downloads" last
             subtitle={`Offline Quran text and ${reciterLabel ?? 'recitation'} audio`}
             onPress={() => router.push('/downloads')} />

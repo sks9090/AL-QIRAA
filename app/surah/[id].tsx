@@ -24,7 +24,7 @@ import {
   AyahNote, createCollection, HIGHLIGHT_COLORS, HighlightColorId, highlightTint,
   Library, loadLibrary, noteFor, saveNote, subscribeLibrary,
 } from '../../src/notes';
-import { DARK, RECITERS, useStore } from '../../src/store';
+import { DARK, RECITERS, useStore, findReciter } from '../../src/store';
 import { ARABIC_FONT_BOLD, ARABIC_LINE_HEIGHT, BISMILLAH, motion, radius, space, type } from '../../src/theme';
 import {
   AnimatedProgress, arabicText, Chip, ErrorBox, haptic, Icon, Segmented,
@@ -215,7 +215,7 @@ const AyahRow = memo(function AyahRow({
   // Mushaf-page Arabic: generous ~2.0 line-height so the vocalised
   // script breathes and lines never collide.
   const arabicStyle = [arabicText(arabicSize), {
-    color: colors.text, lineHeight: Math.round(arabicSize * 2), paddingHorizontal: 6,
+    color: colors.text, lineHeight: Math.round(arabicSize * 2.15), paddingHorizontal: 14,
   }];
   // Colour runs for tajweed mode; computed only when the toggle is
   // on, and memoised per ayah text so scrolling never re-derives it.
@@ -467,7 +467,7 @@ const MushafPageView = memo(function MushafPageView({
             </Text>
           )}
           <Text accessibilityLanguage="ar" style={[arabicText(size), s.pageText, {
-            color: colors.text, lineHeight: Math.round(size * 2.05),
+            color: colors.text, lineHeight: Math.round(size * 2.15),
           }]}>
             {page.ayahs.map(a => {
               const isPlaying = playing === a.numberInSurah;
@@ -1004,7 +1004,7 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
       if (IS_REAL_BUILD) {
         player.setActiveForLockScreen(true, {
         title: `${metaRef.current?.englishName ?? 'Surah'} · Ayah ${ayahNo}`,
-        artist: RECITERS.find(r => r.id === reciter)?.label ?? 'ALQIRAA',
+        artist: findReciter(reciter)?.label ?? 'ALQIRAA',
           albumTitle: 'ALQIRAA',
         });
       }
@@ -1754,7 +1754,7 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
   // together stay under ~230pt, so the first ayahs are already on
   // screen when the surah opens. It also says, plainly, that this is
   // the complete surah and how many ayahs it contains.
-  const reciterLabel = RECITERS.find(r => r.id === settings.reciter)?.label ?? 'Reciter';
+  const reciterLabel = findReciter(settings.reciter)?.label ?? 'Reciter';
   const wholePlaying = playback?.mode === 'chain' && playback.from === 1 && playing !== null;
 
   /** THE button: one clear, prominent control that recites the whole
@@ -2067,7 +2067,7 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
           extraData={listExtraData}
           ListHeaderComponent={header}
           ListFooterComponent={footer ?? undefined}
-          contentContainerStyle={{ paddingBottom: 150 }}
+          contentContainerStyle={{ paddingBottom: 230 }}
           onViewableItemsChanged={onViewable}
           viewabilityConfig={viewabilityConfig}
           onScroll={onReaderScroll} scrollEventThrottle={64}
@@ -2362,7 +2362,7 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
       <Sheet visible={playerOpen} onClose={() => setPlayerOpen(false)}>
         <ScrollView showsVerticalScrollIndicator={false}>
           <SheetHead title="Player"
-            sub={playing ? `Ayah ${playing}${waiting ? ' · repeat gap' : ''} · ${RECITERS.find(r => r.id === settings.reciter)?.label}` : 'Speed, repeat, sleep and reciter'}
+            sub={playing ? `Ayah ${playing}${waiting ? ' · repeat gap' : ''} · ${findReciter(settings.reciter)?.label}` : 'Speed, repeat, sleep and reciter'}
             onClose={() => setPlayerOpen(false)} />
 
           <Text style={[s.section, { color: colors.muted }]}>Speed</Text>
@@ -2418,21 +2418,28 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
           {RECITERS.map(r => (
             <Pressable key={r.id} onPress={() => { haptic('selection'); changeReciter(r.id); }}
               accessibilityRole="radio" accessibilityLabel={r.label}
-              accessibilityState={{ selected: settings.reciter === r.id }}
+              accessibilityState={{ selected: findReciter(settings.reciter)?.id === r.id }}
               style={({ pressed }) => [s.reciterRow, pressed && { backgroundColor: colors.pressed }]}>
               <ReciterAvatar id={r.id} label={r.label} arabic={r.arabic} photo={r.photo} size={36} />
               <View style={{ flex: 1, minWidth: 0 }}>
-                <Text numberOfLines={1} style={{ color: colors.text, ...type.subhead, fontWeight: settings.reciter === r.id ? '700' : '500' }}>
-                  {r.style ? `${r.label} (${r.style})` : r.label}
+                <Text numberOfLines={1} style={{ color: colors.text, ...type.subhead, fontWeight: findReciter(settings.reciter)?.id === r.id ? '700' : '500' }}>
+                  {r.label}
                 </Text>
                 <Text numberOfLines={1} style={{ color: colors.muted, fontSize: 12 }}>{r.arabic}</Text>
               </View>
-              {settings.reciter === r.id && (
+              {findReciter(settings.reciter)?.id === r.id && (
                 <Icon name="checkmark.circle.fill" size={19} color={colors.primary} weight="semibold" />
               )}
             </Pressable>
           ))}
 
+          {(() => { const sel = findReciter(settings.reciter); return sel?.styles ? (
+            <View style={s.chipRow}>
+              {sel.styles.map(st => (
+                <Chip key={st.id} label={`${sel.label} · ${st.label}`} active={settings.reciter === st.id}
+                  onPress={() => changeReciter(st.id)} />
+              ))}
+            </View>) : null; })()}
           <Text style={[s.section, { color: colors.muted }]}>While listening</Text>
           {toggleRow('Dim other ayahs', 'Fade everything except the ayah being recited.',
             dimOthers, () => { setDimOthers(!dimOthers); savePrefs({ dimOthers: !dimOthers }); })}
@@ -2713,7 +2720,7 @@ const s = StyleSheet.create({
   },
   pagePlateMeta: { ...type.caption, fontWeight: '400', letterSpacing: 0, fontVariant: ['tabular-nums'] },
   pageBismillah: { textAlign: 'center', paddingTop: space.sm, paddingBottom: space.sm },
-  pageText: { textAlign: Platform.OS === 'android' ? 'right' : 'justify', writingDirection: 'rtl', paddingHorizontal: 6 },
+  pageText: { textAlign: Platform.OS === 'android' ? 'right' : 'justify', writingDirection: 'rtl', paddingHorizontal: 14 },
   pageEnd: { ...type.footnote, fontWeight: '600', textAlign: 'center', marginTop: space.xl },
   pageFoot: { alignItems: 'center', paddingTop: space.md },
   pageFootText: { ...type.caption, fontWeight: '600', fontVariant: ['tabular-nums'] },
@@ -2775,7 +2782,7 @@ const s = StyleSheet.create({
     width: 48, height: 48, borderRadius: radius.pill,
     alignItems: 'center', justifyContent: 'center',
   },
-  ayah: { paddingVertical: space.xl, paddingHorizontal: space.gutter + 2 },
+  ayah: { paddingVertical: space.xl, paddingHorizontal: space.gutter + 8 },
   playingAccent: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 3 },
   ayahHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginBottom: space.md },
   // Gold-ring verse medallion, like the marker printed in a mushaf.

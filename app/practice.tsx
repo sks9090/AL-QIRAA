@@ -11,7 +11,7 @@ import { audioUrl, Ayah, fetchSurah, SurahMeta } from '../src/api';
 import {
   formatClock, normalizeArabicWord, SelfMark, selfCheckSummary, splitWords,
 } from '../src/recitation';
-import { RECITERS, useStore } from '../src/store';
+import { RECITERS, useStore, findReciter } from '../src/store';
 import { tajweedColor, tajweedSegments } from '../src/tajweed';
 import { radius, space, type } from '../src/theme';
 import { arabicText, ErrorBox, haptic, Icon, PressScale, SkeletonRows } from '../src/ui';
@@ -183,7 +183,7 @@ export default function Practice() {
       : m === 'unmarked' ? 'good' : m === 'good' ? 'stumbled' : 'unmarked')));
   };
 
-  const reciterLabel = RECITERS.find(r => r.id === settings.reciter)?.label ?? 'Reciter';
+  const reciterLabel = findReciter(settings.reciter)?.label ?? 'Reciter';
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>

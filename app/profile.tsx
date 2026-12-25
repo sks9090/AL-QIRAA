@@ -15,7 +15,7 @@ import {
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '../src/storage';
-import { RECITERS, TRANSLATIONS, useStore } from '../src/store';
+import { RECITERS, TRANSLATIONS, useStore, findReciter } from '../src/store';
 import { useAuth } from '../src/auth';
 import {
   AnimatedProgress, Group, haptic, ScreenSub,
@@ -167,7 +167,7 @@ export default function ProfileScreen() {
   ].join('  ·  ');
 
   const translationLabel = TRANSLATIONS.find(t => t.id === settings.translation)?.label ?? settings.translation;
-  const reciterLabel = RECITERS.find(r => r.id === settings.reciter)?.label ?? settings.reciter;
+  const reciterLabel = findReciter(settings.reciter)?.label ?? settings.reciter;
 
   return (
     <ScrollView

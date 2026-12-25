@@ -4,7 +4,7 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { itemFrom, itemMeta, mixAyahCount, mixById } from '../../src/mixes';
-import { RECITERS } from '../../src/reciters';
+import { RECITERS, findReciter } from '../../src/reciters';
 import { useStore } from '../../src/store';
 import {
   arabicText, EmptyState, Icon, Medallion, PressScale, SectionHeader,
@@ -24,7 +24,7 @@ export default function MixDetail() {
   const insets = useSafeAreaInsets();
   const { colors, settings } = useStore();
   const mix = mixById(id);
-  const reciter = RECITERS.find(r => r.id === settings.reciter) ?? RECITERS[0];
+  const reciter = findReciter(settings.reciter) ?? RECITERS[0];
 
   if (!mix) {
     return (

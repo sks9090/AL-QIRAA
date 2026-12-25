@@ -2,11 +2,11 @@ import React, { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useStore } from '../src/store';
-import { RECITERS } from '../src/reciters';
-import { Icon, PressScale, ReciterAvatar, ScreenSub } from '../src/ui';
+import { findReciter, RECITERS } from '../src/reciters';
+import { Chip, Icon, PressScale, ReciterAvatar, ScreenSub } from '../src/ui';
 import { radius, space } from '../src/theme';
 
-/** All 46 reciters, every one with a picture — tap a face, listen. */
+/** Every reciter, one entry per person — tap a face, listen. */
 export default function Reciters() {
   const { colors, settings, update, lastRead } = useStore();
   const router = useRouter();
@@ -23,7 +23,7 @@ export default function Reciters() {
   return (
     <ScrollView style={{ flex: 1, backgroundColor: colors.bg }}
       contentContainerStyle={{ paddingBottom: 56 }} keyboardShouldPersistTaps="handled">
-      <ScreenSub text="46 voices, free forever. Tap a face and listen — your choice is remembered everywhere." />
+      <ScreenSub text="41 reciters, 46 voices counting styles — free forever. Tap a face and listen; your choice is remembered everywhere." />
       <View style={[s.search, { backgroundColor: colors.surface2 }]}>
         <Icon name="magnifyingglass" size={17} color={colors.muted} weight="semibold" />
         <TextInput value={query} onChangeText={setQuery} placeholder="Search reciters…"
@@ -35,9 +35,19 @@ export default function Reciters() {
           </PressScale>
         )}
       </View>
+      {(() => { const sel = findReciter(settings.reciter); return sel?.styles ? (
+        <View style={s.styleBox}>
+          <Text style={[s.styleTitle, { color: colors.text }]}>{sel.label} — style</Text>
+          <View style={s.styleRow}>
+            {sel.styles.map(st => (
+              <Chip key={st.id} label={st.label} active={settings.reciter === st.id}
+                onPress={() => update({ reciter: st.id })} />
+            ))}
+          </View>
+        </View>) : null; })()}
       <View style={s.grid}>
         {shown.map(r => {
-          const active = r.id === settings.reciter;
+          const active = findReciter(settings.reciter)?.id === r.id;
           return (
             <PressScale key={r.id} haptic="selection" selected={active} role="radio"
               accessibilityLabel={`Listen with ${r.label}${r.style ? `, ${r.style}` : ''}${active ? ', selected' : ''}`}
@@ -51,7 +61,7 @@ export default function Reciters() {
               </View>
               <Text maxFontSizeMultiplier={1.4} numberOfLines={2} style={[s.name, { color: colors.text }]}>{r.label}</Text>
               <Text maxFontSizeMultiplier={1.4} numberOfLines={1} style={[s.sub, { color: colors.muted }]}>
-                {r.style ?? 'Murattal'}
+                {r.styles ? r.styles.map(st => st.label).join(' · ') : (r.style ?? 'Murattal')}
               </Text>
             </PressScale>
           );
@@ -79,5 +89,8 @@ const s = StyleSheet.create({
   },
   name: { fontSize: 14, fontWeight: '600', letterSpacing: -0.2, textAlign: 'center', marginTop: 6 },
   sub: { fontSize: 12, textAlign: 'center' },
+  styleBox: { marginHorizontal: space.gutter, marginTop: space.lg, gap: 8 },
+  styleTitle: { fontSize: 15, fontWeight: '700' },
+  styleRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   empty: { fontSize: 15, padding: 20, textAlign: 'center' },
 });

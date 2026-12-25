@@ -15,7 +15,7 @@ import {
   deleteCollection, deleteNote, exportLibraryJSON, highlightTint, importLibraryJSON,
   Library, loadLibrary, subscribeLibrary,
 } from '../src/notes';
-import { RECITERS, TRANSLATIONS, useStore } from '../src/store';
+import { RECITERS, TRANSLATIONS, useStore, findReciter } from '../src/store';
 import {
   AnimatedProgress, arabicText, Chip, EmptyState, haptic, Icon,
   PressScale, PrimaryButton, ScreenSub, SearchField, SectionHeader,
@@ -211,7 +211,7 @@ export default function Downloads() {
   const downloadAllAudioJob = useCallback(() => {
     Alert.alert(
       'Download all recitation audio?',
-      `That is roughly ${formatBytes(audioEstimate)} for ${RECITERS.find(r => r.id === reciter)?.label} — the exact size is shown as it downloads. You can cancel any time and resume later. Wi-Fi strongly recommended.`,
+      `That is roughly ${formatBytes(audioEstimate)} for ${findReciter(reciter)?.label} — the exact size is shown as it downloads. You can cancel any time and resume later. Wi-Fi strongly recommended.`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
