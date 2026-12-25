@@ -2,7 +2,7 @@ import { DICT } from './i18nDict';
 /** App UI languages (v16). Full app language (v37): every UI string translates via
  *  translate() below; Quran translation language is separate
  *  (30 editions). Missing keys fall back to English — never blank. */
-export type UiLanguage = 'en'|'ar'|'ur'|'fr'|'es'|'tr'|'id'|'ms';
+export type UiLanguage = 'en'|'ar'|'ur'|'fr'|'es'|'tr'|'id'|'ms'|'so';
 export const UI_LANGUAGES: {id:UiLanguage;label:string;native:string}[] = [
   {id:'en',label:'English',native:'English'},
   {id:'ar',label:'Arabic',native:'العربية'},
@@ -12,6 +12,7 @@ export const UI_LANGUAGES: {id:UiLanguage;label:string;native:string}[] = [
   {id:'tr',label:'Turkish',native:'Türkçe'},
   {id:'id',label:'Indonesian',native:'Bahasa Indonesia'},
   {id:'ms',label:'Malay',native:'Bahasa Melayu'},
+  {id:'so',label:'Somali',native:'Soomaali'},
 ];
 type Key='home'|'quran'|'ask'|'prayer'|'adhkar'|'more'|'appearance'|'language'|'settings'|'search'|'continueReading'|'freeForever';
 const S: Record<UiLanguage,Record<Key,string>> = {
@@ -23,6 +24,7 @@ const S: Record<UiLanguage,Record<Key,string>> = {
   tr:{home:'Ana Sayfa',quran:"Kur'an",ask:'Sor',prayer:'Namaz',adhkar:'Zikirler',more:'Diğer',appearance:'Görünüm',language:'Uygulama dili',settings:'Ayarlar',search:'Ara',continueReading:'Okumaya devam et',freeForever:'Sonsuza dek ücretsiz · Reklamsız'},
   id:{home:'Beranda',quran:"Al-Qur'an",ask:'Tanya',prayer:'Shalat',adhkar:'Dzikir',more:'Lainnya',appearance:'Tampilan',language:'Bahasa aplikasi',settings:'Pengaturan',search:'Cari',continueReading:'Lanjut membaca',freeForever:'Gratis selamanya · Tanpa iklan'},
   ms:{home:'Laman Utama',quran:'Al-Quran',ask:'Tanya',prayer:'Solat',adhkar:'Zikir',more:'Lagi',appearance:'Penampilan',language:'Bahasa aplikasi',settings:'Tetapan',search:'Cari',continueReading:'Teruskan bacaan',freeForever:'Percuma selamanya · Tiada iklan'},
+  so:{home:'Hoyga',quran:"Qur'aanka",ask:'Weydii',prayer:'Salaadda',adhkar:'Adhkaar',more:'Wax kale',appearance:'Muuqaalka',language:'Luqadda app-ka',settings:'Dejinta',search:'Raadi',continueReading:'Sii wad akhriska',freeForever:'Bilaash weligeed · Xayaysiis ma jiro · Lacag ma jirto'},
 };
 export const t = (lang: UiLanguage|undefined, key: Key): string =>
   (lang && S[lang]?.[key]) || S.en[key];
@@ -44,7 +46,7 @@ export const isRTL = (lang: UiLanguage | undefined): boolean =>
 
 /** BCP-47 tag for Intl date/number formatting per UI language. */
 export const localeTag = (lang: UiLanguage | undefined): string =>
-  ({ en: 'en-GB', ar: 'ar', ur: 'ur', fr: 'fr', es: 'es', tr: 'tr', id: 'id', ms: 'ms' } as const)[lang ?? 'en'];
+  ({ en: 'en-GB', ar: 'ar', ur: 'ur', fr: 'fr', es: 'es', tr: 'tr', id: 'id', ms: 'ms', so: 'so' } as const)[lang ?? 'en'];
 
 /* Current language for non-React callers (Alert, notifications,
  * share sheets). StoreProvider keeps this in sync. */

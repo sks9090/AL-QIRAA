@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* v37 guard: full app language cannot regress.
- * - every dictionary batch has identical keys in all 7 languages
+ * - every dictionary batch has identical keys in all 8 languages (incl. Somali)
  * - total coverage stays large (UI + methods + legal + errors)
  * - no screen imports raw Text/TextInput/Alert from react-native
  *   (they must go through the translating wrappers)
@@ -12,7 +12,7 @@ const root = new URL('..', import.meta.url).pathname;
 let failures = 0;
 const fail = (msg) => { console.error('check-i18n FAIL:', msg); failures++; };
 
-const LANGS = ['ar', 'ur', 'fr', 'es', 'tr', 'id', 'ms'];
+const LANGS = ['ar', 'ur', 'fr', 'es', 'tr', 'id', 'ms', 'so'];
 const merged = Object.fromEntries(LANGS.map(l => [l, {}]));
 for (const file of readdirSync(join(root, 'src/i18nDict'))) {
   if (!/^[a-g]\.ts$/.test(file)) continue;

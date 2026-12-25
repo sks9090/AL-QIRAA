@@ -281,6 +281,14 @@ export type WhatsNewRelease = {
  */
 export const WHATS_NEW_RELEASES: WhatsNewRelease[] = [
   {
+    version: '2.24.0',
+    title: "What's New",
+    intro: 'Soomaali waa halkan — Somali is here.',
+    items: [
+      { icon: 'globe', title: 'Somali, the whole app', body: 'Choose Soomaali and everything follows — every screen, settings, calculation methods, policies, errors and prayer notifications, just like the other languages. More → Appearance → App language.' },
+    ],
+  },
+  {
     version: '2.23.0',
     title: "What's New",
     intro: 'The whole app, in your language.',
@@ -484,7 +492,7 @@ export const WHATS_NEW_RELEASES: WhatsNewRelease[] = [
     title: "What's New",
     intro: 'Faster, stronger, in your language.',
     items: [
-      { icon: 'globe', title: '8 app languages', body: 'Use ALQIRAA in English, Arabic, Urdu, French, Spanish, Turkish, Indonesian or Malay — change it any time in More.' },
+      { icon: 'globe', title: '9 app languages', body: 'Use ALQIRAA in English, Arabic, Urdu, French, Spanish, Turkish, Indonesian, Malay or Somali — change it any time in More.' },
       { icon: 'bolt.fill', title: 'Faster everywhere', body: 'Screens you have opened load instantly, lists scroll more smoothly, and the Quran list works even on a first launch with no connection.' },
       { icon: 'arrow.clockwise', title: 'More reliable', body: 'If a connection hiccups, the app quietly tries again instead of showing you an error.' },
     ],
