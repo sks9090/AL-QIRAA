@@ -27,9 +27,18 @@ import * as Notifications from 'expo-notifications';
 import { syncPrayerWidget, type PrayerTimelineEntry } from '../widgets/syncPrayerWidget';
 import { fetchPrayerMonthByCity } from './api';
 import {
-  computePrayerDay, formatTime, isValidCoords, ObligatoryPrayer, PrayerCalcOptions,
+  computePrayerDay, isValidCoords, ObligatoryPrayer, PrayerCalcOptions,
 } from './prayerCalc';
 import type { Settings } from './store';
+import AsyncStorage from './storage';
+import {
+  addCivilDays, civilDateToLocalDate, civilToday, formatHHMMInZone,
+  resolveTimeZone, zonedWallToInstant, type CivilDate,
+} from './region';
+import {
+  planReminders, sanitizeReminders, REMINDERS_KEY,
+  type Reminder, type ReminderPrayer,
+} from './reminders';
 
 export const ALERT_PRAYERS: ObligatoryPrayer[] =
   ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
@@ -80,13 +89,37 @@ function liveActivityEnabled(settings: Settings): boolean {
 }
 
 const ID_PREFIX = 'alqiraa-prayer-';
+const REMINDER_ID_PREFIX = 'alqiraa-reminder-';
 const DAYS_AHEAD = 30;
 const MAX_SCHEDULED = 60; // iOS pending-notification limit is 64.
 
 export type SchedulePlace = {
   city: string; country: string;
   coords: { latitude: number; longitude: number } | null;
+  /** IANA timezone of the place; wall times + civil dates use it. */
+  timezone?: string | null;
 };
+
+/** Format an instant as the place reads it (12h/24h per settings). */
+export function formatInPlace(at: Date, settings: Settings, place: SchedulePlace): string {
+  const hhmm = formatHHMMInZone(at, resolveTimeZone(place.timezone ?? settings.timezone));
+  if (settings.timeFormat === '24h' || !hhmm) return hhmm;
+  const [h, m] = hhmm.split(':').map(Number);
+  return `${h % 12 === 0 ? 12 : h % 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+}
+
+export async function loadReminders(): Promise<Reminder[]> {
+  try {
+    const raw = await AsyncStorage.getItem(REMINDERS_KEY);
+    return sanitizeReminders(raw ? JSON.parse(raw) : []);
+  } catch { return []; }
+}
+
+export async function saveReminders(reminders: Reminder[]): Promise<Reminder[]> {
+  const clean = sanitizeReminders(reminders);
+  await AsyncStorage.setItem(REMINDERS_KEY, JSON.stringify(clean)).catch(() => {});
+  return clean;
+}
 
 let handlerSet = false;
 function ensureHandler() {
@@ -160,7 +193,7 @@ async function cancelPrayerNotificationsNow(): Promise<void> {
   const scheduled = await Notifications.getAllScheduledNotificationsAsync().catch(() => []);
   await Promise.all(
     scheduled
-      .filter(n => n.identifier.startsWith(ID_PREFIX))
+      .filter(n => n.identifier.startsWith(ID_PREFIX) || n.identifier.startsWith(REMINDER_ID_PREFIX))
       .map(n => Notifications.cancelScheduledNotificationAsync(n.identifier).catch(() => {})),
   );
 }
@@ -177,6 +210,8 @@ export function cancelPrayerNotifications(): Promise<void> {
 type Planned = {
   at: Date; title: string; body: string; silent: boolean; reminder: boolean;
   prayer: ObligatoryPrayer; sound: PrayerSoundMode;
+  /** User reminder id when this entry is one (shared budget, own prefix). */
+  userReminderId?: string;
 };
 
 type UpcomingPrayer = { name: ObligatoryPrayer; at: Date };
@@ -184,9 +219,11 @@ type UpcomingPrayer = { name: ObligatoryPrayer; at: Date };
 async function planNotifications(
   settings: Settings, place: SchedulePlace,
 ): Promise<{ planned: Planned[]; upcoming: UpcomingPrayer[] }> {
+  const tz = resolveTimeZone(place.timezone ?? settings.timezone);
   const calc: PrayerCalcOptions = {
     method: settings.method, madhab: settings.madhab,
     highLatitude: settings.highLatitude, adjustments: settings.adjustments,
+    timeZone: tz,
   };
   const now = new Date();
   const planned: Planned[] = [];
@@ -202,11 +239,12 @@ async function planNotifications(
 
   // City-only fallback: fetch the (at most two) calendar months spanned.
   let monthTimings: Record<string, Record<string, string>> = {};
+  const startCivil = civilToday(tz, now);
   if (!coords) {
     const months = new Set<string>();
-    for (let d = 0; d < DAYS_AHEAD; d++) {
-      const date = new Date(now); date.setDate(date.getDate() + d);
-      months.add(`${date.getFullYear()}-${date.getMonth() + 1}`);
+    for (let d = -1; d < DAYS_AHEAD; d++) {
+      const c = addCivilDays(startCivil, d);
+      months.add(`${c.year}-${c.month}`);
     }
     for (const key of months) {
       const [y, m] = key.split('-').map(Number);
@@ -216,26 +254,41 @@ async function planNotifications(
     }
   }
 
-  for (let d = 0; d < DAYS_AHEAD; d++) {
-    const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() + d);
-    const times: Partial<Record<ObligatoryPrayer, Date>> = {};
+  // Prayer instants per place-local civil date, reused by alerts and
+  // prayer-relative user reminders. Dates are the place's, so a user
+  // in Sydney (already tomorrow in Dublin) gets Sydney's day.
+  const prayerCache = new Map<string, Partial<Record<ReminderPrayer, Date>>>();
+  const prayerTimesOn = (civil: CivilDate): Partial<Record<ReminderPrayer, Date>> => {
+    const key = `${civil.year}-${civil.month}-${civil.day}`;
+    const hit = prayerCache.get(key);
+    if (hit) return hit;
+    const times: Partial<Record<ReminderPrayer, Date>> = {};
     if (coords) {
       try {
-        const day = computePrayerDay(coords, date, calc);
-        for (const name of ALERT_PRAYERS) times[name] = day.times[name];
-      } catch { continue; /* one uncomputable day must not lose the rest */ }
+        const day = computePrayerDay(coords, civilDateToLocalDate(civil), calc);
+        for (const name of [...ALERT_PRAYERS, 'Sunrise'] as ReminderPrayer[]) {
+          times[name] = day.times[name];
+        }
+      } catch { /* uncomputable day: no times, never guessed */ }
     } else {
-      const timings = monthTimings[`${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}`];
-      if (!timings) continue;
-      for (const name of ALERT_PRAYERS) {
-        const m = String(timings[name] ?? '').match(/(\d{1,2}):(\d{2})/);
-        if (!m) continue;
-        const h = Number(m[1]); const min = Number(m[2]);
-        if (h > 23 || min > 59) continue;
-        const at = new Date(date); at.setHours(h, min, 0, 0);
-        times[name] = at;
+      const timings = monthTimings[key];
+      if (timings) {
+        for (const name of [...ALERT_PRAYERS, 'Sunrise'] as ReminderPrayer[]) {
+          const m = String(timings[name] ?? '').match(/(\d{1,2}):(\d{2})/);
+          if (!m) continue;
+          const h = Number(m[1]); const min = Number(m[2]);
+          if (h > 23 || min > 59) continue;
+          times[name] = zonedWallToInstant(civil, h, min, tz);
+        }
       }
     }
+    prayerCache.set(key, times);
+    return times;
+  };
+
+  for (let d = 0; d < DAYS_AHEAD; d++) {
+    const civil = addCivilDays(startCivil, d);
+    const times = prayerTimesOn(civil);
 
     for (const name of ALERT_PRAYERS) {
       const rawMode = settings.prayerAlerts?.[name];
@@ -250,7 +303,7 @@ async function planNotifications(
         planned.push({
           at,
           title: `${name} prayer`,
-          body: `It is time for ${name}${inCity} (${formatTime(at, settings.timeFormat)}).`,
+          body: `It is time for ${name}${inCity} (${formatInPlace(at, settings, place)}).`,
           silent: mode === 'silent',
           reminder: false,
           prayer: name,
@@ -263,7 +316,7 @@ async function planNotifications(
           planned.push({
             at: remindAt,
             title: `${name} in ${pre} minutes`,
-            body: `${name} is at ${formatTime(at, settings.timeFormat)}${inCity}.`,
+            body: `${name} is at ${formatInPlace(at, settings, place)}${inCity}.`,
             silent: mode === 'silent',
             reminder: true,
             prayer: name,
@@ -273,6 +326,28 @@ async function planNotifications(
         }
       }
     }
+  }
+
+  // User reminders share the same iOS budget: merge, then soonest 60
+  // overall win and the rest top up on next app open. A daily
+  // reminder's next occurrence is always within a day, so it is
+  // never the one squeezed out; far-out prayer alerts are.
+  const reminders = await loadReminders();
+  for (const { reminder, at } of planReminders(reminders, {
+    timeZone: tz, now, daysAhead: DAYS_AHEAD,
+    prayerTimeOn: (civil, prayer) => prayerTimesOn(civil)[prayer] ?? null,
+  })) {
+    planned.push({
+      at,
+      title: reminder.title,
+      body: reminder.note
+        || (reminder.kind === 'prayer'
+          ? `${reminder.offsetMinutes === 0 ? 'Time for' : reminder.offsetMinutes < 0
+            ? `${-reminder.offsetMinutes} min before` : `${reminder.offsetMinutes} min after`} ${reminder.prayer}${inCity} · ${formatInPlace(at, settings, place)}`
+          : `Reminder${inCity} · ${formatInPlace(at, settings, place)}`),
+      silent: false, reminder: true, prayer: 'Fajr', sound: 'default',
+      userReminderId: reminder.id,
+    });
   }
 
   // De-dupe identical instants+titles (minute adjustments can make a
@@ -305,11 +380,11 @@ function widgetEntries(
     props: {
       nextPrayer: prayer.name,
       nextPrayerAt: prayer.at.getTime(),
-      timeLabel: formatTime(prayer.at, settings.timeFormat),
+      timeLabel: formatInPlace(prayer.at, settings, place),
       city: (place.city ?? '').trim(),
       followingPrayer: next[i + 1]?.name ?? '',
       followingTimeLabel: next[i + 1]
-        ? formatTime(next[i + 1].at, settings.timeFormat) : '',
+        ? formatInPlace(next[i + 1].at, settings, place) : '',
     },
   }));
 }
@@ -341,27 +416,33 @@ async function schedulePrayerNotificationsNow(
   // Widgets/Live Activity don't need notification permission and must
   // stay fresh even if alerts are denied or switched off.
   await syncWidgets(settings, place, upcoming);
-  if (!settings.notifications) return 0;
+  // Prayer alerts off must not silence the user's own reminders.
+  const effective = settings.notifications
+    ? planned : planned.filter(p => p.userReminderId);
+  if (!effective.length) {
+    await cancelPrayerNotificationsNow();
+    return 0;
+  }
   const perm = await Notifications.getPermissionsAsync().catch(() => null);
   if (!perm?.granted) return -1;
   await ensureAndroidChannels();
   await cancelPrayerNotificationsNow();
   const adhan = adhanSoundAvailable();
   let count = 0;
-  for (const [i, p] of planned.entries()) {
+  for (const [i, p] of effective.entries()) {
     // Planning + cancelling takes a moment; a trigger already well
     // in the past would fire immediately on iOS as a stale alert.
     if (p.at.getTime() < Date.now() - 60_000) continue;
     const useAdhan = adhan && !p.silent && !p.reminder && p.sound === 'adhan';
     await Notifications.scheduleNotificationAsync({
-      identifier: `${ID_PREFIX}${p.at.getTime()}-${p.reminder ? 'pre' : 'at'}-${i}`,
+      identifier: `${p.userReminderId ? REMINDER_ID_PREFIX : ID_PREFIX}${p.at.getTime()}-${p.userReminderId ?? (p.reminder ? 'pre' : 'at')}-${i}`,
       content: {
         title: p.title,
         body: p.body,
         // iOS picks the sound from here (≤30s file in the bundle);
         // Android ignores this and uses the channel's sound below.
         sound: p.silent ? false : useAdhan ? ADHAN_SOUND_FILE : 'default',
-        data: { silent: p.silent, reminder: p.reminder, prayer: p.prayer, adhan: useAdhan },
+        data: { silent: p.silent, reminder: p.reminder, prayer: p.prayer, adhan: useAdhan, userReminderId: p.userReminderId ?? null },
         ...(Platform.OS === 'android'
           ? {
               channelId: p.silent
@@ -398,7 +479,8 @@ export function prayerNotificationSignature(settings: Settings, place: ScheduleP
     // Notification bodies embed formatted times: a 12h/24h switch must
     // rebuild them, or reminders keep the old format for up to a day.
     timeFormat: settings.timeFormat,
-    tz: Intl.DateTimeFormat().resolvedOptions().timeZone ?? '',
+    tz: resolveTimeZone(place.timezone ?? settings.timezone),
+    deviceTz: Intl.DateTimeFormat().resolvedOptions().timeZone ?? '',
   });
 }
 
@@ -423,11 +505,16 @@ function clearPendingSync() {
 export function syncPrayerNotifications(
   settings: Settings, place: SchedulePlace, force = false,
 ): Promise<void> {
-  // Notifications off still syncs the widget/Live Activity below:
-  // the Lock Screen countdown is not a notification.
-  if (!settings.notifications && !IS_REAL_BUILD) {
-    clearPendingSync();
-    return Promise.resolve();
+  // Prayer notifications off still syncs widgets and the user's own
+  // reminders; only skip when there is provably nothing to schedule.
+  if (!settings.notifications && !IS_REAL_BUILD && !force) {
+    return loadReminders().then(reminders => {
+      if (!reminders.some(r => r.enabled)) {
+        clearPendingSync();
+        return undefined;
+      }
+      return syncPrayerNotifications(settings, place, true);
+    }).catch(() => undefined) as Promise<void>;
   }
   return new Promise(resolve => {
     const resolvers = pendingSync ? [...pendingSync.resolvers, resolve] : [resolve];
@@ -463,10 +550,13 @@ export function syncPrayerNotifications(
 
 /** Place from stored settings (for callers without a resolved location). */
 export function placeFromSettings(settings: Settings): SchedulePlace {
+  // Stored coordinates drive everything whether they came from GPS or
+  // a geocoded manual city — that is what keeps prayer, qibla, finder,
+  // Ramadan and reminders synced to the same region worldwide.
   return {
     city: settings.city, country: settings.country,
-    coords: settings.useLocation
-      && isValidCoords({ latitude: settings.latitude ?? NaN, longitude: settings.longitude ?? NaN })
+    timezone: settings.timezone,
+    coords: isValidCoords({ latitude: settings.latitude ?? NaN, longitude: settings.longitude ?? NaN })
       ? { latitude: settings.latitude as number, longitude: settings.longitude as number }
       : null,
   };

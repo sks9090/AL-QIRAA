@@ -8,6 +8,7 @@ import {
   computePrayerDay, DEFAULT_CALC_OPTIONS, hijriFromDate, qiblaBearing, toHHMM,
   PrayerCalcOptions,
 } from './prayerCalc';
+import { formatHHMMInZone, resolveTimeZone, zonedParts, zonedWallToInstant } from './region';
 
 export type SurahMeta = {
   number: number; name: string; englishName: string;
@@ -175,8 +176,11 @@ const fmt = (d: Date) =>
 
 export type Coords = { latitude: number; longitude: number };
 
-const readableDate = (date: Date) =>
-  date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+const readableDate = (date: Date, timeZone?: string) =>
+  date.toLocaleDateString('en-GB', {
+    day: 'numeric', month: 'short', year: 'numeric',
+    ...(timeZone ? { timeZone: resolveTimeZone(timeZone) } : {}),
+  });
 
 /** Aladhan query params so madhab/adjustments/high-latitude also apply to
  *  the city fallback. tune order: Imsak,Fajr,Sunrise,Dhuhr,Asr,Maghrib,
@@ -192,7 +196,7 @@ function aladhanCalcParams(opts: PrayerCalcOptions): string {
 }
 
 const calcKey = (opts: PrayerCalcOptions) =>
-  `${opts.method}:${opts.madhab}:${opts.highLatitude}:${Object.values(opts.adjustments).join(',')}`;
+  `${opts.method}:${opts.madhab}:${opts.highLatitude}:${Object.values(opts.adjustments).join(',')}:${opts.timeZone ?? ''}`;
 
 /**
  * Prayer times, local-first:
@@ -211,8 +215,9 @@ export async function fetchPrayer(
   };
 
   if (coords) {
-    const day = computePrayerDay(coords, date, opts);
-    let hijri = hijriFromDate(date);
+    const tz = resolveTimeZone(opts.timeZone);
+    const day = computePrayerDay(coords, date, { ...opts, timeZone: tz });
+    let hijri = hijriFromDate(date, tz);
     if (!hijri) {
       // Runtime lacks the islamic calendar: borrow the Hijri date from a
       // cached city-name call (still no precise coords sent).
@@ -223,14 +228,16 @@ export async function fetchPrayer(
     return {
       timings: day.timings,
       hijri,
-      readable: readableDate(date),
+      readable: readableDate(date, tz),
       latitude: coords.latitude, longitude: coords.longitude,
-      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone ?? '',
+      // The place's timezone, not the phone's: timings above are wall
+      // times there, and countdown maths converts with this zone.
+      timezone: tz,
       source: 'device',
       sunnah: {
-        tahajjud: toHHMM(day.sunnah.tahajjud),
-        middleOfNight: toHHMM(day.sunnah.middleOfNight),
-        duha: toHHMM(day.sunnah.duha),
+        tahajjud: formatHHMMInZone(day.sunnah.tahajjud, tz),
+        middleOfNight: formatHHMMInZone(day.sunnah.middleOfNight, tz),
+        duha: formatHHMMInZone(day.sunnah.duha, tz),
       },
     };
   }
@@ -247,7 +254,7 @@ export async function fetchPrayer(
   return {
     timings: d.timings,
     // Prefer the local Hijri date for consistency with the device path.
-    hijri: hijriFromDate(date) ?? {
+    hijri: hijriFromDate(date, d.meta.timezone) ?? {
       day: String(d.date.hijri.day ?? ''), monthEn: d.date.hijri.month?.en ?? '',
       monthAr: d.date.hijri.month?.ar ?? '',
       year: String(d.date.hijri.year ?? ''), weekdayEn: d.date.hijri.weekday?.en ?? '',
@@ -296,7 +303,7 @@ export async function fetchQibla(lat: number, lng: number): Promise<number> {
 
 export const PRAYERS = ['Fajr', 'Sunrise', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'] as const;
 
-export function nextPrayer(timings: Record<string, string>, now = new Date()): { name: string; at: Date } | null {
+export function nextPrayer(timings: Record<string, string>, now = new Date(), timeZone?: string): { name: string; at: Date } | null {
   // By clock time, not list order: at high latitudes Fajr can fall late
   // in the evening, after Dhuhr/Asr on the clock.
   let best: { name: string; at: Date } | null = null;
@@ -308,7 +315,10 @@ export function nextPrayer(timings: Record<string, string>, now = new Date()): {
     if (!match) continue;
     const h = Number(match[1]); const m = Number(match[2]);
     if (h > 23 || m > 59) continue;
-    const at = new Date(now); at.setHours(h, m, 0, 0);
+    // Wall time in the place's timezone → absolute instant.
+    const at = timeZone
+      ? zonedWallToInstant(zonedParts(now, timeZone), h, m, timeZone)
+      : (() => { const d = new Date(now); d.setHours(h, m, 0, 0); return d; })();
     if (at > now && (!best || at < best.at)) best = { name, at };
   }
   return best; // null after Isha: caller shows tomorrow's Fajr

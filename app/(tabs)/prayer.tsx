@@ -4,7 +4,6 @@ import type { LayoutChangeEvent, NativeScrollEvent, NativeSyntheticEvent } from 
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '../../src/storage';
-import * as Location from 'expo-location';
 import { countdown, fetchPrayer, fetchQibla, PRAYERS, PrayerData } from '../../src/api';
 import {
   cancelPrayerNotifications, PRE_REMINDER_OPTIONS, requestNotificationPermission,
@@ -13,7 +12,11 @@ import {
 import {
   formatTiming, HighLatitudeSetting, isValidCoords, ObligatoryPrayer, PrayerCalcOptions, PrayerName,
 } from '../../src/prayerCalc';
-import { withTimeout } from '../../src/net';
+import { detectPlace, placeSettingsPatch } from '../../src/location';
+import {
+  addCivilDays, civilDateToLocalDate, civilToday, civilWeekday,
+  resolveTimeZone, zonedWallToInstant,
+} from '../../src/region';
 import { DEFAULT_SETTINGS, METHODS, PrayerAlertMode, Settings, useStore } from '../../src/store';
 import { QiblaCompass } from '../../src/qibla';
 import { radius, space, type } from '../../src/theme';
@@ -32,14 +35,17 @@ export async function schedulePrayerNotifications(city: string, country: string,
   } catch { /* defaults */ }
   settings = { ...settings, city, country, method, notifications: true };
   const stored = { latitude: settings.latitude ?? NaN, longitude: settings.longitude ?? NaN };
-  const coords = settings.useLocation && isValidCoords(stored) ? stored : null;
-  const count = await scheduleNotifications(settings, { city, country, coords }).catch(() => -1);
+  const coords = isValidCoords(stored) ? stored : null;
+  const count = await scheduleNotifications(settings, {
+    city, country, coords, timezone: settings.timezone,
+  }).catch(() => -1);
   return count >= 0;
 }
 
 export const calcOptionsFrom = (settings: Settings): PrayerCalcOptions => ({
   method: settings.method, madhab: settings.madhab,
   highLatitude: settings.highLatitude, adjustments: settings.adjustments,
+  timeZone: resolveTimeZone(settings.timezone),
 });
 
 /* ------------------------------------------------------------------ */
@@ -50,7 +56,7 @@ export const calcOptionsFrom = (settings: Settings): PrayerCalcOptions => ({
 /* ------------------------------------------------------------------ */
 
 export type Coords = { latitude: number; longitude: number };
-export type ResolvedLocation = { coords: Coords | null; city: string; country: string; synced: boolean };
+export type ResolvedLocation = { coords: Coords | null; city: string; country: string; synced: boolean; timezone: string };
 
 export const fetchPrayerAt = (
   city: string, country: string, method: number, date: Date, coords: Coords | null,
@@ -105,61 +111,40 @@ async function resolveLocationNow(
   opts?: { request?: boolean },
 ): Promise<ResolvedLocation> {
   const generation = locationGeneration;
-  const manual: ResolvedLocation = { coords: null, city: settings.city, country: settings.country, synced: false };
+  const storedCoords = { latitude: settings.latitude ?? NaN, longitude: settings.longitude ?? NaN };
+  const manual: ResolvedLocation = {
+    coords: isValidCoords(storedCoords) ? storedCoords : null,
+    city: settings.city, country: settings.country, synced: false,
+    timezone: resolveTimeZone(settings.timezone),
+  };
   if (!settings.useLocation && !opts?.request) return manual;
   try {
-    let perm = await Location.getForegroundPermissionsAsync();
-    if (!perm.granted && opts?.request) perm = await Location.requestForegroundPermissionsAsync();
-    if (!perm.granted) return manual;
-    if (!opts?.request && syncCache && Date.now() - syncCache.at < 5 * 60_000) return syncCache.result;
-
-    const lastKnown = await Location.getLastKnownPositionAsync().catch(() => null);
-    let pos = lastKnown;
-    if (!pos || Date.now() - pos.timestamp > 10 * 60_000) {
-      // A GPS fix can hang indoors for minutes; never hang the screen
-      // (or the loading skeleton) on it.
-      const fresh = await withTimeout(
-        Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }),
-        10000,
-      ).catch(() => null);
-      // A last-known fix older than half an hour may be another city
-      // entirely (flight landed, fresh fix failing): prefer the
-      // stored/manual place over calculating for where the user was.
-      pos = fresh ?? (lastKnown && Date.now() - lastKnown.timestamp < 30 * 60_000
-        ? lastKnown : null);
+    if (!opts?.request && syncCache && Date.now() - syncCache.at < 5 * 60_000) {
+      return syncCache.result;
     }
-    if (!pos || !isValidCoords(pos.coords)) {
-      // GPS unavailable right now: last synced coords still beat a manual city.
-      const stored = { latitude: settings.latitude ?? NaN, longitude: settings.longitude ?? NaN };
-      if (isValidCoords(stored)) {
-        // Turning the switch on must stick even when only the stored
-        // fix is available — previously this path never set
-        // useLocation, so the switch snapped straight back off.
-        if (!settings.useLocation && generation === locationGeneration) {
-          update({ useLocation: true });
-        }
-        return { coords: stored, city: settings.city, country: settings.country, synced: true };
+    const place = await detectPlace(!!opts?.request);
+    if (!place) {
+      // GPS unavailable: the stored place (last sync or manual city)
+      // still beats a name-only lookup.
+      if (manual.coords && settings.useLocation) {
+        return { ...manual, synced: true };
       }
       return manual;
     }
-
-    const coords: Coords = { latitude: pos.coords.latitude, longitude: pos.coords.longitude };
-    let city = settings.city, country = settings.country;
-    try {
-      const [addr] = await withTimeout(Location.reverseGeocodeAsync(coords), 6000);
-      if (addr) {
-        city = addr.city ?? addr.subregion ?? addr.region ?? city;
-        country = addr.country ?? country;
-      }
-    } catch { /* keep previous city label; coords still drive the timings */ }
-
     if (generation !== locationGeneration) return manual;
+    const coords: Coords = { latitude: place.latitude, longitude: place.longitude };
+    const city = place.city || settings.city;
+    const country = place.country || settings.country;
     const stored = { latitude: settings.latitude ?? NaN, longitude: settings.longitude ?? NaN };
     const moved = !isValidCoords(stored) || haversineKm(stored, coords) > 2;
-    if (moved || city !== settings.city || country !== settings.country || !settings.useLocation) {
-      update({ latitude: coords.latitude, longitude: coords.longitude, city, country, useLocation: true });
+    if (moved || city !== settings.city || country !== settings.country
+      || place.timezone !== settings.timezone || !settings.useLocation) {
+      update(placeSettingsPatch({ ...place, city, country }, settings, true));
     }
-    const result: ResolvedLocation = { coords, city, country, synced: true };
+    const result: ResolvedLocation = {
+      coords, city, country, synced: true,
+      timezone: resolveTimeZone(place.timezone ?? settings.timezone),
+    };
     syncCache = { at: Date.now(), result };
     return result;
   } catch {
@@ -238,29 +223,11 @@ export const CountdownPill = memo(function CountdownPill({ at, fallback }: { at:
  * timings already carry the device timezone, so this is a no-op then.
  */
 function zonedTimeOn(date: Date, h: number, m: number, timeZone?: string): Date {
-  const local = new Date(date); local.setHours(h, m, 0, 0);
-  if (!timeZone) return local;
-  try {
-    const deviceTz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    if (!deviceTz || deviceTz === timeZone) return local;
-    const offsetMs = (tz: string, at: Date) => {
-      const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', {
-        timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit',
-        hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
-      }).formatToParts(at).map(part => [part.type, part.value]));
-      const asUtc = Date.UTC(Number(parts.year), Number(parts.month) - 1,
-        Number(parts.day), Number(parts.hour), Number(parts.minute), Number(parts.second));
-      return asUtc - Math.floor(at.getTime() / 1000) * 1000;
-    };
-    const utcGuess = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate(), h, m);
-    let instant = utcGuess - offsetMs(timeZone, new Date(utcGuess));
-    // Re-check the offset at the resolved instant (DST boundaries).
-    instant = utcGuess - offsetMs(timeZone, new Date(instant));
-    const resolved = new Date(instant);
-    return Number.isFinite(resolved.getTime()) ? resolved : local;
-  } catch {
-    return local;
-  }
+  // `date` carries the place-local civil date in its Y/M/D (callers
+  // build it that way); convert that wall time in the place's zone.
+  return zonedWallToInstant(
+    { year: date.getFullYear(), month: date.getMonth() + 1, day: date.getDate() },
+    h, m, resolveTimeZone(timeZone));
 }
 
 const PRAYER_ICONS: Record<string, string> = {
@@ -446,15 +413,16 @@ export default function Prayer() {
       setPlace({ city: loc.city, country: loc.country });
       setCoords(loc.coords);
       setSynced(loc.synced);
-      const calc = calcOptionsFrom(settings);
-      const nowDate = new Date();
-      const tmr = new Date(nowDate); tmr.setDate(tmr.getDate() + 1);
+      const calc = { ...calcOptionsFrom(settings), timeZone: loc.timezone };
+      const civil = civilToday(loc.timezone);
+      const nowDate = civilDateToLocalDate(civil);
+      const tmr = civilDateToLocalDate(addCivilDays(civil, 1));
       const [t, tm] = await Promise.all([
         fetchPrayerAt(loc.city, loc.country, settings.method, nowDate, loc.coords, calc),
         fetchPrayerAt(loc.city, loc.country, settings.method, tmr, loc.coords, calc),
       ]);
       if (gen !== loadGenRef.current) return;
-      loadedDateRef.current = nowDate.toDateString();
+      loadedDateRef.current = `${civil.year}-${civil.month}-${civil.day}`;
       setToday(t); setTomorrow(tm);
       // Qibla from the real coords when synced, else the city's (on-device).
       fetchQibla(loc.coords?.latitude ?? t.latitude, loc.coords?.longitude ?? t.longitude)
@@ -466,7 +434,7 @@ export default function Prayer() {
       // Top up the 30-day notification schedule on app open / any
       // location or calculation-settings change (signature-guarded).
       syncPrayerNotifications(settings, {
-        city: loc.city, country: loc.country, coords: loc.coords,
+        city: loc.city, country: loc.country, coords: loc.coords, timezone: loc.timezone,
       }).catch(() => {});
     } catch {
       if (gen === loadGenRef.current) {
@@ -491,15 +459,20 @@ export default function Prayer() {
   // moved on, on focus and on returning to the foreground.
   const loadRef = useRef(load);
   loadRef.current = load;
+  const placeDayKey = () => {
+    const c = civilToday(resolveTimeZone(settingsRef.current.timezone));
+    return `${c.year}-${c.month}-${c.day}`;
+  };
   useFocusEffect(useCallback(() => {
-    if (loadedDateRef.current && loadedDateRef.current !== new Date().toDateString()) {
+    if (loadedDateRef.current && loadedDateRef.current !== placeDayKey()) {
       loadRef.current();
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []));
   useEffect(() => {
     const sub = AppState.addEventListener('change', state => {
       if (state === 'active' && loadedDateRef.current
-        && loadedDateRef.current !== new Date().toDateString()) {
+        && loadedDateRef.current !== placeDayKey()) {
         loadRef.current();
       }
     });
@@ -529,7 +502,7 @@ export default function Prayer() {
       .flatMap(name => {
         const m = (today.timings[name] ?? '').match(/(\d{1,2}):(\d{2})/);
         if (!m) return [];
-        const at = zonedTimeOn(new Date(), Number(m[1]), Number(m[2]), today.timezone);
+        const at = zonedTimeOn(civilDateToLocalDate(civilToday(today.timezone)), Number(m[1]), Number(m[2]), today.timezone);
         return at.getTime() > nowMs ? [{ name, at }] : [];
       })
       .sort((a, b) => a.at.getTime() - b.at.getTime());
@@ -555,7 +528,7 @@ export default function Prayer() {
     if (!today || next?.name === name) return false;
     const [h, m] = (today.timings[name] ?? '').split(':').map(Number);
     if (!Number.isFinite(h) || !Number.isFinite(m) || h > 23 || m > 59) return false;
-    return zonedTimeOn(now, h, m, today.timezone) <= now;
+    return zonedTimeOn(civilDateToLocalDate(civilToday(today.timezone, now)), h, m, today.timezone) <= now;
   };
 
   const toggleLocation = async (on: boolean) => {
@@ -593,7 +566,8 @@ export default function Prayer() {
     const next = { ...settingsRef.current, ...p };
     update(p);
     syncPrayerNotifications(next, {
-      city: placeRef.current.city, country: placeRef.current.country, coords: coordsRef.current,
+      city: placeRef.current.city, country: placeRef.current.country,
+      coords: coordsRef.current, timezone: next.timezone,
     }, true).catch(() => {});
   }, [update]);
 
@@ -616,7 +590,7 @@ export default function Prayer() {
       const next = { ...settings, notifications: true };
       update({ notifications: true });
       const count = await scheduleNotifications(next, {
-        city: place.city, country: place.country, coords,
+        city: place.city, country: place.country, coords, timezone: settings.timezone,
       }).catch(() => -1);
       if (count > 0) {
         haptic('success');
@@ -689,11 +663,12 @@ export default function Prayer() {
 
   const fmtTime = (timing: string | undefined) => formatTiming(timing, settings.timeFormat);
 
-  const isFriday = now.getDay() === 5;
+  const placeWeekday = civilWeekday(civilToday(resolveTimeZone(settings.timezone), now));
+  const isFriday = placeWeekday === 5;
   // Tomorrow's strip needs tomorrow's weekday: on Thursday it hid
   // Jumu'ah, on Friday it labelled Saturday's Dhuhr as Jumu'ah.
   const displayName = (name: string, dayOffset = 0) =>
-    ((now.getDay() + dayOffset) % 7 === 5 && name === 'Dhuhr' ? 'Jumu‘ah' : name);
+    ((placeWeekday + dayOffset) % 7 === 5 && name === 'Dhuhr' ? 'Jumu‘ah' : name);
   const placeLabel = [place.city, place.country].filter(Boolean).join(', ') || 'Your city';
   const hijriLabel = today?.hijri.day && today.hijri.monthEn && today.hijri.year
     ? `${today.hijri.day} ${today.hijri.monthEn} ${today.hijri.year} AH`
@@ -705,7 +680,7 @@ export default function Prayer() {
     if (next || !tomorrow) return null;
     const m = (tomorrow.timings.Fajr ?? '').match(/(\d{1,2}):(\d{2})/);
     if (!m) return null;
-    const tmr = new Date(); tmr.setDate(tmr.getDate() + 1);
+    const tmr = civilDateToLocalDate(addCivilDays(civilToday(tomorrow.timezone), 1));
     return zonedTimeOn(tmr, Number(m[1]), Number(m[2]), tomorrow.timezone);
   }, [next, tomorrow]);
   const heroTime = fmtTime(next ? today?.timings[next.name] : tomorrow?.timings.Fajr);
@@ -876,6 +851,9 @@ export default function Prayer() {
                     trackColor={switchTrack}
                     accessibilityLabel="Prayer reminders" />
                 } />
+              <Row icon="bell.badge.fill" title="My reminders"
+                subtitle="Your own reminders — by clock or by prayer"
+                onPress={() => router.push('/reminders')} />
               <Row icon="mappin.and.ellipse" title={placeLabel}
                 subtitle={`${methodLabel} · change in More`} last
                 onPress={() => router.push('/more')} />

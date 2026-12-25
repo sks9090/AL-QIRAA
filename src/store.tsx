@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import AsyncStorage from './storage';
 import { AppState, useColorScheme } from 'react-native';
 import { isUiLanguage, type UiLanguage } from './i18n';
+import { isValidTimeZone } from './region';
 import { getLocales } from 'expo-localization';
 const deviceLanguage = (): UiLanguage => { try { const c=getLocales()[0]?.languageCode; return isUiLanguage(c)?c:'en'; } catch { return 'en'; } };
 import type {
@@ -32,6 +33,15 @@ export type Settings = {
   tafsir: number;
   showTranslation: boolean; notifications: boolean; dailyGoal: number;
   useLocation: boolean; latitude: number | null; longitude: number | null;
+  /** IANA timezone + ISO country of the saved place (GPS or manual
+   *  city). Prayer wall-times, Hijri date, Ramadan, notifications and
+   *  reminders all read these, so a manual city in another region —
+   *  or a phone whose clock has not caught up after a flight — still
+   *  shows that place's times, not the phone's. */
+  timezone: string | null; countryCode: string | null;
+  /** Auto-pick the calculation method for the region on location
+   *  change. Choosing a method manually turns this off. */
+  methodAuto: boolean;
   /** Asr shadow factor: 'standard' (Shafi'i/Maliki/Hanbali) or 'hanafi'. */
   madhab: MadhabSetting;
   highLatitude: HighLatitudeSetting;
@@ -60,6 +70,7 @@ const DEFAULTS: Settings = {
   tafsir: 169,
   showTranslation: true, notifications: false, dailyGoal: 10,
   useLocation: false, latitude: null, longitude: null,
+  timezone: null, countryCode: null, methodAuto: true,
   madhab: 'standard', highLatitude: 'twilightangle', // matches the angle-based rule Aladhan used before on-device calc
   adjustments: { Fajr: 0, Sunrise: 0, Dhuhr: 0, Asr: 0, Maghrib: 0, Isha: 0 },
   timeFormat: '24h',
@@ -129,6 +140,16 @@ export const METHODS = [
   { id: 7, label: 'Tehran (Iran)' },
   { id: 11, label: 'Singapore' },
   { id: 15, label: 'Moonsighting Committee' },
+  { id: 20, label: 'Indonesia (Kemenag)' },
+  { id: 17, label: 'JAKIM (Malaysia)' },
+  { id: 21, label: 'Morocco' },
+  { id: 19, label: 'Algeria' },
+  { id: 18, label: 'Tunisia' },
+  { id: 23, label: 'Jordan' },
+  { id: 8, label: 'Gulf Region' },
+  { id: 14, label: 'Russia' },
+  { id: 22, label: 'Portugal' },
+  { id: 0, label: 'Shia Ithna-Ansari' },
 ];
 
 type Ctx = {
@@ -266,6 +287,13 @@ export function sanitizeSettings(raw: unknown, base: Settings = DEFAULTS): Setti
     useLocation: boolOr(raw.useLocation, base.useLocation),
     latitude: 'latitude' in raw ? coordOr(raw.latitude, 90) : base.latitude,
     longitude: 'longitude' in raw ? coordOr(raw.longitude, 180) : base.longitude,
+    timezone: 'timezone' in raw
+      ? (isValidTimeZone(raw.timezone) ? raw.timezone : null) : base.timezone,
+    countryCode: 'countryCode' in raw
+      ? (typeof raw.countryCode === 'string' && /^[A-Za-z]{2}$/.test(raw.countryCode)
+        ? raw.countryCode.toUpperCase() : null)
+      : base.countryCode,
+    methodAuto: boolOr(raw.methodAuto, base.methodAuto),
     madhab: raw.madhab === 'hanafi' || raw.madhab === 'standard' ? raw.madhab : base.madhab,
     highLatitude: raw.highLatitude === 'recommended' || raw.highLatitude === 'middleofthenight'
       || raw.highLatitude === 'seventhofthenight' || raw.highLatitude === 'twilightangle'

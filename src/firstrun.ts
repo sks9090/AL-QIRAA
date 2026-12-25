@@ -281,6 +281,15 @@ export type WhatsNewRelease = {
  */
 export const WHATS_NEW_RELEASES: WhatsNewRelease[] = [
   {
+    version: '2.13.0',
+    title: "What's New",
+    intro: 'Accurate wherever you are. Reminders that are yours.',
+    items: [
+      { icon: 'globe', title: 'Worldwide location sync', body: 'Enter any city or use your location: prayer times in that place’s own timezone, the calculation method most masjids there use, qibla, nearby masjids and halal places, Ramadan suhoor/iftar and the Hijri date all follow the same place — even after a flight.' },
+      { icon: 'bell.badge.fill', title: 'My reminders', body: 'Set your own reminders by clock or by prayer — “10 min before Fajr”, “after Maghrib”, morning adhkar, a nightly Quran goal, Al-Kahf on Fridays. Daily, weekdays or weekly, real notifications, rescheduled when you travel.' },
+    ],
+  },
+  {
     version: '2.12.0',
     title: "What's New",
     intro: 'Tabs, back to normal.',

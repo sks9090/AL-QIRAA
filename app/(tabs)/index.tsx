@@ -14,6 +14,9 @@ import { hadithOfTheDay, Hadith } from '../../src/hadith';
 import { radius, space, type } from '../../src/theme';
 import { calcOptionsFrom, CountdownPill, fetchPrayerAt, resolveLocation } from './prayer';
 import { syncPrayerNotifications } from '../../src/notifications';
+import {
+  addCivilDays, civilDateToLocalDate, civilToday,
+} from '../../src/region';
 import { initialsOf } from '../edit-profile';
 import { formatTiming } from '../../src/prayerCalc';
 
@@ -141,14 +144,15 @@ export default function Home() {
       if (!fresh()) return;
       setPlace({ city: loc.city, country: loc.country });
       setSynced(loc.synced);
-      const calc = calcOptionsFrom(settings);
-      const tmr = new Date(); tmr.setDate(tmr.getDate() + 1);
+      const calc = { ...calcOptionsFrom(settings), timeZone: loc.timezone };
+      const civil = civilToday(loc.timezone);
+      const tmr = civilDateToLocalDate(addCivilDays(civil, 1));
       // Prayer first and on its own: with a location fix it is
       // calculated on-device, so a flaky network must never take the
       // prayer hero down with it. Verse/hadith load independently and
       // simply stay absent (or cached) when offline.
       const [p, tm] = await Promise.all([
-        fetchPrayerAt(loc.city, loc.country, settings.method, new Date(), loc.coords, calc),
+        fetchPrayerAt(loc.city, loc.country, settings.method, civilDateToLocalDate(civil), loc.coords, calc),
         fetchPrayerAt(loc.city, loc.country, settings.method, tmr, loc.coords, calc),
       ]);
       if (!fresh()) return;
@@ -172,7 +176,7 @@ export default function Home() {
       }).catch(() => {});
       // App-open top-up of the 30-day prayer notification schedule.
       syncPrayerNotifications(settings, {
-        city: loc.city, country: loc.country, coords: loc.coords,
+        city: loc.city, country: loc.country, coords: loc.coords, timezone: loc.timezone,
       }).catch(() => {});
       const hadithPromise = hadithOfTheDay()
         .then(h => { if (fresh()) setHadith(h); }).catch(() => {});
@@ -224,7 +228,7 @@ export default function Home() {
     }
     return out;
   }, [prayer]);
-  const next = cleanTimings ? nextPrayer(cleanTimings) : null;
+  const next = cleanTimings ? nextPrayer(cleanTimings, new Date(), prayer?.timezone) : null;
 
   // Wake once when the next prayer arrives; the countdown pill ticks alone.
   const nextAtMs = next?.at.getTime() ?? null;
@@ -431,8 +435,10 @@ export default function Home() {
           onPress={() => lastRead ? router.push(`/surah/${lastRead.surah}?ayah=${lastRead.ayah}`) : router.push('/surah/1')} />
         <Row icon="hands.sparkles.fill" title="Adhkar" subtitle="Morning, evening and daily duas"
           onPress={() => router.push('/adhkar')} />
-        <Row icon="text.bubble.fill" title="Ask ALQIRAA" subtitle="Answers from the Quran, hadith and duas" last
+        <Row icon="text.bubble.fill" title="Ask ALQIRAA" subtitle="Answers from the Quran, hadith and duas"
           onPress={() => router.push('/ask')} />
+        <Row icon="bell.badge.fill" title="My reminders" subtitle="By clock or by prayer — yours to set" last
+          onPress={() => router.push('/reminders')} />
       </Group>
 
       <SectionHeader title="Voices you love" action="All 41" onAction={() => router.push('/reciters')} />

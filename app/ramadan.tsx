@@ -5,8 +5,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '../src/store';
 import { fetchPrayer } from '../src/api';
 import {
-  computePrayerDay, formatTime, hijriFromDate, isValidCoords,
+  computePrayerDay, hijriFromDate, isValidCoords,
 } from '../src/prayerCalc';
+import {
+  addCivilDays, civilDateToLocalDate, civilToday, formatHHMMInZone,
+  resolveTimeZone, zonedWallToInstant,
+} from '../src/region';
 import {
   AnimatedProgress, Chip, FadeIn, Group, haptic, HeroGradient, Icon,
   PressScale, ScreenSub, SectionHeader,
@@ -46,7 +50,7 @@ const EMPTY: RamadanData = { taraweeh: {}, checklist: {}, juzDone: 0, juzYear: 0
 const dayKey = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const addDays = (d: Date, n: number) => {
-  const x = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const x = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12);
   x.setDate(x.getDate() + n);
   return x;
 };
@@ -91,8 +95,8 @@ function sanitise(raw: unknown): RamadanData {
  * calendar then finds the exact 1 Ramadan without hundreds of
  * Intl calls.
  */
-function ramadanStart(today: Date, current: boolean): Date | null {
-  const h = hijriFromDate(today);
+function ramadanStart(today: Date, current: boolean, tz: string): Date | null {
+  const h = hijriFromDate(today, tz);
   if (!h?.monthNumber || !h.dayNumber) return null;
   const approx = current
     ? -(h.dayNumber - 1)
@@ -100,7 +104,7 @@ function ramadanStart(today: Date, current: boolean): Date | null {
   const centre = addDays(today, Math.round(approx));
   for (let offset = -25; offset <= 25; offset++) {
     const candidate = addDays(centre, offset);
-    const ch = hijriFromDate(candidate);
+    const ch = hijriFromDate(candidate, tz);
     if (ch?.monthNumber === 9 && ch.dayNumber === 1) {
       if (current || candidate > startOfDay(today)) return candidate;
     }
@@ -109,20 +113,20 @@ function ramadanStart(today: Date, current: boolean): Date | null {
 }
 
 /** 29 or 30, from the local calendar (null if it cannot tell). */
-function ramadanLength(start: Date): number | null {
-  const after29 = hijriFromDate(addDays(start, 29));
+function ramadanLength(start: Date, tz: string): number | null {
+  const after29 = hijriFromDate(addDays(start, 29), tz);
   if (!after29?.monthNumber) return null;
   return after29.monthNumber === 10 ? 29 : 30;
 }
 
 type DayTimes = { fajr: Date; maghrib: Date; isha: Date };
 
-function parseTiming(timing: string | undefined, date: Date): Date | null {
+function parseTiming(timing: string | undefined, date: Date, tz: string): Date | null {
   const m = (timing ?? '').match(/(\d{1,2}):(\d{2})/);
-  if (!m) return null;
-  const d = startOfDay(date);
-  d.setHours(Number(m[1]), Number(m[2]), 0, 0);
-  return Number(m[1]) <= 23 && Number(m[2]) <= 59 ? d : null;
+  if (!m || Number(m[1]) > 23 || Number(m[2]) > 59) return null;
+  return zonedWallToInstant(
+    { year: date.getFullYear(), month: date.getMonth() + 1, day: date.getDate() },
+    Number(m[1]), Number(m[2]), tz);
 }
 
 function countdownText(to: Date, now: Date): string {
@@ -185,14 +189,15 @@ export default function Ramadan() {
     AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next)).catch(() => {});
   }, []);
 
-  const hijri = useMemo(() => hijriFromDate(now), [now.getDate()]); // eslint-disable-line react-hooks/exhaustive-deps
+  const tz = resolveTimeZone(settings.timezone);
+  const hijri = useMemo(() => hijriFromDate(now, tz), [now.getDate(), tz]); // eslint-disable-line react-hooks/exhaustive-deps
   const inRamadan = hijri?.monthNumber === 9;
   const ramadanDay = inRamadan ? hijri?.dayNumber ?? null : null;
   const start = useMemo(
-    () => ramadanStart(new Date(), inRamadan),
-    [inRamadan, now.getDate()], // eslint-disable-line react-hooks/exhaustive-deps
+    () => ramadanStart(civilDateToLocalDate(civilToday(tz)), inRamadan, tz),
+    [inRamadan, now.getDate(), tz], // eslint-disable-line react-hooks/exhaustive-deps
   );
-  const length = useMemo(() => (start ? ramadanLength(start) : null), [start]);
+  const length = useMemo(() => (start ? ramadanLength(start, tz) : null), [start, tz]);
   const daysUntil = !inRamadan && start
     ? Math.round((startOfDay(start).getTime() - startOfDay(now).getTime()) / 86400000)
     : null;
@@ -200,19 +205,20 @@ export default function Ramadan() {
 
   // Prayer times: on-device from coords when known (nothing sent),
   // otherwise the saved city — the same contract as the Prayer tab.
-  const coords = settings.useLocation
-    && isValidCoords({ latitude: settings.latitude ?? NaN, longitude: settings.longitude ?? NaN })
+  const coords = isValidCoords({ latitude: settings.latitude ?? NaN, longitude: settings.longitude ?? NaN })
     ? { latitude: settings.latitude!, longitude: settings.longitude! }
     : null;
   const calcOpts = useMemo(() => ({
     method: settings.method, madhab: settings.madhab,
     highLatitude: settings.highLatitude, adjustments: settings.adjustments,
-  }), [settings.method, settings.madhab, settings.highLatitude, settings.adjustments]);
+    timeZone: tz,
+  }), [settings.method, settings.madhab, settings.highLatitude, settings.adjustments, tz]);
 
   useEffect(() => {
     let alive = true;
-    const today = new Date();
-    const tomorrow = addDays(today, 1);
+    const civil = civilToday(tz);
+    const today = civilDateToLocalDate(civil);
+    const tomorrow = civilDateToLocalDate(addCivilDays(civil, 1));
     const dayTimes = async (date: Date): Promise<DayTimes | null> => {
       if (coords) {
         const day = computePrayerDay(coords, date, calcOpts);
@@ -220,9 +226,9 @@ export default function Ramadan() {
       }
       const p = await fetchPrayer(settings.city, settings.country,
         settings.method, date, null, calcOpts);
-      const fajr = parseTiming(p.timings.Fajr, date);
-      const maghrib = parseTiming(p.timings.Maghrib, date);
-      const isha = parseTiming(p.timings.Isha, date);
+      const fajr = parseTiming(p.timings.Fajr, date, p.timezone || tz);
+      const maghrib = parseTiming(p.timings.Maghrib, date, p.timezone || tz);
+      const isha = parseTiming(p.timings.Isha, date, p.timezone || tz);
       return fajr && maghrib && isha ? { fajr, maghrib, isha } : null;
     };
     (async () => {
@@ -245,7 +251,12 @@ export default function Ramadan() {
   }, [settings.city, settings.country, settings.method, coords?.latitude, coords?.longitude,
     calcOpts, inRamadan, start?.getTime()]);
 
-  const fmt = (d: Date) => formatTime(d, settings.timeFormat);
+  const fmt = (d: Date) => {
+    const hhmm = formatHHMMInZone(d, tz);
+    if (settings.timeFormat === '24h' || !hhmm) return hhmm;
+    const [h, m] = hhmm.split(':').map(Number);
+    return `${h % 12 === 0 ? 12 : h % 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+  };
   const todayKey = dayKey(now);
   const checklistItems = inRamadan ? CHECKLIST_RAMADAN : CHECKLIST_EVERYDAY;
   const doneToday = data.checklist[todayKey] ?? {};
@@ -446,7 +457,7 @@ export default function Ramadan() {
         )}
         <Text maxFontSizeMultiplier={1.6} style={[s.caption, { color: colors.muted }]}>
           Suhoor ends at Fajr; many stop a few minutes before as a precaution.
-          Iftar is at Maghrib. Times follow your calculation method and place.
+          Iftar is at Maghrib. Times follow your calculation method and saved place, in its timezone.
         </Text>
       </FadeIn>
 

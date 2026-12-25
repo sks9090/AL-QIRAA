@@ -50,13 +50,14 @@ devices — never as a gate.
 | 💬 **Ask ALQIRAA** | Ask has its own tab: pick a topic — Duas, Salah, Fasting, Family, Hardship and more — or ask anything, and get answers composed only from the Quran, tafsir, hadith and duas, every answer with its sources. Recent questions stay on your phone. No guessing, no paid AI, free forever. |
 | 🎧 **Made For You Mixes** | Sleep, For Study, Morning, Night Prayer and more — curated recitation mixes with an immersive full-screen player. |
 | ▶️ **Continuous Player** | Whole surah as one flowing track: ayahs join without cutting off, playback carries into the next surah and keeps going when you leave the reader — one clean player bar everywhere (never two stacked), only the X stops it. Scrub to any second, previous/next surah. |
-| 🌙 **Ramadan Mode** | Countdown, suhoor/iftar times, taraweeh tracker and khatmah pace. |
+| 🌙 **Ramadan Mode** | Countdown, suhoor/iftar times for your saved place and its timezone, taraweeh tracker and khatmah pace. |
 | 🧒 **Kids Mode** | Arabic letters, short surahs with real recitation, duas, stars and badges. |
-| 🕌 **Mosque & Halal Finder** | Nearby mosques and halal places, distance-sorted with directions. |
+| 🕌 **Mosque & Halal Finder** | Nearby mosques and halal places around your saved place (GPS or any city worldwide), distance-sorted with directions. |
+| 🔔 **My Reminders** | Your own reminders by clock or by prayer (“10 min before Fajr”, “after Maghrib”) — adhkar, Quran goal, Al-Kahf on Fridays — daily, weekdays or weekly, real local notifications that reschedule when you travel. |
 | 🕌 **Mushaf Mode** | Read page by page through the true 604-page Madani mushaf — swipe right to turn the page, exactly like holding the book. |
 | 🔊 **41 Reciters · 46 Voices** | Mishary Alafasy, Yasser Ad-Dosari, Abdurrahman As-Sudais, Mahmoud Al-Husary, Abdul Basit and many more — one entry per reciter (Murattal / Mujawwad / Muallim styles inside the entry, never duplicates), searchable, every voice verified streaming, with previews. 25 reciters carry a real licence-safe portrait; the rest have unique designed artwork, because no freely-shareable portrait of them exists. Play a single ayah or the whole surah continuously. |
 | 🔍 **Powerful Search** | Search the translation *and* the Arabic text (offline, diacritic-insensitive), jump straight to a reference like `2:255` or a mushaf page like `page 293`. Spelling does not need to be exact: type a surah or reciter how it sounds (`kaf`, `yasin`, `mishari`) and forgiving fuzzy search finds it — even badly misspelled, the closest matches appear with “Did you mean…?” instead of an empty screen — hadith and 99 Names search forgive typos too. |
-| 🕋 **Prayer Times & Qibla** | Times calculated on-device from your location (13 calculation methods, Hanafi/Standard Asr), live countdown to the next prayer, gentle reminders, and a beautifully themed qibla compass with true-north heading, declination correction, tilt compensation and calibration guidance. |
+| 🕋 **Prayer Times & Qibla** | Times calculated on-device for your saved place worldwide — its own timezone and DST, auto-suggested regional method (23 calculation methods, Hanafi/Standard Asr) — live countdown to the next prayer, gentle reminders, and a beautifully themed qibla compass with true-north heading, declination correction, tilt compensation and calibration guidance. |
 | 📜 **Hadith Library** | Bukhari, Muslim, Abu Dawud, Tirmidhi, Nasa'i, Ibn Majah, Muwatta Malik, 40 Nawawi and 40 Qudsi — Arabic + English, searchable, with gradings where the source provides them. |
 | 🤲 **Adhkar & Duas** | Morning and evening remembrances and daily duas with Arabic, transliteration, translation, sources and smooth tap counters — plus a standalone tasbih. |
 | 📿 **Habit Tracking** | Daily reading goal, honest streaks, khatmah progress, and a prayer & fasting tracker with qada counting — designed with mercy, never guilt. |
@@ -95,7 +96,7 @@ Scan the QR code with Expo Go (iPhone: Camera app · Android: Expo Go app)
 and ALQIRAA opens on your phone.
 
 ```bash
-npm run check:all     # typecheck + routes + icons + no-decor + Qibla math
+npm run check:all     # typecheck + routes + icons + no-decor + Qibla + worldwide location/reminders
 npm run lint          # ESLint (Expo rules)
 ```
 
@@ -113,7 +114,7 @@ guest. To enable them, copy your own public keys into a local `.env`
 | Language | TypeScript (strict) |
 | Navigation | expo-router with true native tabs & headers |
 | Audio | expo-audio (per-ayah & whole-surah recitation) |
-| Prayer calculation | On-device (`adhan`), 13 methods |
+| Prayer calculation | On-device (`adhan`), 23 methods, place-timezone aware |
 | Storage | MMKV (fast, memory-mapped) in store builds · secure keychain for sessions · on-device file downloads |
 | Motion & lists | Reanimated worklets (UI-thread animation) · FlashList row recycling · gesture handler |
 | Quality | Strict TypeScript · ESLint · route/icon/decor/Qibla checks · GitHub Actions CI |

@@ -127,6 +127,7 @@ export const ANDROID_SYMBOL: Record<string, AndroidSymbol> = {
   'calendar': 'calendar_month',
   'bell': 'notifications',
   'bell.fill': 'notifications',
+  'bell.badge.fill': 'notification_important',
   'bell.slash': 'notifications_off',
   'bell.slash.fill': 'notifications_off',
   'location.fill': 'location_on',

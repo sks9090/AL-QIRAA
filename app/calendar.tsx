@@ -7,6 +7,7 @@ import {
   computePrayerDay, formatTiming, hijriFromDate, isValidCoords,
 } from '../src/prayerCalc';
 import type { Settings } from '../src/store';
+import { civilDateToLocalDate, civilToday, resolveTimeZone } from '../src/region';
 import { useStore } from '../src/store';
 import { Card, ErrorBox, FadeIn, haptic, ScreenSub, Icon, PressScale, SkeletonRows, type ThemeColors } from '../src/ui';
 import { radius, space, type as typeScale } from '../src/theme';
@@ -41,7 +42,8 @@ const readableOf = (d: Date) =>
  * Moon sighting can shift a month boundary by a day — the UI says so.
  */
 function buildLocalMonth(hYear: number, hMonth: number, settings: Settings): HijriDay[] | null {
-  const todayHijri = hijriFromDate(new Date());
+  const tz = resolveTimeZone(settings.timezone);
+  const todayHijri = hijriFromDate(new Date(), tz);
   if (!todayHijri?.monthNumber || !todayHijri.yearNumber || !todayHijri.dayNumber) return null;
   const approxDays = Math.round(
     ((hYear - todayHijri.yearNumber) * 12 + (hMonth - todayHijri.monthNumber)) * 29.53)
@@ -57,14 +59,12 @@ function buildLocalMonth(hYear: number, hMonth: number, settings: Settings): Hij
     }
   }
   if (!start) return null;
-  const coords = settings.useLocation
-    ? { latitude: settings.latitude ?? NaN, longitude: settings.longitude ?? NaN }
-    : null;
+  const coords = { latitude: settings.latitude ?? NaN, longitude: settings.longitude ?? NaN };
   const days: HijriDay[] = [];
   for (let i = 0; i < 31; i++) {
     const date = new Date(start);
     date.setDate(date.getDate() + i);
-    const h = hijriFromDate(date);
+    const h = hijriFromDate(date, tz);
     if (!h || h.yearNumber !== hYear || h.monthNumber !== hMonth) break;
     let fajr = ''; let maghrib = '';
     if (coords && isValidCoords(coords)) {
@@ -72,6 +72,7 @@ function buildLocalMonth(hYear: number, hMonth: number, settings: Settings): Hij
         const day = computePrayerDay(coords, date, {
           method: settings.method, madhab: settings.madhab,
           highLatitude: settings.highLatitude, adjustments: settings.adjustments,
+          timeZone: tz,
         });
         fajr = day.timings.Fajr;
         maghrib = day.timings.Maghrib;
@@ -130,7 +131,7 @@ export default function Calendar() {
   // used to start on a hardcoded month (Rajab 1448), fetch that
   // wrong month, then jump — and stay wrong forever if that first
   // city fetch failed offline.
-  const [initialHijri] = useState(() => hijriFromDate(new Date()));
+  const [initialHijri] = useState(() => hijriFromDate(new Date(), resolveTimeZone(settings.timezone)));
   const [days, setDays] = useState<HijriDay[]>([]);
   const [hYear, setHYear] = useState(initialHijri?.yearNumber ?? 1448);
   const [hMonth, setHMonth] = useState(initialHijri?.monthNumber ?? 7);
@@ -154,6 +155,19 @@ export default function Calendar() {
     // under the new month's title (or its Ramadan note).
     if (daysForRef.current !== targetKey) { setDays([]); setSelected(null); }
     try {
+      // Saved place known (GPS or manual city): build on-device in its
+      // timezone — exact Fajr/Maghrib for that region, works offline.
+      const hasCoords = settings.latitude !== null && settings.longitude !== null;
+      if (hasCoords) {
+        const local = buildLocalMonth(hYear, hMonth, settingsRef.current);
+        if (local) {
+          if (gen !== loadGenRef.current) return;
+          daysForRef.current = targetKey;
+          setLocalFallback(false);
+          setDays(local);
+          return;
+        }
+      }
       const fetched = await fetchHijriMonth(
         settings.city, settings.country, settings.method, hYear, hMonth);
       if (gen !== loadGenRef.current) return;
@@ -172,18 +186,18 @@ export default function Calendar() {
         setError('The Hijri calendar could not load just now. It will be here when you are back online.');
       }
     } finally { if (gen === loadGenRef.current) setLoading(false); }
-  }, [settings.city, settings.country, settings.method, hYear, hMonth]);
+  }, [settings.city, settings.country, settings.method, settings.latitude, settings.longitude, settings.timezone, settings.madhab, settings.highLatitude, settings.adjustments, hYear, hMonth]);
   useEffect(() => { load(); }, [load]);
 
-  const [todayReadable, setTodayReadable] = useState(() => readableOf(new Date()));
+  const [todayReadable, setTodayReadable] = useState(() => readableOf(civilDateToLocalDate(civilToday(resolveTimeZone(settings.timezone)))));
   // Left open across midnight (or returned to next day), "today"
   // must move — and if the user was viewing the then-current month,
   // follow them into the new one.
   const viewingRef = useRef({ hYear, hMonth, todayHijri });
   viewingRef.current = { hYear, hMonth, todayHijri };
   useFocusEffect(useCallback(() => {
-    setTodayReadable(readableOf(new Date()));
-    const h = hijriFromDate(new Date());
+    setTodayReadable(readableOf(civilDateToLocalDate(civilToday(resolveTimeZone(settingsRef.current.timezone)))));
+    const h = hijriFromDate(new Date(), resolveTimeZone(settingsRef.current.timezone));
     if (!h?.yearNumber || !h.monthNumber) return;
     const prev = viewingRef.current;
     if (prev.todayHijri

@@ -475,6 +475,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           // Coordinates never sync; keep this device's own.
           latitude: s.settings.latitude,
           longitude: s.settings.longitude,
+          // Timezone/country belong to this device's saved place too.
+          timezone: s.settings.latitude !== null ? s.settings.timezone : merged.settings.timezone,
+          countryCode: s.settings.latitude !== null ? s.settings.countryCode : merged.settings.countryCode,
           useLocation: merged.settings.useLocation && s.settings.latitude !== null
             ? true
             : s.settings.useLocation,

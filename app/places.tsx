@@ -5,7 +5,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Location from 'expo-location';
 import { useStore } from '../src/store';
-import { detectPlace } from '../src/location';
+import { detectPlace, geocodeCity, placeSettingsPatch } from '../src/location';
 import { isValidCoords } from '../src/prayerCalc';
 import { friendlyMessage, withTimeout } from '../src/net';
 import {
@@ -42,7 +42,8 @@ export default function Places() {
   const [radiusM, setRadiusM] = useState(5000);
   const [centre, setCentre] = useState<Centre | null>(() => {
     const c = { latitude: settings.latitude ?? NaN, longitude: settings.longitude ?? NaN };
-    return settings.useLocation && isValidCoords(c)
+    // GPS or manual city: stored coords are the saved place either way.
+    return isValidCoords(c)
       ? { ...c, label: settings.city || 'Your location' }
       : null;
   });
@@ -79,7 +80,7 @@ export default function Places() {
   // Settings hydrate after first render; pick up a synced location
   // then too, unless the user has already chosen a centre.
   useEffect(() => {
-    if (centre || !settings.useLocation) return;
+    if (centre) return;
     const c = { latitude: settings.latitude ?? NaN, longitude: settings.longitude ?? NaN };
     if (isValidCoords(c)) {
       setCentre({ ...c, label: settings.city || 'Your location' });
@@ -105,11 +106,7 @@ export default function Places() {
       }
       // Same contract as More: a synced location also drives
       // prayer times, so store it the same way.
-      update({
-        useLocation: true, latitude: place.latitude, longitude: place.longitude,
-        ...(place.city ? { city: place.city } : {}),
-        ...(place.country ? { country: place.country } : {}),
-      });
+      update(placeSettingsPatch(place, settings, true));
       haptic('success');
       setCentre({
         latitude: place.latitude, longitude: place.longitude,
@@ -126,10 +123,8 @@ export default function Places() {
     setSearchingCity(true);
     setNotice(null);
     try {
-      // The phone's own geocoder — free, no key, and the query
-      // never touches our servers (there are none).
-      const hits = await withTimeout(Location.geocodeAsync(q), 10000);
-      const hit = hits.find(h => isValidCoords(h));
+      // The phone's own geocoder — free, no key, worldwide.
+      const hit = await geocodeCity(q, '');
       if (!hit) {
         setNotice(`We could not find “${q}”. Try adding the country, like “${q}, Ireland”.`);
         return;
@@ -137,7 +132,7 @@ export default function Places() {
       haptic('success');
       // A searched city is for this look-up only; it does not
       // overwrite the saved prayer location.
-      setCentre({ latitude: hit.latitude, longitude: hit.longitude, label: q });
+      setCentre({ latitude: hit.latitude, longitude: hit.longitude, label: [hit.city, hit.country].filter(Boolean).join(', ') || q });
     } catch {
       setNotice('City search could not run just now — you may be offline. Try again in a moment.');
     } finally {

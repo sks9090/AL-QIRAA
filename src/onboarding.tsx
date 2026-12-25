@@ -6,7 +6,6 @@ import {
 import AsyncStorage from './storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import * as Location from 'expo-location';
 import * as Notifications from 'expo-notifications';
 import { createAudioPlayer, type AudioPlayer } from 'expo-audio';
 import {
@@ -15,7 +14,7 @@ import {
   tunePlayer,
 } from './playback';
 import { audioUrl } from './api';
-import { withTimeout } from './net';
+import { detectPlace, geocodeCity, placeSettingsPatch } from './location';
 import { markWhatsNewSeen, openAppSettings } from './firstrun';
 import { useAuth } from './auth';
 import { findReciter, RECITERS, TRANSLATIONS, useStore } from './store';
@@ -281,35 +280,17 @@ export function Onboarding({ enabled = true }: { enabled?: boolean }) {
     locationInteracted.current = true;
     setLocationState('busy');
     try {
-      const permission = await Location.requestForegroundPermissionsAsync();
-      if (permission.status !== 'granted') {
+      const place = await detectPlace(true);
+      if (!place) {
         setLocationState('denied');
         showManual();
         return;
       }
-      const position = await withTimeout(Location.getCurrentPositionAsync({
-        accuracy: Location.Accuracy.Balanced,
-      }), 10000);
-      const { latitude, longitude } = position.coords;
-      let placeCity = '';
-      let placeCountry = '';
-      try {
-        const [place] = await withTimeout(Location.reverseGeocodeAsync({ latitude, longitude }), 6000);
-        placeCity = place?.city ?? place?.subregion ?? place?.region ?? '';
-        placeCountry = place?.country ?? '';
-      } catch { /* coordinates alone are enough for prayer times */ }
-      // No reverse-geocode result: show no city rather than claiming
-      // the placeholder default is where they are. Coordinates alone
-      // drive prayer times; finish() keeps a fallback city label.
-      setCity(placeCity);
-      setCountry(placeCountry);
+      setCity(place.city);
+      setCountry(place.country);
       placeTouched.current = true;
-      grantedPlace.current = { city: placeCity, country: placeCountry };
-      update({
-        latitude, longitude, useLocation: true,
-        ...(placeCity ? { city: placeCity } : {}),
-        ...(placeCountry ? { country: placeCountry } : {}),
-      });
+      grantedPlace.current = { city: place.city, country: place.country };
+      update(placeSettingsPatch(place, settings, true));
       setLocationState('granted');
       setShowManualCity(false);
       haptic('success');
@@ -377,9 +358,17 @@ export function Onboarding({ enabled = true }: { enabled?: boolean }) {
       ...(keepExistingLocation
         ? { useLocation: true }
         : manualOverride || !granted
-          ? { useLocation: false, latitude: null, longitude: null }
+          ? { useLocation: false }
           : { useLocation: true }),
     });
+    // Manual city: geocode it (worldwide) so the whole app syncs to
+    // its coordinates + timezone, not just its name. Fire-and-forget:
+    // onboarding must never hang on a geocoder.
+    if (!keepExistingLocation && (manualOverride || !granted)) {
+      geocodeCity(finalCity, finalCountry).then(place => {
+        if (place) update(placeSettingsPatch(place, settings, false));
+      }).catch(() => {});
+    }
     // Through auth state, not straight to storage, so the profile
     // and home greeting see the name immediately.
     if (nameTouched.current || name.trim()) auth.setProfileName(name);

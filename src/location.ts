@@ -2,23 +2,20 @@ import * as Location from 'expo-location';
 import type { Coords } from './api';
 import { withTimeout } from './net';
 import { isValidCoords } from './prayerCalc';
+import { isValidTimeZone, suggestedMethodForPlace } from './region';
+import type { Settings } from './store';
 
-export type DetectedPlace = Coords & { city: string; country: string };
+/**
+ * A fully-resolved place: coordinates + names + timezone. This is the
+ * single source every location feature syncs to — prayer, qibla,
+ * nearby masjids/halal, Ramadan, calendar, notifications, reminders.
+ */
+export type DetectedPlace = Coords & {
+  city: string; country: string;
+  countryCode: string | null; timezone: string | null;
+};
 
-/** Distance in km between two coordinates (haversine). */
-export function distanceKm(a: Coords, b: Coords): number {
-  const R = 6371;
-  const dLat = ((b.latitude - a.latitude) * Math.PI) / 180;
-  const dLng = ((b.longitude - a.longitude) * Math.PI) / 180;
-  const s =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos((a.latitude * Math.PI) / 180) *
-      Math.cos((b.latitude * Math.PI) / 180) *
-      Math.sin(dLng / 2) ** 2;
-  // Clamp: floating point can push s a hair past 1 near the antipode,
-  // and asin(>1) is NaN — which then poisons every comparison using it.
-  return 2 * R * Math.asin(Math.sqrt(Math.min(1, Math.max(0, s))));
-}
+export { distanceKm } from './region';
 
 export async function locationPermissionGranted(): Promise<boolean> {
   try {
@@ -29,12 +26,34 @@ export async function locationPermissionGranted(): Promise<boolean> {
   }
 }
 
+async function describeCoords(latitude: number, longitude: number): Promise<DetectedPlace> {
+  let city = '';
+  let country = '';
+  let countryCode: string | null = null;
+  let timezone: string | null = null;
+  try {
+    const places = await withTimeout(
+      Location.reverseGeocodeAsync({ latitude, longitude }), 6000);
+    const p = places[0];
+    if (p) {
+      city = p.city ?? p.subregion ?? p.region ?? '';
+      country = p.country ?? '';
+      countryCode = p.isoCountryCode ?? null;
+      timezone = isValidTimeZone(p.timezone) ? p.timezone : null;
+    }
+  } catch {
+    /* coordinates alone are enough for prayer calculation */
+  }
+  return { latitude, longitude, city, country, countryCode, timezone };
+}
+
 /**
  * Ask for foreground location permission, read the current position and
- * reverse-geocode it to a city/country. Returns null if permission is
- * denied or location is unavailable — callers fall back to the manual city.
- * Location is used only to calculate prayer times and qibla for where the
- * user actually is; it is never tracked or shared for advertising.
+ * reverse-geocode it to a city/country/timezone. Returns null if
+ * permission is denied or location is unavailable — callers fall back
+ * to the manual city. Location is used only to calculate prayer times
+ * and qibla for where the user actually is; it is never tracked or
+ * shared for advertising.
  */
 export async function detectPlace(requestPermission = true): Promise<DetectedPlace | null> {
   try {
@@ -57,22 +76,59 @@ export async function detectPlace(requestPermission = true): Promise<DetectedPla
     const pos = fresh ?? (lastKnown && Date.now() - lastKnown.timestamp < 30 * 60_000
       ? lastKnown : null);
     if (!pos || !isValidCoords(pos.coords)) return null;
-
-    const { latitude, longitude } = pos.coords;
-    let city = '';
-    let country = '';
-    try {
-      const places = await withTimeout(Location.reverseGeocodeAsync({ latitude, longitude }), 6000);
-      const p = places[0];
-      if (p) {
-        city = p.city ?? p.subregion ?? p.region ?? '';
-        country = p.country ?? '';
-      }
-    } catch {
-      /* coordinates alone are enough for prayer calculation */
-    }
-    return { latitude, longitude, city, country };
+    return describeCoords(pos.coords.latitude, pos.coords.longitude);
   } catch {
     return null;
   }
+}
+
+/**
+ * Manual city search, worldwide: forward-geocode "City, Country" with
+ * the phone's own geocoder (free, no key), then reverse-geocode the
+ * hit so the saved place carries the canonical city/country, ISO code
+ * and — crucially — that place's timezone. Without this a manual city
+ * was just a name: prayer fell back to a name lookup (ambiguous —
+ * Cambridge UK vs Cambridge US), and qibla/finder/Ramadan had no
+ * coordinates to sync to at all.
+ */
+export async function geocodeCity(city: string, country: string): Promise<DetectedPlace | null> {
+  const query = [city.trim(), country.trim()].filter(Boolean).join(', ');
+  if (!query) return null;
+  try {
+    const hits = await withTimeout(Location.geocodeAsync(query), 10000);
+    const hit = hits.find(h => isValidCoords(h));
+    if (!hit) return null;
+    const place = await describeCoords(hit.latitude, hit.longitude);
+    return {
+      ...place,
+      // Keep what the user typed if the geocoder has no city name,
+      // but prefer its canonical country when it found one.
+      city: place.city || city.trim(),
+      country: place.country || country.trim(),
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Settings patch that syncs the whole app to a place. With auto-method
+ * on, the regional calculation convention follows the place; a manual
+ * method choice (methodAuto off) is never overridden by travel.
+ */
+export function placeSettingsPatch(
+  place: DetectedPlace, settings: Pick<Settings, 'methodAuto' | 'method'>,
+  useLocation: boolean,
+): Partial<Settings> {
+  return {
+    latitude: place.latitude,
+    longitude: place.longitude,
+    ...(place.city ? { city: place.city } : {}),
+    ...(place.country ? { country: place.country } : {}),
+    countryCode: place.countryCode,
+    timezone: place.timezone,
+    useLocation,
+    ...(settings.methodAuto
+      ? { method: suggestedMethodForPlace(place) } : {}),
+  };
 }

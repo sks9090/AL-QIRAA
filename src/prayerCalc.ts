@@ -11,6 +11,7 @@ import {
   CalculationMethod, CalculationParameters, Coordinates, HighLatitudeRule,
   Madhab, PolarCircleResolution, PrayerTimes, Qibla, SunnahTimes,
 } from 'adhan';
+import { formatHHMMInZone, resolveTimeZone } from './region';
 
 export type PrayerName = 'Fajr' | 'Sunrise' | 'Dhuhr' | 'Asr' | 'Maghrib' | 'Isha';
 /** The five obligatory prayers (alerts/tracker rows; Sunrise is a marker). */
@@ -32,6 +33,10 @@ export type PrayerCalcOptions = {
   madhab: MadhabSetting;
   highLatitude: HighLatitudeSetting;
   adjustments: PrayerAdjustments;
+  /** IANA timezone of the place (wall-clock display + Hijri date).
+   *  Defaults to the phone's — correct when GPS-synced, wrong for a
+   *  manual city elsewhere, which is why the place stores its own. */
+  timeZone?: string;
 };
 
 export const DEFAULT_CALC_OPTIONS: PrayerCalcOptions = {
@@ -45,8 +50,11 @@ export const DEFAULT_CALC_OPTIONS: PrayerCalcOptions = {
  * city fallback API:
  *   1 Karachi · 2 ISNA · 3 MWL · 4 Umm Al-Qura · 5 Egyptian · 7 Tehran
  *   9 Kuwait · 10 Qatar · 11 Singapore · 12 UOIF (France) · 13 Diyanet
- *   15 Moonsighting Committee · 16 Dubai (UAE)
- * UOIF (Fajr/Isha 12°) has no adhan preset, so it is built as custom angles.
+ *   15 Moonsighting Committee · 16 Dubai (UAE) · 17 JAKIM (Malaysia)
+ *   18 Tunisia · 19 Algeria · 20 Indonesia · 21 Morocco · 22 Portugal
+ *   23 Jordan · 8 Gulf · 14 Russia · 0 Shia Ithna-Ansari
+ * Methods without an adhan preset are built as custom angles (the
+ * published Fajr/Isha angles for that authority).
  * Unknown ids fall back to Muslim World League rather than failing.
  */
 function methodParameters(method: number): CalculationParameters {
@@ -63,6 +71,16 @@ function methodParameters(method: number): CalculationParameters {
     case 13: return CalculationMethod.Turkey();
     case 15: return CalculationMethod.MoonsightingCommittee();
     case 16: return CalculationMethod.Dubai();
+    case 0: return new CalculationParameters('Other', 16, 14);
+    case 8: { const g = new CalculationParameters('Other', 19.5, 0); g.ishaInterval = 90; return g; }
+    case 14: return new CalculationParameters('Other', 16, 15);
+    case 17: return new CalculationParameters('Other', 20, 18);
+    case 18: return new CalculationParameters('Other', 18, 18);
+    case 19: return new CalculationParameters('Other', 18, 17);
+    case 20: return new CalculationParameters('Other', 20, 18);
+    case 21: return new CalculationParameters('Other', 19, 17);
+    case 22: return new CalculationParameters('Other', 18, 17);
+    case 23: return new CalculationParameters('Other', 18, 18);
     case 3:
     default: return CalculationMethod.MuslimWorldLeague();
   }
@@ -128,7 +146,7 @@ export function computePrayerDay(
   // Umm Al-Qura Isha is Maghrib + 90 min, but + 120 min in Ramadan.
   // adhan's preset is a flat 90, so Ramadan evenings were 30 min
   // early on-device (and disagreed with the city fallback).
-  if (options.method === 4 && hijriFromDate(when)?.monthNumber === 9) {
+  if (options.method === 4 && hijriFromDate(when, options.timeZone)?.monthNumber === 9) {
     params.ishaInterval = 120;
   }
   const adj = { ...DEFAULT_ADJUSTMENTS, ...(options.adjustments ?? {}) };
@@ -153,8 +171,12 @@ export function computePrayerDay(
   if (Object.values(times).some(t => !Number.isFinite(t.getTime()))) {
     throw new Error('Prayer times could not be calculated for this place');
   }
+  // Wall-clock strings in the PLACE's timezone: the instants above are
+  // absolute, but "Fajr 05:34" must read as it does in Makkah even
+  // when the phone (or a manual-city user) is in Dublin.
+  const tz = resolveTimeZone(options.timeZone);
   const timings = Object.fromEntries(
-    (Object.entries(times) as [PrayerName, Date][]).map(([k, v]) => [k, toHHMM(v)]),
+    (Object.entries(times) as [PrayerName, Date][]).map(([k, v]) => [k, formatHHMMInZone(v, tz)]),
   ) as Record<PrayerName, string>;
 
   return {
@@ -237,12 +259,14 @@ export type HijriDate = {
  * which made the Hijri date jump depending on which code path
  * (on-device vs city fallback) produced it.
  */
-export function hijriFromDate(date: Date): HijriDate | null {
+export function hijriFromDate(date: Date, timeZone?: string): HijriDate | null {
+  const tz = timeZone ? resolveTimeZone(timeZone) : undefined;
   if (!(date instanceof Date) || !Number.isFinite(date.getTime())) return null;
   for (const calendar of ['islamic-umalqura', 'islamic']) {
     try {
       const en = new Intl.DateTimeFormat(`en-u-ca-${calendar}`, {
         day: 'numeric', month: 'long', year: 'numeric', weekday: 'long',
+        ...(tz ? { timeZone: tz } : {}),
       });
       if (!en.resolvedOptions().calendar.startsWith('islamic')) continue;
       const parts = Object.fromEntries(
@@ -251,6 +275,7 @@ export function hijriFromDate(date: Date): HijriDate | null {
       const numeric = Object.fromEntries(
         new Intl.DateTimeFormat(`en-u-ca-${calendar}`, {
           day: 'numeric', month: 'numeric', year: 'numeric',
+          ...(tz ? { timeZone: tz } : {}),
         }).formatToParts(date).map(p => [p.type, p.value]),
       );
       const dayNumber = Number(String(numeric.day ?? '').replace(/[^\d]/g, ''));
@@ -261,7 +286,7 @@ export function hijriFromDate(date: Date): HijriDate | null {
         || !(monthNumber >= 1 && monthNumber <= 12) || !(yearNumber > 0)) continue;
       let monthAr = '';
       try {
-        monthAr = new Intl.DateTimeFormat(`ar-u-ca-${calendar}`, { month: 'long' }).format(date);
+        monthAr = new Intl.DateTimeFormat(`ar-u-ca-${calendar}`, { month: 'long', ...(tz ? { timeZone: tz } : {}) }).format(date);
       } catch { /* Arabic month is decorative; English still works */ }
       return {
         day: String(dayNumber),

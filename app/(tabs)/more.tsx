@@ -23,6 +23,8 @@ import {
 import { ARABIC_FONT, ARABIC_LINE_HEIGHT, BISMILLAH, radius, space, type as typeScale } from '../../src/theme';
 import { initialsOf } from '../edit-profile';
 import { cancelPrayerNotifications, placeFromSettings, syncPrayerNotifications } from '../../src/notifications';
+import { detectPlace, geocodeCity, placeSettingsPatch } from '../../src/location';
+import { suggestedMethodForPlace } from '../../src/region';
 import { createAudioPlayer, type AudioPlayer } from 'expo-audio';
 import { audioUrl } from '../../src/api';
 import { UI_LANGUAGES, t, type UiLanguage } from '../../src/i18n';
@@ -241,34 +243,22 @@ export default function More() {
     if (locating) return;
     setLocating(true);
     try {
-      const perm = await Location.requestForegroundPermissionsAsync();
-      if (perm.status !== 'granted') {
+      const place = await detectPlace(true);
+      if (!place) {
         Alert.alert(
           'Location permission needed',
           'ALQIRAA only uses your location while the app is open, to calculate accurate prayer times and qibla for where you are. Nothing is tracked or shared for ads. You can allow it in your phone settings, or keep entering your city manually below.',
         );
         return;
       }
-      const pos = await withTimeout(Location.getCurrentPositionAsync({
-        accuracy: Location.Accuracy.Balanced,
-      }), 10000);
-      const { latitude, longitude } = pos.coords;
-      let detectedCity = '';
-      let detectedCountry = '';
-      try {
-        const places = await withTimeout(Location.reverseGeocodeAsync({ latitude, longitude }), 6000);
-        const place = places[0];
-        detectedCity = place?.city ?? place?.district ?? place?.subregion ?? place?.region ?? '';
-        detectedCountry = place?.country ?? '';
-      } catch { /* coords alone are enough for prayer times */ }
-      update({
-        useLocation: true, latitude, longitude,
-        ...(detectedCity ? { city: detectedCity } : {}),
-        ...(detectedCountry ? { country: detectedCountry } : {}),
-      });
+      const patch = placeSettingsPatch(place, settings, true);
+      const next = { ...settings, ...patch };
+      update(patch);
+      // Reschedule prayer alerts + reminders for the new region now.
+      syncPrayerNotifications(next, placeFromSettings(next), true).catch(() => {});
       placeDirtyRef.current = false;
-      if (detectedCity) setCity(detectedCity);
-      if (detectedCountry) setCountry(detectedCountry);
+      if (place.city) setCity(place.city);
+      if (place.country) setCountry(place.country);
       haptic('success');
     } catch {
       Alert.alert(
@@ -278,7 +268,7 @@ export default function More() {
     } finally {
       setLocating(false);
     }
-  }, [update, locating]);
+  }, [update, locating, settings]);
 
   const onToggleLocation = useCallback((on: boolean) => {
     haptic('selection');
@@ -286,21 +276,58 @@ export default function More() {
     else update({ useLocation: false });
   }, [syncLocation, update]);
 
-  const saveManualLocation = useCallback(() => {
+  const [savingPlace, setSavingPlace] = useState(false);
+  const saveManualLocation = useCallback(async () => {
     if (!city.trim()) {
       Alert.alert('Enter a city',
         'Prayer times need a city to calculate for. Enter yours, or turn on Use my location above.');
       return;
     }
-    placeDirtyRef.current = false;
-    // Manual city always wins over GPS until the user re-enables location.
-    update({
-      city: city.trim(),
-      country: country.trim() || settings.country,
-      useLocation: false,
-    });
-    haptic('success');
-  }, [city, country, settings.country, update]);
+    if (savingPlace) return;
+    setSavingPlace(true);
+    try {
+      // Geocode worldwide so prayer/qibla/finder/Ramadan/reminders all
+      // sync to this city's coordinates + timezone, not just its name.
+      const place = await geocodeCity(city, country);
+      placeDirtyRef.current = false;
+      if (place) {
+        const patch = placeSettingsPatch(place, settings, false);
+        const next = { ...settings, ...patch };
+        update(patch);
+        setCity(place.city);
+        setCountry(place.country);
+        syncPrayerNotifications(next, placeFromSettings(next), true).catch(() => {});
+        haptic('success');
+        return;
+      }
+      Alert.alert(
+        'City not found',
+        `We could not find “${city.trim()}${country.trim() ? `, ${country.trim()}` : ''}”. Check the spelling and add the country — or save the name only and times will be looked up by name.`,
+        [
+          { text: 'Keep editing', style: 'cancel' },
+          {
+            text: 'Save name only',
+            onPress: () => {
+              const patch: Partial<typeof settings> = {
+                city: city.trim(),
+                country: country.trim() || settings.country,
+                useLocation: false, latitude: null, longitude: null,
+                timezone: null, countryCode: null,
+                ...(settings.methodAuto
+                  ? { method: suggestedMethodForPlace({ country: country.trim() }) } : {}),
+              };
+              const next = { ...settings, ...patch };
+              update(patch);
+              syncPrayerNotifications(next, placeFromSettings(next), true).catch(() => {});
+              haptic('success');
+            },
+          },
+        ],
+      );
+    } finally {
+      setSavingPlace(false);
+    }
+  }, [city, country, settings, update, savingPlace]);
 
   /**
    * Clear all data, honestly: signed in, this signs out first (else
@@ -329,6 +356,7 @@ export default function More() {
   }, [auth, clearAll, clearing]);
 
   const locationSynced = settings.useLocation && settings.latitude !== null;
+  const placeKnown = settings.latitude !== null && settings.longitude !== null;
   // Saving also switches GPS off, so it stays available while synced.
   const locationDirty = settings.useLocation
     || city.trim() !== settings.city || country.trim() !== settings.country;
@@ -476,6 +504,9 @@ export default function More() {
           <Row icon="star.fill" title="Kids"
             subtitle="Letters, short surahs and duas with stars"
             onPress={() => router.push('/kids')} />
+          <Row icon="bell.badge.fill" title="My reminders"
+            subtitle="Adhkar, Quran goal, or anything — by clock or prayer"
+            onPress={() => router.push('/reminders')} />
           <Row icon="building.columns.fill" title="Mosques & Halal" last
             subtitle="Nearby masjids and halal food"
             onPress={() => router.push('/places')} />
@@ -647,14 +678,16 @@ export default function More() {
         </Group>
         <GroupFootnote>
           {settings.useLocation
-            ? 'Saving a manual city turns location sync off.'
-            : 'With location on, prayer times are calculated on your phone — your coordinates never leave it. With a manual city, only the city name is sent to look up times.'}
+            ? 'Saving a manual city turns location sync off. Prayer, qibla, nearby places, Ramadan and reminders all follow the saved place and its timezone.'
+            : placeKnown
+              ? `Synced to ${settings.city}${settings.country ? `, ${settings.country}` : ''}${settings.timezone ? ` (${settings.timezone.replace(/_/g, ' ')})` : ''} — prayer, qibla, nearby places, Ramadan and reminders follow this place. Times are calculated on your phone.`
+              : 'Enter any city worldwide and everything syncs to it — prayer times in its timezone, qibla, nearby masjids and halal places, Ramadan and reminders.'}
         </GroupFootnote>
         <View style={{ marginHorizontal: space.gutter, marginTop: space.md }}>
           <PrimaryButton
-            label={locationDirty ? 'Save location' : 'Location saved'}
+            label={savingPlace ? 'Finding city…' : locationDirty ? 'Save location' : 'Location saved'}
             icon={locationDirty ? 'mappin.and.ellipse' : 'checkmark'}
-            disabled={!locationDirty} onPress={saveManualLocation} />
+            disabled={!locationDirty || savingPlace} onPress={saveManualLocation} />
         </View>
 
         <Group style={{ marginTop: space.lg }}>
@@ -663,18 +696,36 @@ export default function More() {
             open={openPicker === 'method'}
             onToggle={() => togglePicker('method')}
             onSelect={id => {
-              const next = { ...settings, method: id };
-              update({ method: id });
+              const next = { ...settings, method: id, methodAuto: false };
+              update({ method: id, methodAuto: false });
               syncPrayerNotifications(next, placeFromSettings(next), true).catch(() => {});
               setOpenPicker(null);
             }} />
+          {switchRow('globe', 'Auto method for my region',
+            settings.methodAuto
+              ? 'On — follows the convention where you are'
+              : 'Off — your chosen method stays everywhere',
+            settings.methodAuto, on => {
+              const method = on
+                ? suggestedMethodForPlace({
+                  countryCode: settings.countryCode, country: settings.country,
+                  latitude: settings.latitude, longitude: settings.longitude,
+                })
+                : settings.method;
+              const next = { ...settings, methodAuto: on, method };
+              update({ methodAuto: on, method });
+              syncPrayerNotifications(next, placeFromSettings(next), true).catch(() => {});
+            })}
+          <Row icon="bell.badge.fill" title="My reminders"
+            subtitle="Your own reminders — by clock or by prayer"
+            onPress={() => router.push('/reminders')} />
           <Row icon="bell.fill" title="Notifications & prayer settings" last
             subtitle="Alerts, Asr madhab, time format and adjustments"
             value={settings.notifications ? 'On' : 'Off'}
             onPress={() => router.push('/prayer')} />
         </Group>
         <GroupFootnote>
-          The calculation method sets Fajr and Isha angles for your region. Changing it reschedules your prayer alerts straight away.
+          The calculation method sets Fajr and Isha angles for your region. Auto picks the convention most masjids where you are publish; choosing one yourself turns auto off. Changes reschedule alerts and reminders straight away.
         </GroupFootnote>
       </FadeIn>
 
