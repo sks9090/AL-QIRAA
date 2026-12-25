@@ -56,7 +56,7 @@ export const RECITERS: Reciter[] = [
   { id: 'ea:Ali_Hajjaj_AlSuesy_128kbps', label: 'Ali Hajjaj As-Souissi', arabic: 'علي حجاج السويسي', bitrate: 128 },
   { id: 'ea:Karim_Mansoori_40kbps', label: 'Karim Mansoori', arabic: 'كريم منصوري', bitrate: 40 , photo: `${WM}/1/14/%D8%B9%DA%A9%D8%B3_%DA%A9%D8%B1%DB%8C%D9%85_%D9%85%D9%86%D8%B5%D9%88%D8%B1%DB%8C_%D9%82%D8%A7%D8%B1%DB%8C_%D8%A8%DB%8C%D9%86_%D8%A7%D9%84%D9%85%D9%84%D9%84%DB%8C.jpg` },
   { id: 'ea:Muhammad_AbdulKareem_128kbps', label: 'Muhammad Abdul-Kareem', arabic: 'محمد عبد الكريم', bitrate: 128 },
-  { id: 'ea:Muhsin_Al_Qasim_192kbps', label: 'Muhsin Al-Qasim', arabic: 'محسن القاسم', bitrate: 192 , photo: `${WM}/d/de/%D8%A7%D9%84%D8%B4%D9%8A%D8%AE_%D8%B9%D8%A8%D8%AF%D8%A7%D9%84%D9%85%D8%AD%D8%B3%D9%86_%D8%A7%D9%84%D9%82%D8%A7%D9%85%D8%B3.jpg` },
+  { id: 'ea:Muhsin_Al_Qasim_192kbps', label: 'Muhsin Al-Qasim', arabic: 'محسن القاسم', bitrate: 192 , photo: `${WM}/d/de/%D8%A7%D9%84%D8%B4%D9%8A%D8%AE_%D8%B9%D8%A8%D8%AF%D8%A7%D9%84%D9%85%D8%AD%D8%B3%D9%86_%D8%A7%D9%84%D9%82%D8%A7%D8%B3%D9%85.jpg` },
   { id: 'ea:Nabil_Rifa3i_48kbps', label: 'Nabil Ar-Rifai', arabic: 'نبيل الرفاعي', bitrate: 48 },
   { id: 'ea:Parhizgar_48kbps', label: 'Shahriar Parhizgar', arabic: 'شهريار پرهیزگار', bitrate: 48 , photo: `${WM}/1/17/%D8%B9%DA%A9%D8%B3_%D8%B4%D9%87%D8%B1%DB%8C%D8%A7%D8%B1_%D9%BE%D8%B1%D9%87%DB%8C%D8%B2%DA%A9%D8%A7%D8%B1.jpg` },
   { id: 'ea:Sahl_Yassin_128kbps', label: 'Sahl Yasin', arabic: 'سهل ياسين', bitrate: 128 },
