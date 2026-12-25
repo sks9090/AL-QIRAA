@@ -359,8 +359,7 @@ export default function More() {
   const locationSynced = settings.useLocation && settings.latitude !== null;
   const placeKnown = settings.latitude !== null && settings.longitude !== null;
   // Saving also switches GPS off, so it stays available while synced.
-  const locationDirty = settings.useLocation
-    || city.trim() !== settings.city || country.trim() !== settings.country;
+  const locationDirty = city.trim() !== settings.city || country.trim() !== settings.country;
   const reciterLabel = findReciter(settings.reciter)?.label;
   const visibleBookmarks = useMemo(
     () => (showAllBookmarks ? bookmarks : bookmarks.slice(0, 3)),
@@ -605,7 +604,7 @@ export default function More() {
             open={openPicker === 'reciter'}
             onToggle={() => { if (openPicker === 'reciter') stopPreview(); togglePicker('reciter'); }}
             onPreview={togglePreview} previewingId={previewingReciter}
-            onSelect={id => { update({ reciter: id }); setOpenPicker(null); }} />
+            onSelect={id => { stopPreview(); update({ reciter: id }); setOpenPicker(null); }} />
           {(() => { const sel = findReciter(settings.reciter); return sel?.styles ? (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 16, paddingVertical: 10 }}>
               {sel.styles.map(st => (

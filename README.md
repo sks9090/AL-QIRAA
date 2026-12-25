@@ -119,7 +119,7 @@ guest. To enable them, copy your own public keys into a local `.env`
 | Prayer calculation | On-device (`adhan`), 23 methods, place-timezone aware |
 | Storage | MMKV (fast, memory-mapped) in store builds · secure keychain for sessions · on-device file downloads |
 | Motion & lists | Reanimated worklets (UI-thread animation) · FlashList row recycling · gesture handler · Android-tuned: flat card surfaces, isolated Ask composer, keyboard-flush layout on iOS and Android · split theme/settings contexts, lazy first-launch screens, freeze-on-blur, memoised prayer days (all regression-checked) |
-| Quality | Strict TypeScript · ESLint · route/icon/decor/Qibla/performance/Expo Go-safety checks · GitHub Actions CI |
+| Quality | Strict TypeScript · ESLint · route/icon/decor/Qibla/performance/Expo Go-safety/functionality checks · GitHub Actions CI |
 | Optional backend | Supabase (auth + sync, row-level security) |
 | Arabic type | Scheherazade New (SIL OFL) |
 

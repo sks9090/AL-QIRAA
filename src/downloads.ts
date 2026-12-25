@@ -58,10 +58,11 @@ export function formatBytes(bytes: number): string {
 }
 
 const root = () => new Directory(Paths.document, 'alqiraa');
-const textDir = (translation: string) => new Directory(root(), 'text', translation);
-const audioReciterDir = (reciter: string) => new Directory(root(), 'audio', reciter.replace(/[^a-zA-Z0-9._-]/g, '_'));
+const seg=(v:string)=>{const s=v.replace(/[^a-zA-Z0-9._-]/g,'_'); return s==='.'||s==='..'||!s?'_':s;};
+const textDir = (translation: string) => new Directory(root(), 'text', seg(translation));
+const audioReciterDir = (reciter: string) => new Directory(root(), 'audio', seg(reciter));
 const audioSurahDir = (reciter: string, surah: number) =>
-  new Directory(root(), 'audio', reciter.replace(/[^a-zA-Z0-9._-]/g, '_'), String(surah));
+  new Directory(root(), 'audio', seg(reciter), String(surah));
 
 function ensureDir(dir: Directory): Directory {
   if (!dir.exists) {
@@ -409,6 +410,9 @@ export function deleteSurahAudio(surah: number, reciter: string): void {
   try { const d = audioSurahDir(reciter, surah); if (d.exists) d.delete(); } catch { /* already gone */ }
 }
 
+export async function deleteAllDownloads(): Promise<void> {
+  try { const d = root(); if (d.exists) d.delete(); } catch {}
+}
 export function deleteAllAudio(reciter: string): void {
   if ([...audioJobs.keys()].some(k => k.startsWith(`${reciter}:`))) return;
   try { const d = audioReciterDir(reciter); if (d.exists) d.delete(); } catch { /* already gone */ }

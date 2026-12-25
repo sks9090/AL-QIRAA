@@ -83,12 +83,13 @@ export const FadeIn = memo(function FadeIn({ delay = 0, style, children }: {
   const reduced = useReduceMotion();
   // Reanimated worklet: entrance runs on the UI thread, zero JS cost
   // even while lists scroll. Plays once per mount, never replays.
-  const progress = useSharedValue(0);
+  const progress = useSharedValue(delay > 0 ? 0 : 1);
   const done = useRef(false);
   useEffect(() => {
     if (done.current) return;
     done.current = true;
-    progress.value = 1; // v18: instant — staggered entrances made every screen feel slow/AI
+    if (delay > 0 && !reduced) progress.value = withDelay(delay, withTiming(1, { duration: 220 }));
+    else progress.value = 1;
     return () => cancelAnimation(progress);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reduced]);
@@ -131,8 +132,10 @@ export const PressScale = memo(function PressScale({ onPress, style, children, a
   const springTo = (toValue: number) => {
     scale.value = reduced ? 1 : withSpring(toValue, { damping: 22, stiffness: 420, mass: 0.6 });
   };
+  const flat = StyleSheet.flatten(style) as ViewStyle | undefined;
+  const baseOpacity = typeof flat?.opacity === 'number' ? flat.opacity : 1;
   const pressStyle = useAnimatedStyle(() => ({
-    opacity: disabled ? 0.45 : 0.92 + (scale.value - 0.985) * (0.08 / 0.015),
+    opacity: baseOpacity * (disabled ? 0.45 : Math.min(1, 0.92 + (scale.value - 0.985) * (0.08 / 0.015))),
     transform: [{ scale: scale.value }],
   }));
   return (

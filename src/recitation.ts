@@ -135,6 +135,6 @@ export function selfCheckSummary(marks: SelfMark[]): {
 
 /** mm:ss for recording/playback timers. */
 export function formatClock(totalSeconds: number): string {
-  const s = Math.max(0, Math.floor(totalSeconds));
+  const s = Number.isFinite(totalSeconds) ? Math.max(0, Math.floor(totalSeconds)) : 0;
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }

@@ -241,6 +241,9 @@ function sanitizeProfile(raw: unknown): ProfileState {
  *  otherwise the next launch silently resurrects the session. */
 async function clearPersistedSession(): Promise<void> {
   try {
+    const ref = new URL(ENV.url).hostname.split('.')[0];
+    for (const k of [`sb-${ref}-auth-token`, `sb-${ref}-auth-token-code-verifier`])
+      await secureStorage.removeItem(k).catch(() => {});
     const keys = await AsyncStorage.getAllKeys();
     const sessionKeys = keys.filter(k => k.startsWith('sb-') && k.includes('auth-token'));
     if (sessionKeys.length) await AsyncStorage.multiRemove(sessionKeys);
@@ -296,6 +299,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [metaReady, setMetaReady] = useState(false);
   const suppressUntilRef = useRef(0);
   const configuredForRef = useRef<string | null>(null);
+  const sessionGenRef = useRef(0);
+  const deletingRef = useRef(false);
   const profileDirtyRef = useRef(false);
   const [pendingRecovery, setPendingRecovery] = useState(false);
 
@@ -486,10 +491,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // Bookmarks merge by union, so applying = adding what's missing.
       // (toggleBookmark stamps `at` with now; the follow-up sync pass
       // pushes that and converges — see sync.ts.)
-      const have = new Set(s.bookmarks.map(b => `${b.surah}:${b.ayah}`));
-      for (const b of merged.bookmarks) {
-        if (!have.has(`${b.surah}:${b.ayah}`)) s.toggleBookmark(b);
-      }
+      for (const b of merged.bookmarks) s.upsertBookmark(b);
       if (merged.lastRead) s.setLastRead(merged.lastRead);
 
       // History: persist merged days, then let markRead lift today's
@@ -512,7 +514,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!supabase) { setLoading(false); return; }
 
+    const gen = sessionGenRef.current;
     const arm = (sess: Session | null) => {
+      if (gen !== sessionGenRef.current) return;
       setSession(sess);
       setLoading(false);
       if (sess?.user) {
@@ -575,6 +579,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // link; a PKCE code only exchanges once.
       if (handledLinksRef.current.has(url)) return;
       handledLinksRef.current.add(url);
+      const unhandle = () => handledLinksRef.current.delete(url);
       try {
         const parsed = new URL(url);
         const fragment = new URLSearchParams(parsed.hash.replace(/^#/, ''));
@@ -582,6 +587,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const code = parsed.searchParams.get('code');
         if (code) {
           const { error } = await withTimeout(supabase.auth.exchangeCodeForSession(code), 20000);
+          if (error) unhandle();
           if (!error && linkType === 'recovery') setPendingRecovery(true);
           return;
         }
@@ -593,7 +599,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           }), 20000);
           if (!error && linkType === 'recovery') setPendingRecovery(true);
         }
-      } catch { /* expired link: auth screen explains, nothing raw shown */ }
+      } catch { unhandle(); /* expired link: auth screen explains */ }
     };
     Linking.getInitialURL().then(handle).catch(() => {});
     const sub = Linking.addEventListener('url', e => { void handle(e.url); });
@@ -828,6 +834,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [supabase]);
 
   const signOut = useCallback(async (): Promise<AuthResult> => {
+    sessionGenRef.current++;
     clearSync();
     configuredForRef.current = null;
     setPendingRecovery(false);
@@ -852,6 +859,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const deleteAccount = useCallback(async (): Promise<AuthResult> => {
     if (!supabase) return NOT_CONFIGURED;
     if (!session?.user) return { ok: false, error: 'You are not signed in.' };
+    if (deletingRef.current) return { ok: false, error: 'Deletion is already in progress.' };
+    deletingRef.current = true;
     try {
       // Server-side deletion (user_data row + auth user) via the
       // security-definer RPC documented in SUPABASE_SETUP.md. The anon
@@ -873,6 +882,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       };
     }
     // Account is gone server-side: end the session and wipe local data.
+    sessionGenRef.current++;
     clearSync();
     configuredForRef.current = null;
     setPendingRecovery(false);

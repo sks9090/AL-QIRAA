@@ -175,6 +175,7 @@ export const METHODS = [
 type Ctx = {
   settings: Settings; update: (p: Partial<Settings>) => void;
   bookmarks: Bookmark[]; toggleBookmark: (b: Omit<Bookmark, 'at'>) => void;
+  upsertBookmark: (b: Bookmark) => void;
   isBookmarked: (s: number, a: number) => boolean;
   lastRead: LastRead; setLastRead: (l: LastRead) => void;
   streak: number; readToday: number; markRead: (n?: number) => void;
@@ -454,8 +455,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   // recordAyahsRead/markRead calls used to read the same snapshot and
   // the later write silently dropped the earlier one's ayahs.
   const writeQueue = useRef<Promise<unknown>>(Promise.resolve());
+  const wipeGen = useRef(0);
   const enqueueWrite = useCallback(<T,>(job: () => Promise<T>): Promise<T> => {
-    const run = writeQueue.current.then(job, job);
+    const gen = wipeGen.current;
+    const guarded = async (): Promise<T> => { if (gen !== wipeGen.current) return undefined as T; return job(); };
+    const run = writeQueue.current.then(guarded, guarded);
     writeQueue.current = run.catch(() => {});
     return run;
   }, []);
@@ -502,9 +506,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       // v6 migration: 30 was the old default Arabic size, so a saved
       // 30 almost certainly means "never changed it" — lift those
       // readers to the new bigger default.
-      if (isRecord(parsedSettings) && parsedSettings.arabicSize === 30) {
+      const migrated = await get('alqiraa:migratedArabic30');
+      if (!migrated && isRecord(parsedSettings) && parsedSettings.arabicSize === 30) {
         nextSettings = { ...nextSettings, arabicSize: DEFAULTS.arabicSize };
       }
+      if (!migrated) AsyncStorage.setItem('alqiraa:migratedArabic30','1').catch(()=>{});
       const hadPatches = preHydrationPatches.current.length > 0;
       for (const patch of preHydrationPatches.current) {
         nextSettings = sanitizeSettings(patch, nextSettings);
@@ -533,9 +539,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         ? preHydrationLastRead.current.value
         : sanitizeLastRead(parseJson(l)));
 
+      hydratedRef.current = true;
       await refreshReadingStats();
       if (!alive) return;
-      hydratedRef.current = true;
       setHydrated(true);
     })().catch(() => {
       // Never leave the app gated on a failed load.
@@ -597,6 +603,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       if (hydratedRef.current) {
         AsyncStorage.setItem('alqiraa:bookmarks', JSON.stringify(next)).catch(() => {});
       }
+      return next;
+    });
+  }, []);
+  const upsertBookmark = useCallback((b: Bookmark) => {
+    const clean = sanitizeBookmarks([b])[0]; if (!clean) return;
+    setBookmarks(prev => {
+      const next = [clean, ...prev.filter(x => !(x.surah===clean.surah && x.ayah===clean.ayah))];
+      if (hydratedRef.current) AsyncStorage.setItem('alqiraa:bookmarks', JSON.stringify(next)).catch(()=>{});
       return next;
     });
   }, []);
@@ -686,6 +700,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, [enqueueWrite]);
 
   const clearAll = useCallback(async () => {
+    wipeGen.current++;
+    try { const { clearApiCaches } = await import('./api'); clearApiCaches(); } catch {}
+    try { const { resetNotesCache } = await import('./notes'); resetNotesCache(); } catch {}
+    try { const { deleteAllDownloads } = await import('./downloads'); await deleteAllDownloads(); } catch {}
     // Keep the first-run flags: clearing data is not a reinstall, and
     // wiping them re-ran the auth splash + onboarding on next launch
     // while the in-memory gates disagreed until then.
@@ -714,12 +732,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const exposedSettings = useMemo(
     () => ({ ...settings, theme: resolvedTheme }), [settings, resolvedTheme]);
   const value = useMemo<Ctx>(() => ({
-    settings: exposedSettings, update, bookmarks, toggleBookmark, isBookmarked,
+    settings: exposedSettings, update, bookmarks, toggleBookmark, upsertBookmark, isBookmarked,
     lastRead, setLastRead, streak, readToday, markRead, recordAyahsRead,
     readingSecondsToday, clearAll, hydrated,
     colors: resolvedTheme === 'dark' ? DARK : LIGHT,
     resolvedTheme,
-  }), [exposedSettings, update, bookmarks, toggleBookmark, isBookmarked, lastRead, setLastRead, streak, readToday, markRead, recordAyahsRead, readingSecondsToday, clearAll, hydrated, resolvedTheme]);
+  }), [exposedSettings, update, bookmarks, toggleBookmark, upsertBookmark, isBookmarked, lastRead, setLastRead, streak, readToday, markRead, recordAyahsRead, readingSecondsToday, clearAll, hydrated, resolvedTheme]);
 
   const themeValue = useMemo<ThemeCtxValue>(() => ({
     colors: resolvedTheme === 'dark' ? DARK : LIGHT, resolvedTheme,

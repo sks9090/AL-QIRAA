@@ -281,6 +281,14 @@ export type WhatsNewRelease = {
  */
 export const WHATS_NEW_RELEASES: WhatsNewRelease[] = [
   {
+    version: '2.22.0',
+    title: "What's New",
+    intro: 'Everything checked, everything smoother.',
+    items: [
+      { icon: 'checkmark.shield.fill', title: 'A full functionality pass', body: 'Every screen and control was audited and the rough edges fixed: no flicker when screens open, the Play whole surah button stays while playing, switching reciter back cancels cleanly, search answers instantly, and sign-out, clearing data and prayer alerts are safer than ever.' },
+    ],
+  },
+  {
     version: '2.21.0',
     title: "What's New",
     intro: 'Switching reciter, seamlessly.',

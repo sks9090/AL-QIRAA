@@ -102,9 +102,14 @@ export function zonedWallToInstant(
 ): Date {
   const tz = resolveTimeZone(timeZone);
   const guess = Date.UTC(date.year, date.month - 1, date.day, hour, minute);
-  let instant = guess - zoneOffsetMs(tz, guess);
-  instant = guess - zoneOffsetMs(tz, instant);
-  return new Date(instant);
+  const wallMs = (ms: number) => ms + zoneOffsetMs(tz, ms);
+  const cands = [-12, -2, 0, 2, 12].map(h => guess - zoneOffsetMs(tz, guess + h * 3600_000));
+  const exact = [...new Set(cands)].filter(ms => wallMs(ms) === guess).sort((a,b)=>a-b);
+  if (exact.length) return new Date(exact[0]); // ambiguous: first occurrence
+  // Gap: first instant whose wall time reaches/passes the request.
+  let lo = guess - 14 * 3600_000, hi = guess + 14 * 3600_000;
+  while (hi - lo > 1000) { const mid = Math.floor((lo+hi)/2); if (wallMs(mid) >= guess) hi = mid; else lo = mid; }
+  return new Date(hi);
 }
 
 /** "HH:MM" wall clock of an instant in the place's timezone. */

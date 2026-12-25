@@ -883,6 +883,7 @@ function NowPlayingScreen({ params }: {
       pendingTarget: pendingSwitchRef.current?.target ?? null,
       hasLiveQueue: !!playerRef.current && stateRef.current.queue.length > 0,
     });
+    if (decision === 'cancel-pending') { cancelSwitch(); return; }
     if (decision !== 'begin') return;
     cancelSwitch();
     // Free bandwidth for the new voice: the old pool only needs
@@ -1168,12 +1169,12 @@ function NowPlayingScreen({ params }: {
   }, [applyProgress, clearSwapTimer, progress.duration]);
 
   const goNextSurah = useCallback(() => {
-    if (itemIndex + 1 < queue.length) startAtRef.current(itemIndex + 1, itemFrom(queue[itemIndex + 1]));
+    if (itemIndex + 1 < queue.length) startAtRef.current(itemIndex + 1, itemFrom(queue[itemIndex + 1]), false, !intentRef.current);
     else if (item && item.surah < 114) router.replace(`/now-playing?surah=${item.surah + 1}` as never);
   }, [item, itemIndex, queue, router]);
 
   const goPrevSurah = useCallback(() => {
-    if (itemIndex > 0) startAtRef.current(itemIndex - 1, itemFrom(queue[itemIndex - 1]));
+    if (itemIndex > 0) startAtRef.current(itemIndex - 1, itemFrom(queue[itemIndex - 1]), false, !intentRef.current);
     else if (item && item.surah > 1) router.replace(`/now-playing?surah=${item.surah - 1}` as never);
   }, [item, itemIndex, queue, router]);
 
@@ -1394,13 +1395,14 @@ function NowPlayingScreen({ params }: {
             <Icon name="book" size={16} color="#FFFFFF" weight="semibold" />
             <Text maxFontSizeMultiplier={1.3} style={s.actionText}>Read Along</Text>
           </PressScale>
-          <View style={s.actionBtn} accessible
-            accessibilityLabel={`Reciter ${reciter.label}, your last selected reciter`}>
+          <PressScale onPress={() => router.push('/reciters')}
+            accessibilityLabel={`Reciter ${reciter.label}. Choose reciter`}
+            style={s.actionBtn}>
             <ReciterAvatar id={reciter.id} label={reciter.label} arabic={reciter.arabic} photo={reciter.photo} size={28} />
             <Text maxFontSizeMultiplier={1.3} numberOfLines={1} style={s.actionTextMuted}>
               {reciter.label}
             </Text>
-          </View>
+          </PressScale>
         </View>
 
         <Text accessibilityRole="header" maxFontSizeMultiplier={1.4} style={s.queueHeader}>
@@ -1411,7 +1413,7 @@ function NowPlayingScreen({ params }: {
             const active = i === itemIndex;
             return (
               <Pressable key={`${q.surah}-${itemFrom(q)}-${i}`}
-                onPress={() => startAtRef.current(i, itemFrom(q))}
+                onPress={() => { if (!active) startAtRef.current(i, itemFrom(q), false, !intentRef.current); }}
                 accessibilityRole="button"
                 accessibilityLabel={`${active ? 'Now playing, ' : 'Play '}${q.name}, ${itemMeta(q)}`}
                 accessibilityState={{ selected: active }}
@@ -1490,13 +1492,13 @@ const s = StyleSheet.create({
   timeRight: { textAlign: 'right' },
   controls: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-    gap: space.lg, marginTop: space.lg,
+    gap: 10, marginTop: space.lg,
   },
-  sideBtn: { width: 60, height: 60, alignItems: 'center', justifyContent: 'center' },
-  surahBtn: { width: 44, height: 56, alignItems: 'center', justifyContent: 'center' },
+  sideBtn: { width: 52, height: 60, alignItems: 'center', justifyContent: 'center' },
+  surahBtn: { width: 40, height: 56, alignItems: 'center', justifyContent: 'center' },
   playBtn: {
     position: 'relative',
-    width: 80, height: 80, borderRadius: 40,
+    width: 72, height: 72, borderRadius: 36,
     alignItems: 'center', justifyContent: 'center',
     shadowColor: '#000000', shadowOpacity: 0.35, shadowRadius: 16,
     shadowOffset: { width: 0, height: 6 }, elevation: 6,

@@ -46,7 +46,7 @@ async function getItem(key: string): Promise<string | null> {
 }
 
 async function setItem(key: string, value: string): Promise<void> {
-  if (mmkv) { mmkv.set(key, value); return; }
+  if (mmkv) { mmkv.set(key, value); AsyncStorage.removeItem(key).catch(()=>{}); return; }
   return AsyncStorage.setItem(key, value);
 }
 

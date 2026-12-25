@@ -8,7 +8,7 @@ import {
   computePrayerDay, DEFAULT_CALC_OPTIONS, hijriFromDate, qiblaBearing, toHHMM,
   PrayerCalcOptions,
 } from './prayerCalc';
-import { formatHHMMInZone, resolveTimeZone, zonedParts, zonedWallToInstant } from './region';
+import { civilDateToLocalDate, civilToday, formatHHMMInZone, resolveTimeZone, zonedParts, zonedWallToInstant } from './region';
 
 export type SurahMeta = {
   number: number; name: string; englishName: string;
@@ -73,6 +73,7 @@ async function cached<T>(key: string, url: string, ttlMs = 1000 * 60 * 60 * 24 *
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const json = await res.json();
       if (json == null) throw new Error('Empty response');
+      if (memCache.size > 120) memCache.clear();
       memCache.set(key, { t: Date.now(), v: json });
       AsyncStorage.setItem(key, JSON.stringify({ t: Date.now(), v: json })).catch(() => {});
       return json as T;
@@ -95,12 +96,14 @@ async function cachedValid<T>(
 ): Promise<T> {
   const j = await cached<any>(key, url, ttlMs);
   if (valid(j)) return j as T;
+  memCache.delete(key); inFlight.delete(key);
   await AsyncStorage.removeItem(key).catch(() => {});
   const retry = await cached<any>(key, url, ttlMs);
   if (!valid(retry)) throw new Error('Response did not load in full');
   return retry as T;
 }
 
+export function clearApiCaches(){ memCache.clear(); inFlight.clear(); }
 const validSurahList = (j: any) => Array.isArray(j?.data) && j.data.length === 114;
 export async function fetchSurahs(): Promise<SurahMeta[]> {
   let j: any;
@@ -216,7 +219,7 @@ export async function fetchPrayer(
 
   if (coords) {
     const tz = resolveTimeZone(opts.timeZone);
-    const day = computePrayerDay(coords, date, { ...opts, timeZone: tz });
+    const day = computePrayerDay(coords, civilDateToLocalDate(civilToday(tz, date)), { ...opts, timeZone: tz });
     let hijri = hijriFromDate(date, tz);
     if (!hijri) {
       // Runtime lacks the islamic calendar: borrow the Hijri date from a
@@ -325,7 +328,8 @@ export function nextPrayer(timings: Record<string, string>, now = new Date(), ti
 }
 
 export function countdown(to: Date, now = new Date()): string {
-  const s = Math.max(0, Math.floor((to.getTime() - now.getTime()) / 1000));
+  const raw = Math.floor((to.getTime() - now.getTime()) / 1000);
+  const s = Number.isFinite(raw) ? Math.max(0, raw) : 0;
   const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
   return h > 0 ? `${h}h ${String(m).padStart(2, '0')}m` : `${m}m ${String(sec).padStart(2, '0')}s`;
 }

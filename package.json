@@ -64,7 +64,7 @@
     "lint": "eslint app src --max-warnings=999",
     "check:decor": "node scripts/check-decor.mjs",
     "check:qibla": "node scripts/check-qibla.mjs",
-    "check:all": "npm run typecheck && node scripts/check-routes.mjs && node scripts/check-icons.mjs && node scripts/check-decor.mjs && node scripts/check-qibla.mjs && node scripts/check-reciters.mjs && node scripts/check-fuzzy.mjs && node scripts/check-player-bar.mjs && node scripts/check-tabs.mjs && node scripts/check-location.mjs && node scripts/check-android-perf.mjs && node scripts/check-composer.mjs && node scripts/check-adhan.mjs && node scripts/check-player-loading.mjs && node scripts/check-perf.mjs && node scripts/check-v33.mjs && node scripts/check-expo-go.mjs && node scripts/check-reciter-switch.mjs",
+    "check:all": "npm run typecheck && node scripts/check-routes.mjs && node scripts/check-icons.mjs && node scripts/check-decor.mjs && node scripts/check-qibla.mjs && node scripts/check-reciters.mjs && node scripts/check-fuzzy.mjs && node scripts/check-player-bar.mjs && node scripts/check-tabs.mjs && node scripts/check-location.mjs && node scripts/check-android-perf.mjs && node scripts/check-composer.mjs && node scripts/check-adhan.mjs && node scripts/check-player-loading.mjs && node scripts/check-perf.mjs && node scripts/check-v33.mjs && node scripts/check-expo-go.mjs && node scripts/check-reciter-switch.mjs && node scripts/check-v36.mjs",
     "test": "npm run check:all",
     "check:reciters": "node scripts/check-reciters.mjs",
     "check:fuzzy": "node scripts/check-fuzzy.mjs && node scripts/check-player-bar.mjs",
@@ -75,7 +75,8 @@
     "check:player-loading": "node scripts/check-player-loading.mjs",
     "check:perf": "node scripts/check-perf.mjs && node scripts/check-v33.mjs",
     "check:expo-go": "node scripts/check-expo-go.mjs",
-    "check:reciter-switch": "node scripts/check-reciter-switch.mjs"
+    "check:reciter-switch": "node scripts/check-reciter-switch.mjs",
+    "check:v36": "node scripts/check-v36.mjs"
   },
-  "version": "2.21.0"
+  "version": "2.22.0"
 }

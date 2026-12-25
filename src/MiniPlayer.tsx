@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { usePathname, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -15,6 +15,7 @@ export function MiniPlayer() {
   const pathname = usePathname();
   const insets = useSafeAreaInsets();
   const [, force] = useState(0);
+  const lastTap = useRef(0);
   useEffect(() => subscribeMiniPlayer(() => force(n => n + 1)), []);
   const mini = getMiniPlayer();
   // Single bar only: reader + Now Playing render their own bar, so
@@ -26,7 +27,7 @@ export function MiniPlayer() {
     <View style={[styles.wrap, { bottom: insets.bottom + 58 }]}>
       <PressScale haptic="selection"
         accessibilityLabel={`Now playing ${mini.title}, ${mini.subtitle}. Tap to open the player.`}
-        onPress={() => router.push(mini.expandRoute as never)}
+        onPress={() => { const now=Date.now(); if (now-lastTap.current<900) return; lastTap.current=now; router.push(mini.expandRoute as never); }}
         style={[styles.bar, {
           backgroundColor: colors.surface, borderColor: colors.border,
           shadowColor: colors.shadow,

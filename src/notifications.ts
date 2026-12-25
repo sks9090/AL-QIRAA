@@ -349,12 +349,11 @@ async function planNotifications(
   const deduped = planned
     .sort((a, b) => a.at.getTime() - b.at.getTime())
     .filter(p => {
-      const key = `${p.at.getTime()}:${p.title}`;
+      const key = p.userReminderId ? `r:${p.userReminderId}:${p.at.getTime()}` : `${p.at.getTime()}:${p.title}`;
       if (seen.has(key)) return false;
       seen.add(key);
       return true;
-    })
-    .slice(0, MAX_SCHEDULED);
+    });
   upcoming.sort((a, b) => a.at.getTime() - b.at.getTime());
   return { planned: deduped, upcoming };
 }
@@ -407,8 +406,10 @@ async function schedulePrayerNotificationsNow(
   // stay fresh even if alerts are denied or switched off.
   await syncWidgets(settings, place, upcoming);
   // Prayer alerts off must not silence the user's own reminders.
-  const effective = settings.notifications
-    ? planned : planned.filter(p => p.userReminderId);
+  const anyAlertOn = ALERT_PRAYERS.some(n => (settings.prayerAlerts?.[n] ?? 'notification') !== 'off');
+  if (settings.notifications && anyAlertOn && upcoming.length === 0) return -1;
+  const effective = (settings.notifications
+    ? planned : planned.filter(p => p.userReminderId)).slice(0, MAX_SCHEDULED);
   if (!effective.length) {
     await cancelPrayerNotificationsNow();
     return 0;
@@ -468,6 +469,7 @@ export function prayerNotificationSignature(settings: Settings, place: ScheduleP
       ? [place.coords.latitude.toFixed(3), place.coords.longitude.toFixed(3)] : null,
     method: settings.method, madhab: settings.madhab,
     highLatitude: settings.highLatitude, adjustments: settings.adjustments,
+    notifications: settings.notifications,
     alerts: settings.prayerAlerts, pre: settings.preReminderMinutes,
     sounds: settings.prayerSounds ?? null,
     adhanEnabled: settings.adhanEnabled ?? null,

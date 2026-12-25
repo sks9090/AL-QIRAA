@@ -107,7 +107,9 @@ export function AuthRouter({ onDone, firstLaunch = false }: {
   const [showPassword, setShowPassword] = useState(false);
   const [code, setCode] = useState('');
   const [verifyKind, setVerifyKind] = useState<'recovery' | 'signup' | 'email'>('recovery');
-  const [busy, setBusy] = useState<string | null>(null);
+  const [busy, setBusyState] = useState<string | null>(null);
+  const busyRef = useRef<string | null>(null);
+  const setBusy = (v: string | null) => { busyRef.current = v; setBusyState(v); };
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<{ email?: string; password?: string; phone?: string }>({});
   const [notice, setNotice] = useState<string | null>(null);
@@ -143,11 +145,11 @@ export function AuthRouter({ onDone, firstLaunch = false }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [auth.user, auth.pendingRecovery, busy, verifyKind]);
 
-  const go = (next: Step) => { if (busy) return; haptic('selection'); setError(null); setFieldErrors({}); setNotice(null); setStep(next); };
+  const go = (next: Step) => { if (busyRef.current) return; haptic('selection'); setError(null); setFieldErrors({}); setNotice(null); setStep(next); };
   const validEmail = EMAIL_RE.test(email.trim());
 
   const social = async (p: OAuthProvider, label: string) => {
-    if (busy) return;
+    if (busyRef.current) return;
     setError(null);
     if (!auth.providers?.[p]) {
       setNotice(`${label} sign-in is not available right now. Try email instead — ALQIRAA is fully usable without an account.`);
@@ -166,7 +168,7 @@ export function AuthRouter({ onDone, firstLaunch = false }: {
     return false;
   };
   const checkPassword = (min: boolean) => {
-    if (min && password.length > 72) {
+    if (min && new TextEncoder().encode(password).length > 72) {
       // bcrypt silently truncates past 72 bytes; refuse instead of
       // storing a password that is not quite what was typed.
       setFieldErrors(f => ({ ...f, password: 'Choose a password of 72 characters or fewer.' }));
@@ -180,7 +182,7 @@ export function AuthRouter({ onDone, firstLaunch = false }: {
   };
 
   const doSignUp = async () => {
-    if (busy) return;
+    if (busyRef.current) return;
     if (!checkEmail() || !checkPassword(true)) return;
     if (phone.trim() && phone.replace(/\D/g, '').length < 7) {
       setFieldErrors(f => ({ ...f, phone: 'That number looks too short — check it, or leave it blank.' }));
@@ -198,7 +200,7 @@ export function AuthRouter({ onDone, firstLaunch = false }: {
   };
 
   const doSignIn = async () => {
-    if (busy) return;
+    if (busyRef.current) return;
     if (!checkEmail() || !checkPassword(false)) return;
     setBusy('signin'); setError(null);
     const res = await auth.signInWithPassword(email, password);
@@ -208,7 +210,7 @@ export function AuthRouter({ onDone, firstLaunch = false }: {
   };
 
   const doEmailCode = async () => {
-    if (busy) return;
+    if (busyRef.current) return;
     if (!validEmail) {
       setFieldErrors(f => ({ ...f, email: 'Enter your email first, then tap Email me a code instead.' }));
       return;
@@ -223,7 +225,7 @@ export function AuthRouter({ onDone, firstLaunch = false }: {
   };
 
   const doForgot = async () => {
-    if (busy) return;
+    if (busyRef.current) return;
     if (!checkEmail()) return;
     setBusy('forgot'); setError(null);
     const res = await auth.resetPassword(email);
@@ -236,7 +238,7 @@ export function AuthRouter({ onDone, firstLaunch = false }: {
 
   const doVerify = async (value: string) => {
     if (verifyingRef.current || value.length !== 6) return;
-    if (verifyKind === 'recovery' && (password.length < 8 || password.length > 72)) {
+    if (verifyKind === 'recovery' && (password.length < 8 || new TextEncoder().encode(password).length > 72)) {
       setError('Choose a new password of 8 to 72 characters, then enter the code.');
       passwordRef.current?.focus();
       return;
@@ -255,7 +257,7 @@ export function AuthRouter({ onDone, firstLaunch = false }: {
   };
 
   const resend = async () => {
-    if (busy || resendIn > 0) return;
+    if (busyRef.current || resendIn > 0) return;
     setBusy('resend'); setError(null);
     // Resending must match the flow: a sign-up confirmation code is
     // verified as type 'signup', so an OTP resend would produce a

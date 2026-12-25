@@ -499,7 +499,7 @@ export default function Downloads() {
           keyboardDismissMode="on-drag"
           contentContainerStyle={{ paddingHorizontal: space.gutter, paddingBottom: insets.bottom + space.xxxl }}
           ListHeaderComponent={(
-            <View>
+            <View style={surahQuery.trim() ? { display: 'none' } : undefined}>
               <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
                 <Text style={[styles.cardTitle, { color: colors.text }]}>On this device</Text>
                 <Text style={{ color: colors.muted, fontSize: 14, lineHeight: 21, marginTop: 4 }}>

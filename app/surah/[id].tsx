@@ -1734,6 +1734,7 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
       pendingTarget: pendingSwitchRef.current?.target ?? null,
       hasLiveQueue: !!queue && !!playerRef.current && playingRef.current !== null,
     });
+    if (decision === 'cancel-pending') { cancelSwitch(); return; }
     if (decision !== 'begin' || !queue) return;
     cancelSwitch();
     // Free bandwidth for the new voice: the old pool only needs
@@ -2290,6 +2291,7 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
   }, [selected, openActions]);
 
   const shareAyah = useCallback((ayah: Ayah) => {
+    setSelected(null);
     // Beautiful card first (style picker + preview); the share
     // sheet sends readable text from there.
     router.push({
@@ -2610,7 +2612,7 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
   /** THE button: one clear, prominent control that recites the whole
    *  surah start to finish. While it plays it becomes pause/resume
    *  with ayah progress and a stop control. */
-  const playWholeButton = meta && !playing ? (
+  const playWholeButton = meta && (!playing || wholePlaying) ? (
     <View style={s.playWholeWrap}>
       {/* Stop sits beside, not inside, the play control: nested
           pressables can both fire (stop + pause) and confuse

@@ -65,6 +65,7 @@ export function isSwitchReady(
 export type BeginDecision =
   | 'begin'        // start preloading the new voice, old keeps playing
   | 'keep-pending' // this exact switch is already preloading
+  | 'cancel-pending' // user switched back to audible voice
   | 'none';        // already the audible voice (or nothing playing)
 
 /** Decide what a reciter selection means for a live engine.
@@ -79,7 +80,7 @@ export function decideBeginSwitch(args: {
   hasLiveQueue: boolean;
 }): BeginDecision {
   if (!args.hasLiveQueue || !args.audible) return 'none';
-  if (args.target === args.audible) return 'none';
+  if (args.target === args.audible) return args.pendingTarget && args.pendingTarget!==args.target ? 'cancel-pending' : 'none';
   if (args.pendingTarget === args.target) return 'keep-pending';
   return 'begin';
 }

@@ -109,6 +109,7 @@ function mutate<T>(fn: () => Promise<T>): Promise<T> {
   return run;
 }
 
+export function resetNotesCache(){ cache=null; loadPromise=null; }
 export function subscribeLibrary(fn: (lib: Library) => void): () => void {
   listeners.add(fn);
   return () => { listeners.delete(fn); };
@@ -133,7 +134,12 @@ export function loadLibrary(): Promise<Library> {
         cache = sanitiseLibrary(JSON.parse(raw));
         return cache;
       }
-    } catch { /* fall through to seed */ }
+    } catch {
+      // Corrupt payload: quarantine it, never overwrite with seed.
+      try { const raw = await AsyncStorage.getItem(KEY);
+        if (raw) await AsyncStorage.setItem(KEY+':corrupt', raw); } catch {}
+      cache = seed(); return cache;
+    }
     // First run only: seed starter collections. Once anything is
     // persisted (including deleting them all) this never re-seeds.
     return persist(seed());

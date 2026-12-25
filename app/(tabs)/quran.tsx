@@ -311,6 +311,7 @@ export default function Quran() {
     // On-device Arabic search is instant, so it can answer almost as
     // fast as typing; anything that may hit the network (or trigger
     // the one-time Arabic download) waits for a pause first.
+    setSearching(true); setSearchPhase('searching');
     const delay = isArabicQuery(trimmed) && indexReadyRef.current ? 150 : 500;
     const id = setTimeout(async () => {
       setSearching(true); setSearchError(false); setSearchPhase('searching');

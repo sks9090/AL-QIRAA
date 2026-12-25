@@ -307,6 +307,7 @@ export default function Ask() {
   }, []);
   const scrollRef = useRef<React.ElementRef<typeof ScrollView>>(null);
   const busyRef = useRef(false);
+  const askGenRef = useRef(0);
 
   const scrollToEnd = useCallback(() => {
     // Instant on Android: an animated scroll over a long chat is a
@@ -319,6 +320,7 @@ export default function Ask() {
     const question = raw.trim();
     if (!question || busyRef.current) return;
     busyRef.current = true;
+    const gen = ++askGenRef.current;
     setBusy(true);
     setHistory(h => {
       const next = [question, ...h.filter(x => x.toLowerCase() !== question.toLowerCase())]
@@ -330,19 +332,20 @@ export default function Ask() {
     scrollToEnd();
     try {
       const answer = await askAlqiraa(question, settings.translation, settings.tafsir);
-      setTurns(t => t.map((turn, i) => (i === t.length - 1 ? { ...turn, answer } : turn)));
+      if (gen === askGenRef.current)
+        setTurns(t => t.map((turn, i) => (i === t.length - 1 ? { ...turn, answer } : turn)));
     } catch {
-      setTurns(t => t.map((turn, i) => (i === t.length - 1 ? { ...turn, failed: true } : turn)));
+      if (gen === askGenRef.current)
+        setTurns(t => t.map((turn, i) => (i === t.length - 1 ? { ...turn, failed: true } : turn)));
     } finally {
-      busyRef.current = false;
-      setBusy(false);
+      if (gen === askGenRef.current) { busyRef.current = false; setBusy(false); }
       scrollToEnd();
     }
   }, [settings.translation, settings.tafsir, scrollToEnd]);
 
   const onAsk = useCallback((q: string) => { void ask(q); }, [ask]);
   const onOpen = useCallback((route: string) => router.push(route as never), [router]);
-  const onNew = useCallback(() => { setTurns([]); setTopic(null); }, []);
+  const onNew = useCallback(() => { askGenRef.current++; busyRef.current=false; setBusy(false); setTurns([]); setTopic(null); }, []);
   const onClearHistory = useCallback(() => {
     setHistory([]);
     AsyncStorage.removeItem(HISTORY_KEY).catch(() => {});

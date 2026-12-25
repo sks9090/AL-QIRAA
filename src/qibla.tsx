@@ -694,13 +694,16 @@ export const QiblaCompass = memo(function QiblaCompass({ qibla, city, active, co
       accelSub?.remove(); accelSub = undefined;
     };
 
+    let magStarting = false;
     const startMagnetometer = () => {
-      if (cancelled || magSub || osHeadingSeen) return;
+      if (cancelled || magSub || magStarting || osHeadingSeen) return;
+      magStarting = true;
       Magnetometer.isAvailableAsync().then(ok => {
         // The OS heading may have arrived while availability was
         // being checked; starting now would leave two sources
         // fighting over the dial (they differ by tilt/declination).
-        if (cancelled || osHeadingSeen) return;
+        magStarting = false;
+        if (cancelled || osHeadingSeen || magSub) return;
         if (!ok) { unavailableRef.current = true; setUnavailable(true); return; }
         // Gravity for tilt compensation; if it never arrives the
         // flat-only formula below still works with the phone flat.
