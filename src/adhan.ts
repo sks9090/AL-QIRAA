@@ -4,7 +4,14 @@
  * Every recording was verified on its Wikimedia Commons file page
  * (2026-12-25) and is used under the licence shown. Famous muezzin
  * recordings with no verifiable licence are deliberately NOT bundled.
- * Processing: leading quiet trimmed, loudness-matched, mono.
+ * Processing (v31, from the original Commons masters, not the old
+ * 64kbps mono copies): stereo kept, gentle noise reduction, mud cut,
+ * presence/air lift, slight stereo widening, soft compression,
+ * two-pass loudness to -14 LUFS with true peak under -1.1 dBTP
+ * (no clipping), 160kbps stereo MP3. The two close/dry recordings
+ * (Beautiful, Aaqib Azeez) get a whisper of generated hall; the
+ * mosque recordings keep their own natural space. Notification
+ * WAVs are the opening 29.5s at 32kHz mono (was 16kHz).
  * Full-length MP3 plays in-app (preview / tap a prayer alert);
  * the ≤29.5s WAV is the notification sound (iOS caps notification
  * sounds at 30 seconds; Expo Go cannot bundle custom sounds at all,
@@ -38,7 +45,7 @@ export const ADHAN_VOICES: AdhanVoice[] = [
     soundFile: 'adhan_madinah.wav',
     androidSound: 'adhan_madinah',
     durationLabel: '3:06',
-    credit: '"Call to prayer from the Prophet\'s Mosque" by ejaz215, CC BY 3.0, via Wikimedia Commons. Trimmed and loudness-matched.',
+    credit: '"Call to prayer from the Prophet\'s Mosque" by ejaz215, CC BY 3.0, via Wikimedia Commons. Trimmed, cleaned and loudness-matched.',
   },
   {
     id: 'makkah',
@@ -48,7 +55,7 @@ export const ADHAN_VOICES: AdhanVoice[] = [
     soundFile: 'adhan_makkah.wav',
     androidSound: 'adhan_makkah',
     durationLabel: '3:10',
-    credit: '"Adhan, Great Mosque of Mecca" by Seyfula Islam, CC BY 3.0, via Wikimedia Commons. Audio extracted, trimmed and loudness-matched.',
+    credit: '"Adhan, Great Mosque of Mecca" by Seyfula Islam, CC BY 3.0, via Wikimedia Commons. Audio extracted, trimmed, cleaned and loudness-matched.',
   },
   {
     id: 'beautiful',
@@ -58,7 +65,7 @@ export const ADHAN_VOICES: AdhanVoice[] = [
     soundFile: 'adhan_beautiful.wav',
     androidSound: 'adhan_beautiful',
     durationLabel: '2:34',
-    credit: '"Beautiful adhan" by Adam-synagda, CC0 1.0, via Wikimedia Commons. Loudness-matched.',
+    credit: '"Beautiful adhan" by Adam-synagda, CC0 1.0, via Wikimedia Commons. Cleaned and loudness-matched.',
   },
   {
     id: 'azeez',
@@ -68,7 +75,7 @@ export const ADHAN_VOICES: AdhanVoice[] = [
     soundFile: 'adhan_azeez.wav',
     androidSound: 'adhan_azeez',
     durationLabel: '1:27',
-    credit: '"The Adhan" recited by Aaqib Azeez, recorded by Atcovi, CC0 1.0, via Wikimedia Commons. Loudness-matched.',
+    credit: '"The Adhan" recited by Aaqib Azeez, recorded by Atcovi, CC0 1.0, via Wikimedia Commons. Cleaned and loudness-matched.',
   },
   {
     id: 'fajr',
@@ -78,7 +85,7 @@ export const ADHAN_VOICES: AdhanVoice[] = [
     soundFile: 'adhan_fajr.wav',
     androidSound: 'adhan_fajr',
     durationLabel: '4:03',
-    credit: '"Eid al-Fitr Fajr azan at Malmö Mosque" by Islamic Center Malmö (Besim Azemi), CC BY 3.0, via Wikimedia Commons. Audio extracted, trimmed and loudness-matched.',
+    credit: '"Eid al-Fitr Fajr azan at Malmö Mosque" by Islamic Center Malmö (Besim Azemi), CC BY 3.0, via Wikimedia Commons. Audio extracted, trimmed, cleaned and loudness-matched.',
   },
 ];
 

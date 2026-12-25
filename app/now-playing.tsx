@@ -1,6 +1,6 @@
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View,
+  Pressable, ScrollView, StyleSheet, Text, View,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -232,6 +232,10 @@ function NowPlayingScreen({ params }: {
   const lockLiveForRef = useRef<AudioPlayer | null>(null);
   const lockReassertTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const tickerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  // Stall watchdog: a stream can report isLoaded yet never advance
+  // (that cleared the load watchdog and froze the clock/spinner
+  // forever). Track the last moment playback time actually moved.
+  const lastAdvanceRef = useRef({ key: '', time: 0, at: 0 });
   const lastStartRef = useRef(0);
   const publishMiniRef = useRef<(isPlaying: boolean) => void>(() => {});
   const togglePlayRef = useRef<() => void>(() => {});
@@ -274,6 +278,7 @@ function NowPlayingScreen({ params }: {
   const retryRef = useRef<{ key: string; count: number }>({ key: '', count: 0 });
   const stateRef = useRef({ itemIndex, ayah, repeat, queue, reciterId: reciter.id });
   stateRef.current = { itemIndex, ayah, repeat, queue, reciterId: reciter.id };
+  const failCalmlyRef = useRef<(e: unknown) => void>(() => {});
   const startAtRef = useRef<
     (i: number, a: number, overlap?: boolean, startPaused?: boolean) => void>(() => {});
   const continueNextRef = useRef(true);
@@ -409,6 +414,33 @@ function NowPlayingScreen({ params }: {
           if (status.duration > 0) {
             durationsRef.current.set(`${ii}:${a}`, status.duration);
           }
+        }
+        // Buffering follows the live player, not a stale callback:
+        // this is what left the loading state stuck on screen.
+        setBuffering(intentRef.current
+          && (!status.isLoaded || !!status.isBuffering)
+          && !status.didJustFinish);
+        // Stall watchdog: intent is playing but the clock has not
+        // moved for 9s — retry this ayah with a fresh player twice,
+        // then fail calmly instead of spinning at 0:00 forever.
+        const stallKey = `${ii}:${a}:${reciterId}`;
+        const nowMs = Date.now();
+        const seen = lastAdvanceRef.current;
+        if (seen.key !== stallKey || (status.currentTime ?? 0) > seen.time + 0.05) {
+          lastAdvanceRef.current = { key: stallKey, time: status.currentTime ?? 0, at: nowMs };
+        } else if (intentRef.current && !status.didJustFinish
+          && nowMs - seen.at > 9000 && nowMs - lastStartRef.current > 9000
+          && hasAudioClaim(player)) {
+          const rKey = `${ii}:${a}`;
+          const count = retryRef.current.key === rKey ? retryRef.current.count : 0;
+          lastAdvanceRef.current = { key: stallKey, time: status.currentTime ?? 0, at: nowMs };
+          if (count < 2) {
+            retryRef.current = { key: rKey, count: count + 1 };
+            startAtRef.current(ii, a);
+          } else {
+            failCalmlyRef.current(new Error('network request failed'));
+          }
+          return;
         }
         reconcileNative(player, status);
       } catch { /* player removed underneath us */ }
@@ -552,6 +584,7 @@ function NowPlayingScreen({ params }: {
     setError(friendlyMessage(e,
       'Recitation could not load just now. Check your connection and tap play to try again.'));
   }, [stopPlayer]);
+  failCalmlyRef.current = failCalmly;
 
   /** The (item, ayah) after this one, or null at the end of the queue. */
   const nextPosition = useCallback((i: number, a: number, wrap: boolean) => {
@@ -1144,6 +1177,8 @@ function NowPlayingScreen({ params }: {
           <Text maxFontSizeMultiplier={1.4} style={s.queueLine}>
             {finished
               ? 'Queue complete — may it be accepted'
+              : buffering && playing
+                ? 'Loading recitation…'
               : mix
                 ? `Ayah ${queuePosition} of ${totalAyahs} in this mix`
                 : continueNext && queue[itemIndex + 1]
@@ -1175,7 +1210,9 @@ function NowPlayingScreen({ params }: {
           <View style={s.timeRow}>
             <Text maxFontSizeMultiplier={1.3} style={s.timeText}>{fmtTime(elapsedSeconds)}</Text>
             <Text maxFontSizeMultiplier={1.3} style={s.timeText}>
-              Ayah {ayah} · {fmtTime(progress.current)} / {fmtTime(progress.duration)}
+              Ayah {ayah}{progress.duration > 0
+                ? ` · ${fmtTime(progress.current)} / ${fmtTime(progress.duration)}`
+                : buffering && playing ? ' · loading' : ''}
             </Text>
             <Text maxFontSizeMultiplier={1.3} style={s.timeText}>
               -{fmtTime(Math.max(0, totalSeconds - elapsedSeconds))}
@@ -1196,16 +1233,10 @@ function NowPlayingScreen({ params }: {
             accessibilityLabel={finished ? 'Play again' : playing ? 'Pause' : 'Play'}
             busy={buffering && playing}
             style={[s.playBtn, { backgroundColor: palette[2] }]}>
-            {/* The icon is intent only — buffering is a badge on top,
-                never a replacement, so it cannot flicker play/pause
-                at ayah boundaries. */}
+            {/* The icon is intent only. Loading is words under the
+                title, never a spinner stuck on this button. */}
             <Icon name={playing ? 'pause.fill' : 'play.fill'} size={34}
               color={palette[1]} weight="bold" solid />
-            {buffering && playing && (
-              <View pointerEvents="none" style={s.bufferingBadge}>
-                <ActivityIndicator color={palette[2]} size="small" />
-              </View>
-            )}
           </PressScale>
           <PressScale onPress={goNext} accessibilityLabel="Next ayah"
             hitSlop={8} style={s.sideBtn}>
@@ -1328,12 +1359,6 @@ const s = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center',
     shadowColor: '#000000', shadowOpacity: 0.35, shadowRadius: 16,
     shadowOffset: { width: 0, height: 6 }, elevation: 6,
-  },
-  bufferingBadge: {
-    position: 'absolute', top: -4, right: -4,
-    width: 28, height: 28, borderRadius: 14,
-    alignItems: 'center', justifyContent: 'center',
-    backgroundColor: 'rgba(0,0,0,0.45)',
   },
   actionRow: { flexDirection: 'row', gap: space.md, marginTop: space.xl },
   actionBtn: {

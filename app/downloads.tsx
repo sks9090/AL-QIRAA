@@ -558,12 +558,15 @@ export default function Downloads() {
               Restoring merges — newer edits win, nothing is overwritten blindly.
               A backup contains your notes and highlights — share it only where you trust.
             </Text>
-            <View style={{ flexDirection: 'row', gap: space.md, marginTop: space.lg }}>
+            {/* Save and Restore are equals: same size, side by side. */}
+            <View style={{ flexDirection: 'row', gap: space.md, marginTop: space.lg, alignItems: 'stretch' }}>
               <View style={{ flex: 1 }}>
-                <PrimaryButton icon="square.and.arrow.up" label="Save backup" onPress={exportLibrary} />
+                <PrimaryButton icon="square.and.arrow.up" label="Save backup" onPress={exportLibrary}
+                  style={{ flex: 1 }} />
               </View>
               <View style={{ flex: 1 }}>
-                <PrimaryButton icon="square.and.arrow.down" label="Restore backup" onPress={importFromFile} />
+                <PrimaryButton icon="square.and.arrow.down" label="Restore backup" onPress={importFromFile}
+                  style={{ flex: 1 }} />
               </View>
             </View>
             <Pressable onPress={() => setShowImport(v => !v)}

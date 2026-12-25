@@ -281,6 +281,15 @@ export type WhatsNewRelease = {
  */
 export const WHATS_NEW_RELEASES: WhatsNewRelease[] = [
   {
+    version: '2.17.0',
+    title: "What's New",
+    intro: 'A clearer adhan, a calmer player.',
+    items: [
+      { icon: 'speaker.wave.2.fill', title: 'Adhan, beautifully clear', body: 'Every adhan voice was remade from the original recording — stereo, cleaned, fuller and even in volume, with no harsh clipping. Previews in Prayer → Adhan now start the instant you tap.' },
+      { icon: 'play.circle.fill', title: 'Player loading, fixed', body: 'No more spinner stuck on the pause button or a clock frozen at 0:00. Loading is a simple label, and if a stream stalls the player quietly retries instead of sitting silent.' },
+    ],
+  },
+  {
     version: '2.16.0',
     title: "What's New",
     intro: 'The adhan, at last.',

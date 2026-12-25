@@ -52,36 +52,72 @@ export default function Adhan() {
   const [playingId, setPlayingId] = useState<AdhanVoiceId | null>(null);
   const [elapsed, setElapsed] = useState(0);
   const playerRef = useRef<AudioPlayer | null>(null);
+  // Every voice preloaded on mount, so tapping preview plays
+  // instantly instead of decoding a multi-MB file first.
+  const poolRef = useRef<Map<AdhanVoiceId, AudioPlayer>>(new Map());
+  const listenedRef = useRef<Set<AudioPlayer>>(new Set());
   const ownerRef = useRef(nextAudioOwner('adhan'));
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
 
   const stop = useCallback(() => {
+    // Pause and rewind, keep the preloaded player for instant replay.
     deactivateLockScreen(playerRef.current);
-    killPlayer(playerRef.current);
+    try { playerRef.current?.pause(); playerRef.current?.seekTo(0).catch(() => {}); } catch { /* noop */ }
     playerRef.current = null;
     forgetAudioClaims({ owner: ownerRef.current });
     setPlayingId(null);
     setElapsed(0);
   }, []);
-  useEffect(() => stop, [stop]);
+  useEffect(() => {
+    // Preload all voices (bundled files; creation starts decoding).
+    for (const voice of ADHAN_VOICES) {
+      try {
+        if (!poolRef.current.has(voice.id)) {
+          poolRef.current.set(voice.id,
+            tunePlayer(createAudioPlayer(voice.full, RECITATION_PLAYER_OPTIONS)));
+        }
+      } catch { /* created on demand in play() */ }
+    }
+    const pool = poolRef.current;
+    return () => {
+      stop();
+      pool.forEach(pl => killPlayer(pl));
+      pool.clear();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const play = useCallback((voice: AdhanVoice) => {
     stop();
     try {
       ensurePlaybackAudioMode(true).catch(() => {});
-      const player = tunePlayer(createAudioPlayer(voice.full, RECITATION_PLAYER_OPTIONS));
+      let player = poolRef.current.get(voice.id);
+      if (!player) {
+        player = tunePlayer(createAudioPlayer(voice.full, RECITATION_PLAYER_OPTIONS));
+        poolRef.current.set(voice.id, player);
+      } else {
+        player.seekTo(0).catch(() => {});
+      }
       player.volume = clampAdhanVolume(settingsRef.current.adhanVolume);
       playerRef.current = player;
       setPlayingId(voice.id);
-      player.addListener('playbackStatusUpdate', (status: any) => {
-        if (playerRef.current !== player) return;
-        if (typeof status.currentTime === 'number') setElapsed(status.currentTime);
-        if (status.didJustFinish || status.error) stop();
-      });
+      if (!listenedRef.current.has(player)) {
+        listenedRef.current.add(player);
+        player.addListener('playbackStatusUpdate', (status: any) => {
+          if (playerRef.current !== player) return;
+          if (typeof status.currentTime === 'number') setElapsed(status.currentTime);
+          if (status.didJustFinish || status.error) stop();
+        });
+      }
       claimAudio(() => {
         deactivateLockScreen(player); killPlayer(player);
-        if (playerRef.current === player) stop();
+        poolRef.current.delete(voice.id);
+        if (playerRef.current === player) {
+          playerRef.current = null;
+          setPlayingId(null);
+          setElapsed(0);
+        }
       }, { owner: ownerRef.current, player });
       player.play();
       activateLockScreen(player, {
