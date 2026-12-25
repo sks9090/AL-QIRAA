@@ -341,6 +341,11 @@ export type PlayerSession = {
    *  the next surah while minimised, so expanding must rebuild the
    *  same queue or itemIndex points past the end of a fresh one. */
   queueSurahs?: number[];
+  /** Voice actually audible in this session. The saved setting can
+   *  differ (switched while minimised): expanding must preload the
+   *  new voice while this one keeps playing, never cold-start the
+   *  next ayah in a voice whose pool is empty. */
+  reciterId?: string;
   /** Playback intent at handoff (playing vs paused), so an adopting
    *  mount / the mini-player never has to guess it from a buffering
    *  player's transient native state. */
@@ -374,6 +379,9 @@ export type ReaderSession = {
   player: any;
   prefetch: Map<string, any>;
   queue: any;
+  /** Voice actually audible; may differ from the saved setting
+   *  while a seamless switch preloads (src/reciterSwitch.ts). */
+  reciterId?: string;
   playingAyah: number | null;
   paused: boolean;
   waiting: boolean;

@@ -281,6 +281,14 @@ export type WhatsNewRelease = {
  */
 export const WHATS_NEW_RELEASES: WhatsNewRelease[] = [
   {
+    version: '2.21.0',
+    title: "What's New",
+    intro: 'Switching reciter, seamlessly.',
+    items: [
+      { icon: 'waveform', title: 'No more stall when you switch voice', body: 'Pick a different reciter mid-surah and the current voice keeps reciting while the new one quietly gets ready — then it takes over smoothly. No silence, no loading wait, even on a slow connection or short surahs like An-Naas.' },
+    ],
+  },
+  {
     version: '2.20.0',
     title: "What's New",
     intro: 'A calmer Android experience.',

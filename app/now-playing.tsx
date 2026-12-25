@@ -23,6 +23,10 @@ import {
   type MixItem,
 } from '../src/mixes';
 import { RECITERS, findReciter } from '../src/reciters';
+import {
+  decideBeginSwitch, decideOnOldAdvance, decideOnSwitchFailure,
+  isSwitchReady, shouldSwapNow, SWITCH_PRELOAD_AHEAD, SWITCH_RETRY_MS,
+} from '../src/reciterSwitch';
 import { useStore } from '../src/store';
 import { arabicText, haptic, Icon, PressScale, ReciterAvatar } from '../src/ui';
 import { MosqueArtwork } from '../src/MosqueArtwork';
@@ -121,6 +125,27 @@ function NowPlayingScreen({ params }: {
   const lastAdvanceRef = useRef({ key: '', time: 0, at: 0 });
   const lastStartRef = useRef(0);
   const playingReciterRef = useRef<string | null>(null);
+  // Saved setting vs audible voice: the setting changes on tap,
+  // the audible voice only when its preload is ready (see
+  // src/reciterSwitch.ts). settingsReciterRef is the target;
+  // playingReciterRef is what is actually coming out.
+  const settingsReciterRef = useRef(reciter.id);
+  settingsReciterRef.current = reciter.id;
+  const [switchingTo, setSwitchingTo] = useState<string | null>(null);
+  const pendingSwitchRef = useRef<{
+    target: string;
+    players: Map<string, AudioPlayer>;
+    startedAt: number;
+    currentReadyAt: number;
+    attempts: number;
+    timer: ReturnType<typeof setInterval> | null;
+    stagger: ReturnType<typeof setTimeout>[];
+  } | null>(null);
+  const swappingRef = useRef(false);
+  const beginSwitchRef = useRef<(target: string) => void>(() => {});
+  const swapSwitchRef = useRef<(i: number, a: number) => void>(() => {});
+  const retargetSwitchRef = useRef<(i: number, a: number) => void>(() => {});
+  const cancelSwitchRef = useRef<() => void>(() => {});
   const publishMiniRef = useRef<(isPlaying: boolean) => void>(() => {});
   const togglePlayRef = useRef<() => void>(() => {});
   const stopPlayerRef = useRef<() => void>(() => {});
@@ -161,7 +186,7 @@ function NowPlayingScreen({ params }: {
   const errorPlayerRef = useRef<AudioPlayer | null>(null);
   const retryRef = useRef<{ key: string; count: number }>({ key: '', count: 0 });
   const stateRef = useRef({ itemIndex, ayah, repeat, queue, reciterId: reciter.id });
-  stateRef.current = { itemIndex, ayah, repeat, queue, reciterId: reciter.id };
+  stateRef.current = { itemIndex, ayah, repeat, queue, reciterId: playingReciterRef.current ?? reciter.id };
   const failCalmlyRef = useRef<(e: unknown) => void>(() => {});
   const startAtRef = useRef<
     (i: number, a: number, overlap?: boolean, startPaused?: boolean, force?: boolean) => void>(() => {});
@@ -432,6 +457,8 @@ function NowPlayingScreen({ params }: {
   }, [continueNext, singleSurah, repeat, itemIndex, queue]);
 
   const stopPlayer = useCallback(() => {
+    cancelSwitchRef.current();
+    playingReciterRef.current = null;
     if (watchdogRef.current) { clearTimeout(watchdogRef.current); watchdogRef.current = null; }
     clearSwapTimer();
     if (prefetchTimerRef.current) { clearTimeout(prefetchTimerRef.current); prefetchTimerRef.current = null; }
@@ -527,7 +554,20 @@ function NowPlayingScreen({ params }: {
       clearSwapTimer();
       recordAyahsRead(target.surah, [clampedAyah], status.duration ?? 0);
       if (next) {
-        startAtRef.current(next.i, next.a, overlap);
+        const pending = pendingSwitchRef.current;
+        const boundary = pending
+          ? decideOnOldAdvance({
+            pendingTarget: pending.target,
+            nextAyahReadyInNewVoice: isSwitchReady(
+              pending.players.get(`${next.i}:${next.a}:${pending.target}`)
+                ?.currentStatus),
+          })
+          : 'keep-old';
+        if (pending && boundary === 'swap-at-boundary') {
+          swapSwitchRef.current(next.i, next.a);
+        } else {
+          startAtRef.current(next.i, next.a, overlap);
+        }
       } else {
         stopPlayer();
         setFinished(true);
@@ -571,6 +611,12 @@ function NowPlayingScreen({ params }: {
     const target = q[i];
     if (!target) return;
     const clampedAyah = Math.min(itemTo(target), Math.max(itemFrom(target), a));
+    // A pending voice switch follows playback: advancing (or even
+    // jumping) retargets its preload window instead of cancelling
+    // it, so the new voice is warm wherever playback now is.
+    if (pendingSwitchRef.current && !swappingRef.current) {
+      retargetSwitchRef.current(i, clampedAyah);
+    }
     // Double-tap / autoplay+manual guard: re-starting the ayah that
     // just started would stack a second player on the same audio.
     const nowMs = Date.now();
@@ -641,6 +687,7 @@ function NowPlayingScreen({ params }: {
       key: queueKey, player, prefetch: prefetchRef.current,
       itemIndex: i, ayah: clampedAyah,
       queueSurahs: q.map(x => x.surah),
+      reciterId,
       playing: !startPaused,
       lockMetadata: metadata,
       stopTicker,
@@ -732,9 +779,185 @@ function NowPlayingScreen({ params }: {
       prefetchTimerRef.current = null;
       if (playerRef.current === player) fillPrefetch(PRELOAD_DEPTH);
     }, 600);
+    if (!pendingSwitchRef.current
+      && settingsReciterRef.current !== reciterId) {
+      beginSwitchRef.current(settingsReciterRef.current);
+    }
   }, [clearSwapTimer, ensureTicker, failCalmly, lockMetadataFor, nextPosition,
     publishMini, queueKey, registerClaim, setIntent, singleSurah, stopTicker]);
   startAtRef.current = startAt;
+
+  /* ---- seamless reciter switch (src/reciterSwitch.ts) ----
+   * Selecting a new voice only starts preloading it. The audible
+   * voice keeps playing — across ayah boundaries if the network is
+   * slow — and the swap lands once the new voice is loaded and not
+   * buffering. No silence, no Loading label, ever, from a switch. */
+  const cancelSwitch = useCallback(() => {
+    const pending = pendingSwitchRef.current;
+    if (!pending) { setSwitchingTo(null); return; }
+    if (pending.timer) clearInterval(pending.timer);
+    pending.stagger.forEach(t => clearTimeout(t));
+    pending.players.forEach(pl => { try { pl.remove(); } catch { /* noop */ } });
+    pendingSwitchRef.current = null;
+    setSwitchingTo(null);
+  }, []);
+  cancelSwitchRef.current = cancelSwitch;
+
+  const swapSwitch = useCallback((i: number, a: number) => {
+    const pending = pendingSwitchRef.current;
+    if (!pending) return;
+    if (pending.timer) clearInterval(pending.timer);
+    pending.stagger.forEach(t => clearTimeout(t));
+    // The preloaded new-voice players become the pool; the old
+    // voice's pool goes. startAt then picks the current ayah's
+    // already-loaded player straight out of the pool.
+    prefetchRef.current.forEach(pl => { try { pl.remove(); } catch { /* noop */ } });
+    prefetchRef.current.clear();
+    pending.players.forEach((pl, key) => prefetchRef.current.set(key, pl));
+    pendingSwitchRef.current = null;
+    setSwitchingTo(null);
+    durationsRef.current.clear();
+    retryRef.current = { key: '', count: 0 };
+    playingReciterRef.current = pending.target;
+    stateRef.current = { ...stateRef.current, reciterId: pending.target };
+    swappingRef.current = true;
+    try {
+      startAtRef.current(i, a, false, !intentRef.current, true);
+    } finally {
+      swappingRef.current = false;
+    }
+    if (minimizedRef.current) publishMini(intentRef.current);
+  }, [publishMini]);
+  swapSwitchRef.current = swapSwitch;
+
+  const preloadSwitchWindow = useCallback((
+    pending: NonNullable<typeof pendingSwitchRef.current>,
+    i: number, a: number,
+  ) => {
+    const positions: { i: number; a: number }[] = [{ i, a }];
+    let cursor: { i: number; a: number } | null = { i, a };
+    for (let k = 0; k < SWITCH_PRELOAD_AHEAD && cursor; k++) {
+      cursor = nextPosition(cursor.i, cursor.a, stateRef.current.repeat);
+      if (!cursor || (cursor.i === i && cursor.a === a)) break;
+      positions.push(cursor);
+    }
+    const wanted = new Set(positions.map(pos => `${pos.i}:${pos.a}:${pending.target}`));
+    for (const [key, pl] of [...pending.players]) {
+      if (!wanted.has(key)) {
+        try { pl.remove(); } catch { /* noop */ }
+        pending.players.delete(key);
+      }
+    }
+    positions.forEach((pos, idx) => {
+      const key = `${pos.i}:${pos.a}:${pending.target}`;
+      if (pending.players.has(key)) return;
+      const create = () => {
+        if (pendingSwitchRef.current !== pending || pending.players.has(key)) return;
+        const it = stateRef.current.queue[pos.i];
+        if (!it) return;
+        try {
+          pending.players.set(key, tunePlayer(createAudioPlayer(
+            { uri: audioUrl(pending.target, globalAyah(it.surah, pos.a)) },
+            RECITATION_PLAYER_OPTIONS)));
+        } catch { /* poll retries / old voice keeps covering */ }
+      };
+      // Current + next ayah immediately; the one after is staggered
+      // so it does not steal bandwidth from the two that matter.
+      if (idx < 2) create();
+      else pending.stagger.push(setTimeout(create, 400));
+    });
+  }, [nextPosition]);
+
+  const retargetSwitch = useCallback((i: number, a: number) => {
+    const pending = pendingSwitchRef.current;
+    if (!pending) return;
+    pending.currentReadyAt = 0;
+    preloadSwitchWindow(pending, i, a);
+  }, [preloadSwitchWindow]);
+  retargetSwitchRef.current = retargetSwitch;
+
+  const beginSwitch = useCallback((target: string) => {
+    const decision = decideBeginSwitch({
+      audible: playingReciterRef.current,
+      target,
+      pendingTarget: pendingSwitchRef.current?.target ?? null,
+      hasLiveQueue: !!playerRef.current && stateRef.current.queue.length > 0,
+    });
+    if (decision !== 'begin') return;
+    cancelSwitch();
+    // Free bandwidth for the new voice: the old pool only needs
+    // the next ayah or two warm in case playback advances first.
+    const { itemIndex: ii, ayah: a, reciterId: audible } = stateRef.current;
+    const keepOld = new Set<string>();
+    let cursor: { i: number; a: number } | null = { i: ii, a };
+    for (let k = 0; k < 2 && cursor; k++) {
+      cursor = nextPosition(cursor.i, cursor.a, stateRef.current.repeat);
+      if (cursor) keepOld.add(`${cursor.i}:${cursor.a}:${audible}`);
+    }
+    for (const [key, pl] of [...prefetchRef.current]) {
+      if (!keepOld.has(key)) {
+        try { pl.remove(); } catch { /* noop */ }
+        prefetchRef.current.delete(key);
+      }
+    }
+    const pending: NonNullable<typeof pendingSwitchRef.current> = {
+      target, players: new Map(), startedAt: Date.now(),
+      currentReadyAt: 0, attempts: 1, timer: null, stagger: [],
+    };
+    pendingSwitchRef.current = pending;
+    setSwitchingTo(target);
+    preloadSwitchWindow(pending, ii, a);
+    pending.timer = setInterval(() => {
+      if (pendingSwitchRef.current !== pending) return;
+      if (!playerRef.current) { cancelSwitch(); return; }
+      const { itemIndex: ci, ayah: ca } = stateRef.current;
+      const currentPlayer = pending.players.get(`${ci}:${ca}:${target}`);
+      if (!currentPlayer) { preloadSwitchWindow(pending, ci, ca); return; }
+      let status: any = null;
+      try { status = currentPlayer.currentStatus; } catch { /* removed */ }
+      const elapsed = Date.now() - pending.startedAt;
+      const failed = !!status?.error
+        || (!isSwitchReady(status) && elapsed > SWITCH_RETRY_MS);
+      if (failed) {
+        if (decideOnSwitchFailure({
+          attempts: pending.attempts, elapsedMs: elapsed,
+          currentReady: isSwitchReady(status),
+        }) === 'retry') {
+          pending.attempts += 1;
+          pending.startedAt = Date.now();
+          pending.currentReadyAt = 0;
+          pending.players.forEach(pl => { try { pl.remove(); } catch { /* noop */ } });
+          pending.players.clear();
+          preloadSwitchWindow(pending, ci, ca);
+        } else {
+          // New voice could not load: old voice keeps playing and
+          // startAt re-attempts the switch on the next ayah.
+          cancelSwitch();
+        }
+        return;
+      }
+      const currentReady = isSwitchReady(status);
+      if (currentReady && !pending.currentReadyAt) {
+        pending.currentReadyAt = Date.now();
+      }
+      if (!currentReady) pending.currentReadyAt = 0;
+      const next = nextPosition(ci, ca, stateRef.current.repeat);
+      const nextReady = next
+        ? isSwitchReady(pending.players.get(`${next.i}:${next.a}:${target}`)?.currentStatus)
+        : false;
+      if (shouldSwapNow({
+        currentReady,
+        nextReady,
+        hasNext: !!next,
+        currentReadyForMs: pending.currentReadyAt
+          ? Date.now() - pending.currentReadyAt : 0,
+        paused: !intentRef.current,
+      })) {
+        swapSwitch(ci, ca);
+      }
+    }, 100);
+  }, [cancelSwitch, nextPosition, preloadSwitchWindow, swapSwitch]);
+  beginSwitchRef.current = beginSwitch;
 
   // Autoplay the tapped queue once. The audio mode is awaited
   // first: playing in the same tick it was set (unawaited) could
@@ -774,9 +997,17 @@ function NowPlayingScreen({ params }: {
           });
           setQueue(adoptedQueue);
         }
+        // The session knows which voice is actually audible. If
+        // the user switched reciter while minimised, that voice
+        // keeps playing while the new one preloads (below) — the
+        // old behaviour cold-started the next ayah in the new
+        // voice with an empty pool: the An-Naas stall.
+        const audibleReciter = sess.reciterId ?? stateRef.current.reciterId;
+        playingReciterRef.current = audibleReciter;
         stateRef.current = {
           ...stateRef.current, queue: adoptedQueue,
           itemIndex: sess.itemIndex, ayah: sess.ayah,
+          reciterId: audibleReciter,
         };
         sess.onStatus = (status, si, sa, sp) => handleStatusRef.current(si, sa, sp, status);
         sess.stopTicker = stopTicker;
@@ -792,7 +1023,6 @@ function NowPlayingScreen({ params }: {
         // Re-assert the claim under this mount's owner: kills any
         // tail/other engine, and future kills shut this mount down.
         registerClaim(sess.player);
-        playingReciterRef.current = stateRef.current.reciterId;
         setItemIndex(sess.itemIndex);
         setAyah(sess.ayah);
         setIntent(adoptedIntent);
@@ -808,6 +1038,9 @@ function NowPlayingScreen({ params }: {
         }
         ensureTicker();
         setMiniPlayer(null);
+        if (settingsReciterRef.current !== audibleReciter) {
+          beginSwitchRef.current(settingsReciterRef.current);
+        }
       } else {
         // A session whose player no longer holds a claim is a zombie
         // (another engine took over): never adopt it — that froze
@@ -819,22 +1052,20 @@ function NowPlayingScreen({ params }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [queue.length]);
 
-  // Reciter switch mid-playback: restart the CURRENT ayah with the
-  // new voice immediately. Without this the old voice finished the
-  // ayah, the preload pool (keyed by reciter) was empty for the new
-  // voice, and the next ayah cold-started into a long
-  // "Loading recitation…" stall with flickering labels.
+  // Reciter switch mid-playback: preload the new voice while the
+  // audible one keeps playing, swap only when ready. (Restarting
+  // the current ayah cold in the new voice was the stall: silence
+  // plus "Loading recitation…" until the network delivered.)
   useEffect(() => {
-    if (!playingReciterRef.current || playingReciterRef.current === reciter.id) return;
-    if (!playerRef.current || finished) return;
-    prefetchRef.current.forEach(pl => { try { pl.remove(); } catch { /* noop */ } });
-    prefetchRef.current.clear();
-    durationsRef.current.clear();
-    retryRef.current = { key: '', count: 0 };
-    const { itemIndex: ii, ayah: a } = stateRef.current;
-    startAtRef.current(ii, a, false, !intentRef.current, true);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [reciter.id]);
+    if (finished || error) { playingReciterRef.current = null; return; }
+    if (!playerRef.current || !playingReciterRef.current) return;
+    if (playingReciterRef.current !== reciter.id) {
+      beginSwitchRef.current(reciter.id);
+    } else if (pendingSwitchRef.current) {
+      // Switched back to the audible voice: drop the pending one.
+      cancelSwitchRef.current();
+    }
+  }, [reciter.id, finished, error]);
 
   useEffect(() => () => {
     if (minimizedRef.current) return; // mini-player owns it now
@@ -954,6 +1185,7 @@ function NowPlayingScreen({ params }: {
         key: queueKey, player: playerRef.current, prefetch: prefetchRef.current,
         itemIndex: stateRef.current.itemIndex, ayah: stateRef.current.ayah,
         queueSurahs: stateRef.current.queue.map(x => x.surah),
+        reciterId: playingReciterRef.current ?? settingsReciterRef.current,
         playing: intentRef.current,
         lockMetadata: lockMetadataRef.current ?? undefined,
         stopTicker,
@@ -1081,6 +1313,8 @@ function NowPlayingScreen({ params }: {
           <Text maxFontSizeMultiplier={1.4} style={s.queueLine}>
             {finished
               ? 'Queue complete — may it be accepted'
+              : switchingTo
+                ? `Switching to ${findReciter(switchingTo)?.label ?? 'new voice'} — recitation keeps playing`
               : buffering && playing
                 ? 'Loading recitation…'
               : mix
