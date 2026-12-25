@@ -281,6 +281,14 @@ export type WhatsNewRelease = {
  */
 export const WHATS_NEW_RELEASES: WhatsNewRelease[] = [
   {
+    version: '2.32.0',
+    title: "What's New",
+    intro: 'Android, beautiful like iPhone.',
+    items: [
+      { icon: 'sparkles', title: 'Android looks like iPhone', body: 'On Android the tabs are now a floating glass pill, headers are centred with a glass back button, and buttons feel like iPhone — no more plain Material bars. iPhone is unchanged.' },
+    ],
+  },
+  {
     version: '2.31.0',
     title: "What's New",
     intro: 'Only your playlists.',
