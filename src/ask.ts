@@ -1,0 +1,331 @@
+/**
+ * Ask ALQIRAA — grounded answers, no guessing.
+ *
+ * There is deliberately no language model here and no paid service:
+ * an answer is composed only from passages actually retrieved from
+ * the Quran (translation + Arabic), tafsir, hadith and the adhkar /
+ * duas already in the app, each shown with its source underneath.
+ * If nothing relevant is found, the answer says so plainly instead
+ * of inventing one. Free forever, and the adhkar part works fully
+ * offline; Quran Arabic works offline once that text is saved.
+ */
+import {
+  fetchAyah, fetchSurah, fetchSurahs, fetchTafsir, isArabicQuery,
+  normalizeArabicForSearch, parseReference, searchQuran, TAFSIRS,
+} from './api';
+import { ADHKAR_CATEGORIES } from './adhkar';
+import { COLLECTIONS, fetchHadithSection, fetchSections } from './hadith';
+
+export type AskSource = {
+  kind: 'quran' | 'hadith' | 'dua' | 'tafsir';
+  title: string;
+  citation: string;
+  arabic?: string;
+  transliteration?: string;
+  text: string;
+  /** In-app route that opens this source in full. */
+  route: string;
+  score: number;
+};
+
+export type AskAnswer = {
+  intro: string;
+  sources: AskSource[];
+  followUps: string[];
+  /** True when part of the search could not run (e.g. offline). */
+  partial?: boolean;
+};
+
+export const SUGGESTED_QUESTIONS = [
+  'What should I say before sleeping?',
+  'Dua for wearing new clothes',
+  'What does the Quran say about patience?',
+  'Dua for anxiety and grief',
+  'What is said about intentions?',
+  'Dua for my parents',
+  'Verses about gratitude',
+  'What should I say when I wake up?',
+];
+
+const STOP = new Set(('a an the and or of to in on for with is are was were be been am do does did '
+  + 'what when where who whom why how which can could should would i me my we our you your he she '
+  + 'they them it its this that these those there here about into from at by as if then than so '
+  + 'say says said tell give show find verse verses ayah ayahs surah quran hadith dua duas please '
+  + 'islam islamic muslim prophet muhammad allah god lord').split(' '));
+
+/** Topic words people use -> words the sources actually use. */
+const SYNONYMS: Record<string, string[]> = {
+  sleep: ['sleep', 'night', 'bed'], sleeping: ['sleep', 'night'],
+  wake: ['waking', 'morning'], waking: ['waking'],
+  clothes: ['clothing', 'garment', 'clothed'], clothing: ['clothing', 'garment'],
+  anxiety: ['anxiety', 'grief', 'distress', 'worry'], anxious: ['anxiety', 'grief'],
+  sad: ['grief', 'sorrow', 'distress'], sadness: ['grief', 'sorrow'],
+  patience: ['patience', 'patient', 'steadfast'], patient: ['patience', 'patient'],
+  gratitude: ['grateful', 'gratitude', 'thankful', 'thanks'], grateful: ['grateful', 'thanks'],
+  forgiveness: ['forgive', 'forgiveness', 'repent'], forgive: ['forgive', 'forgiveness'],
+  parents: ['parents', 'mother', 'father'], mother: ['mother', 'parents'],
+  father: ['father', 'parents'], children: ['children', 'offspring'],
+  wealth: ['wealth', 'provision', 'sustenance'], money: ['wealth', 'provision'],
+  rizq: ['provision', 'sustenance'], debt: ['debt'], debts: ['debt'],
+  knowledge: ['knowledge', 'learn'], exam: ['knowledge', 'ease', 'chest'],
+  travel: ['journey', 'travel', 'travelling'], travelling: ['journey', 'travel'],
+  eat: ['eating', 'food'], eating: ['eating', 'food'], food: ['food', 'eating'],
+  anger: ['anger', 'angry'], angry: ['anger'],
+  illness: ['illness', 'sick', 'healing', 'cure'], sick: ['sick', 'illness', 'healing'],
+  death: ['death', 'die', 'hereafter'], dying: ['death'],
+  marriage: ['marriage', 'wife', 'husband', 'spouse'], wife: ['wife', 'spouse'],
+  husband: ['husband', 'spouse'], heart: ['heart', 'hearts'],
+  protection: ['protection', 'protect', 'refuge'], protect: ['protect', 'refuge'],
+  morning: ['morning'], evening: ['evening'], night: ['night'],
+  intentions: ['intentions', 'intention'], intention: ['intentions'],
+  charity: ['charity', 'give', 'spend'], fasting: ['fasting', 'fast'],
+  prayer: ['prayer', 'pray'], salah: ['prayer'], jannah: ['paradise', 'garden'],
+  paradise: ['paradise', 'garden'], hell: ['hell', 'fire'],
+  mercy: ['mercy', 'merciful'], love: ['love', 'loves'],
+  fear: ['fear', 'afraid'], hope: ['hope'], trust: ['trust', 'reliance'],
+  home: ['home', 'house'], house: ['home', 'house'],
+  masjid: ['mosque', 'masjid'], mosque: ['mosque'],
+  rain: ['rain'], wind: ['wind'], thunder: ['thunder'],
+  friday: ['friday', 'jumuah'], ramadan: ['ramadan', 'fasting'],
+  laylatul: ['laylatul', 'qadr', 'decree'], qadr: ['qadr', 'decree'],
+  istighfar: ['forgiveness', 'astaghfirullah'], salawat: ['blessings', 'prophet'],
+};
+
+function keywords(question: string): string[] {
+  const words = question.toLowerCase().replace(/[^a-z0-9\s'-]/g, ' ')
+    .split(/\s+/).map(w => w.replace(/^'+|'+$/g, '')).filter(w => w.length > 2 && !STOP.has(w));
+  const out: string[] = [];
+  for (const w of words) {
+    if (!out.includes(w)) out.push(w);
+    for (const s of SYNONYMS[w] ?? []) if (!out.includes(s)) out.push(s);
+  }
+  return out;
+}
+
+const hits = (text: string, words: string[]) => {
+  const t = ` ${text.toLowerCase()} `;
+  return words.reduce((n, w) => n + (t.includes(w) ? 1 : 0), 0);
+};
+
+/* ---------------- Adhkar & duas (on-device, always offline) ------- */
+
+function searchAdhkar(question: string, words: string[]): AskSource[] {
+  const q = question.toLowerCase();
+  const arabicQ = isArabicQuery(question) ? normalizeArabicForSearch(question) : '';
+  const scored: AskSource[] = [];
+  for (const cat of ADHKAR_CATEGORIES) {
+    for (const item of cat.items) {
+      let score = 0;
+      score += hits(item.title, words) * 4;
+      score += hits(`${cat.title} ${cat.subtitle}`, words) * 3;
+      score += hits(item.translation, words) * 2;
+      score += hits(item.transliteration, words);
+      if (words.some(w => cat.id.includes(w))) score += 5;
+      if (q.includes('sleep') && cat.id === 'sleep') score += 6;
+      if ((q.includes('wake') || q.includes('waking')) && cat.id === 'waking') score += 6;
+      if (arabicQ && normalizeArabicForSearch(item.arabic).includes(arabicQ)) score += 8;
+      if (score < 4) continue;
+      scored.push({
+        kind: 'dua',
+        title: item.title,
+        citation: `${cat.title} · ${item.source}${item.count > 1 ? ` · ×${item.count}` : ''}`,
+        arabic: item.arabic,
+        transliteration: item.transliteration,
+        text: item.translation,
+        route: `/adhkar/${cat.id}`,
+        score,
+      });
+    }
+  }
+  // The same text appears in morning/evening/etc — keep the best copy.
+  const seen = new Map<string, AskSource>();
+  for (const s of scored.sort((a, b) => b.score - a.score)) {
+    const key = s.arabic ?? s.title;
+    if (!seen.has(key)) seen.set(key, s);
+  }
+  return [...seen.values()].slice(0, 3);
+}
+
+/* ---------------- Quran ------------------------------------------- */
+
+async function searchQuranSources(
+  question: string, words: string[], translation: string,
+): Promise<{ sources: AskSource[]; partial: boolean }> {
+  // A direct reference ("2:255", "Al-Kahf 10") is answered exactly.
+  try {
+    const surahs = await fetchSurahs();
+    const ref = parseReference(question, surahs);
+    if (ref) {
+      const { meta, ayahs } = await fetchSurah(ref.surah, translation);
+      const ayah = ayahs[ref.ayah - 1];
+      if (ayah) {
+        return {
+          partial: false,
+          sources: [{
+            kind: 'quran',
+            title: `Surah ${meta.englishName}`,
+            citation: `Quran ${ref.surah}:${ref.ayah}`,
+            arabic: ayah.arabic, text: ayah.translation,
+            route: `/surah/${ref.surah}?ayah=${ref.ayah}`, score: 100,
+          }],
+        };
+      }
+    }
+  } catch { /* fall through to keyword search */ }
+
+  const queries = isArabicQuery(question)
+    ? [question.trim()]
+    : [...new Set(words.slice(0, 4))];
+  const byRef = new Map<string, AskSource & { global: number }>();
+  let partial = false;
+  for (const query of queries) {
+    try {
+      const { matches } = await searchQuran(query, translation);
+      for (const m of matches.slice(0, 60)) {
+        const key = `${m.surahNumber}:${m.numberInSurah}`;
+        const score = 6 + hits(m.text, words) * 2 - Math.min(3, m.text.length / 220);
+        const existing = byRef.get(key);
+        if (existing) { existing.score += 3; continue; }
+        byRef.set(key, {
+          kind: 'quran',
+          title: `Surah ${m.surahName}`,
+          citation: `Quran ${m.surahNumber}:${m.numberInSurah}`,
+          arabic: m.arabic ? m.text : undefined,
+          text: m.arabic ? '' : m.text,
+          route: `/surah/${m.surahNumber}?ayah=${m.numberInSurah}`,
+          score, global: m.number,
+        });
+      }
+    } catch { partial = true; }
+    if (byRef.size >= 40) break;
+  }
+  const top = [...byRef.values()].sort((a, b) => b.score - a.score).slice(0, 3);
+  // Fill in the Arabic (or translation) for the winners.
+  await Promise.all(top.map(async s => {
+    if (s.arabic && s.text) return;
+    try {
+      const ayah = await fetchAyah(s.global, translation);
+      s.arabic = s.arabic ?? ayah.arabic;
+      s.text = s.text || ayah.translation;
+    } catch { partial = true; }
+  }));
+  return { sources: top.map(({ global: _g, ...s }) => s), partial };
+}
+
+/* ---------------- Hadith ------------------------------------------ */
+
+async function searchHadithSources(words: string[]): Promise<{ sources: AskSource[]; partial: boolean }> {
+  if (words.length === 0) return { sources: [], partial: false };
+  let partial = false;
+  // Small complete collections always; big collections only in the
+  // sections whose titles match — never a blind crawl of everything.
+  const jobs: { collection: string; section: number }[] = [
+    { collection: 'nawawi', section: 1 },
+    { collection: 'qudsi', section: 1 },
+  ];
+  for (const id of ['bukhari', 'muslim']) {
+    try {
+      const sections = await fetchSections(id);
+      sections
+        .map(sec => ({ sec, score: hits(sec.title, words) }))
+        .filter(x => x.score > 0)
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 2)
+        .forEach(x => jobs.push({ collection: id, section: x.sec.n }));
+    } catch { partial = true; }
+  }
+  const nameOf = (id: string) => COLLECTIONS.find(c => c.id === id)?.name ?? id;
+  const scored: AskSource[] = [];
+  await Promise.all(jobs.map(async job => {
+    try {
+      const list = await fetchHadithSection(job.collection, job.section);
+      for (const h of list) {
+        const score = hits(h.text, words) * 2;
+        if (score < 4) continue;
+        scored.push({
+          kind: 'hadith',
+          title: nameOf(job.collection),
+          citation: `${nameOf(job.collection)} ${h.number}${h.grades.length ? ` · ${h.grades.join('; ')}` : ''}`,
+          arabic: h.arabic || undefined,
+          text: h.text.length > 700 ? `${h.text.slice(0, 700).trim()}…` : h.text,
+          route: `/hadith/${job.collection}?section=${job.section}`,
+          score,
+        });
+      }
+    } catch { partial = true; }
+  }));
+  const seen = new Set<string>();
+  const sources = scored.sort((a, b) => b.score - a.score)
+    .filter(s => !seen.has(s.citation) && seen.add(s.citation))
+    .slice(0, 2);
+  return { sources, partial };
+}
+
+/* ---------------- Compose ----------------------------------------- */
+
+const FOLLOW_UPS: [RegExp, string[]][] = [
+  [/sleep|night/i, ['What should I say when I wake up?', 'Verses about gratitude']],
+  [/anxiety|grief|sad|worry/i, ['What does the Quran say about patience?', 'Dua for my parents']],
+  [/patience|patient/i, ['Dua for anxiety and grief', 'Verses about gratitude']],
+  [/cloth/i, ['What should I say before sleeping?', 'Dua for my parents']],
+];
+
+export async function askAlqiraa(
+  question: string, translation: string, tafsirId: number,
+): Promise<AskAnswer> {
+  const q = question.trim();
+  const words = keywords(q);
+  const duas = searchAdhkar(q, words);
+  const [quran, hadith] = await Promise.all([
+    searchQuranSources(q, words, translation),
+    searchHadithSources(words),
+  ]);
+
+  const wantsDua = /\b(dua|say|recite|before|when|wearing|sleep|wake|eat|travel|enter|leave)\b/i.test(q);
+  const ruling = /\b(haram|halal|permissible|allowed|forbidden|sin|fatwa|ruling)\b/i.test(q);
+
+  let sources: AskSource[] = wantsDua
+    ? [...duas, ...quran.sources.slice(0, 2), ...hadith.sources.slice(0, 1)]
+    : [...quran.sources, ...hadith.sources, ...duas.slice(0, 1)];
+
+  // Tafsir for the leading verse, when we have one.
+  const lead = sources.find(s => s.kind === 'quran');
+  const refMatch = lead?.citation.match(/(\d+):(\d+)/);
+  if (lead && refMatch && !wantsDua) {
+    try {
+      const text = await fetchTafsir(Number(refMatch[1]), Number(refMatch[2]), tafsirId);
+      const label = TAFSIRS.find(t => t.id === tafsirId)?.label ?? 'Tafsir';
+      if (text.trim().length > 40) {
+        sources = [...sources, {
+          kind: 'tafsir',
+          title: label,
+          citation: `${label} on Quran ${refMatch[1]}:${refMatch[2]}`,
+          text: text.length > 650 ? `${text.slice(0, 650).trim()}…` : text,
+          route: lead.route, score: 0,
+        }];
+      }
+    } catch { /* tafsir is a bonus, never a blocker */ }
+  }
+
+  const followUps = FOLLOW_UPS.find(([re]) => re.test(q))?.[1]
+    ?? ['What should I say before sleeping?', 'What does the Quran say about patience?'];
+
+  if (sources.length === 0) {
+    return {
+      intro: 'I could not find a passage about that in the Quran, hadith or duas I can search. '
+        + 'Try fewer words, a topic like “patience” or “gratitude”, a dua occasion like “before sleeping”, '
+        + 'or a reference like 2:255. I only answer from sources I can show you — I will not guess.',
+      sources: [], followUps,
+      partial: quran.partial || hadith.partial,
+    };
+  }
+
+  const intro = ruling
+    ? 'ALQIRAA does not give rulings or fatwas. Here are the closest passages from the sources, '
+      + 'shown exactly as they are — for a ruling on your situation, please ask a qualified scholar.'
+    : wantsDua && duas.length
+      ? 'Here is what is reported for this, with its source underneath each one. Tap any card to open it in full.'
+      : 'Here are the closest passages I found, each with its source underneath. Tap any card to read it in context.';
+
+  return { intro, sources, followUps, partial: quran.partial || hadith.partial };
+}

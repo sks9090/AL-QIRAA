@@ -281,6 +281,16 @@ export type WhatsNewRelease = {
  */
 export const WHATS_NEW_RELEASES: WhatsNewRelease[] = [
   {
+    version: '2.1.0',
+    title: "What's New",
+    intro: 'Ask, and see the source.',
+    items: [
+      { icon: 'waveform', title: '46 reciters, with faces', body: 'Search a much bigger library of voices — murattal, mujawwad and teaching styles — with portraits where licence-safe photos exist and previews for every reciter.' },
+      { icon: 'play.circle.fill', title: 'Listen like music', body: 'Whole surahs play continuously as one track with a draggable timeline, elapsed and remaining time, next and previous surah, and a mini-player above the tab bar.' },
+      { icon: 'text.bubble.fill', title: 'Ask ALQIRAA', body: 'Ask about a topic, a dua for an occasion, or a verse. Every answer comes from the Quran, hadith, tafsir or duas in the app, with its source shown underneath — never a guess, never a fatwa. Free forever, like everything here.' },
+    ],
+  },
+  {
     version: '2.0.2',
     title: "What's New",
     intro: 'Calmer, cleaner.',

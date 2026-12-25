@@ -89,7 +89,7 @@ interface CompassTheme {
 }
 
 const COMPASS_THEMES: CompassTheme[] = [
-  { // Deep emerald enamel, gilt engraving, eight-point khatam medallion.
+  { // Deep emerald enamel, gilt engraving, pointed-arch medallion.
     id: 'emerald', label: 'Emerald',
     bezel: ['#E7CE8B', '#B08A2E', '#7A5C1C'], face: ['#0E5C3A', '#06301F'],
     tickMajor: '#E3C878', tickMinor: '#2E7D57',
@@ -100,7 +100,7 @@ const COMPASS_THEMES: CompassTheme[] = [
     tickStep: 2, numerals: true, intercardinals: true, serif: false,
     screws: false, swatch: '#0A4A2F',
   },
-  { // Midnight gold: near-black blue, starfield, crescent centre.
+  { // Midnight gold: near-black blue, crescent centre.
     id: 'midnight', label: 'Midnight',
     bezel: ['#5A6B84', '#2A3648', '#141D2B'], face: ['#14233C', '#070D1A'],
     tickMajor: '#E3C878', tickMinor: '#3D5478',
@@ -180,35 +180,8 @@ const KaabaGlyph = memo(function KaabaGlyph({ x, y, scale = 1 }: { x: number; y:
 function CentreMotif({ theme }: { theme: CompassTheme }) {
   const col = theme.motifColor;
   switch (theme.motif) {
-    case 'star8': {
-      const sq = (rot: number) => {
-        const pts = [0, 90, 180, 270].map(a => { const p = polar(a + rot, 34); return `${p.x},${p.y}`; }).join(' ');
-        return <Polygon key={rot} points={pts} fill="none" stroke={col} strokeWidth={1.4} opacity={0.85} />;
-      };
-      return <G>{sq(0)}{sq(45)}<Circle cx={C} cy={C} r={24} fill="none" stroke={col} strokeWidth={0.8} opacity={0.6} /></G>;
-    }
-    case 'crescent':
-      return (
-        <G>
-          <Path d={`M ${C + 16} ${C - 26} A 30 30 0 1 0 ${C + 16} ${C + 26} A 24 24 0 1 1 ${C + 16} ${C - 26} Z`}
-            fill={col} opacity={0.9} />
-          <Polygon points={`${C + 20},${C - 8} ${C + 22.5},${C - 1.5} ${C + 29},${C - 1.5} ${C + 24},${C + 2.5} ${C + 26},${C + 9} ${C + 20},${C + 5} ${C + 14},${C + 9} ${C + 16},${C + 2.5} ${C + 11},${C - 1.5} ${C + 17.5},${C - 1.5}`}
-            fill={col} opacity={0.9} />
-        </G>
-      );
-    case 'rose': {
-      const spike = (deg: number, len: number, w: number, fill: string, op: number) => {
-        const tip = polar(deg, len), l = polar(deg - 90, w), r = polar(deg + 90, w);
-        return <Polygon key={`${deg}-${len}`} points={`${tip.x},${tip.y} ${l.x},${l.y} ${r.x},${r.y}`} fill={fill} opacity={op} />;
-      };
-      return (
-        <G>
-          {[0, 90, 180, 270].map(d => spike(d, 42, 7, col, 0.9))}
-          {[45, 135, 225, 315].map(d => spike(d, 30, 5, col, 0.45))}
-          <Circle cx={C} cy={C} r={13} fill="none" stroke={col} strokeWidth={1} opacity={0.7} />
-        </G>
-      );
-    }
+    case 'star8':
+    case 'zellige':
     case 'sunburst':
       return (
         <G>
@@ -220,13 +193,6 @@ function CentreMotif({ theme }: { theme: CompassTheme }) {
           <Circle cx={C} cy={C} r={44} fill="none" stroke={col} strokeWidth={1} opacity={0.6} />
         </G>
       );
-    case 'zellige': {
-      const sq = (rot: number) => {
-        const pts = [0, 90, 180, 270].map(a => { const p = polar(a + rot, 26); return `${p.x},${p.y}`; }).join(' ');
-        return <Polygon key={rot} points={pts} fill="none" stroke={col} strokeWidth={1.6} opacity={0.8} />;
-      };
-      return <G>{sq(0)}{sq(45)}<Circle cx={C} cy={C} r={18} fill="none" stroke={col} strokeWidth={1} opacity={0.6} /></G>;
-    }
     default:
       return <Circle cx={C} cy={C} r={36} fill="none" stroke={col} strokeWidth={1} opacity={0.8} />;
   }

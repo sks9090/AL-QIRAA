@@ -1,20 +1,40 @@
 /**
- * Reciters whose per-ayah audio was verified streaming (first and
- * last ayah checked) at the bitrate listed — some editions only
- * exist at 64kbps, and requesting 128 for them returns 403, which
- * is why two of the original five silently failed before.
- * Arabic names are the reciters' own names for the medallion.
+ * Reciters whose per-ayah audio was verified streaming (first ayah,
+ * Ayat al-Kursi and last ayah checked) on 2026-12-25.
+ *
+ * Two free sources, both per-ayah so highlighting, repeat and
+ * downloads keep working for every voice:
+ *  - `ar.*` ids stream from the same content service as before, at
+ *    the bitrate listed (some only exist at 64kbps; asking for 128
+ *    returns an error, which is why two of the original five once
+ *    silently failed).
+ *  - `ea:` ids stream from EveryAyah's free per-ayah archive.
+ * Face photos are used only where a licence-safe portrait exists on
+ * Wikimedia Commons (credited in Credits & Licences); everyone else
+ * gets an elegant initial medallion — never a broken image.
  */
-export type Reciter = { id: string; label: string; arabic: string; bitrate: 64 | 128 };
+export type Reciter = {
+  id: string; label: string; arabic: string;
+  bitrate: number; style?: string; photo?: string;
+};
 
+const WM = 'https://thumb.wikimedia.org/wikipedia/commons/thumb';
 export const RECITERS: Reciter[] = [
-  { id: 'ar.alafasy', label: 'Mishary Alafasy', arabic: 'مشاري العفاسي', bitrate: 128 },
-  { id: 'ar.abdurrahmaansudais', label: 'Abdurrahman As-Sudais', arabic: 'عبد الرحمن السديس', bitrate: 64 },
+  { id: 'ar.alafasy', label: 'Mishary Alafasy', arabic: 'مشاري العفاسي', bitrate: 128, photo: `${WM}/9/98/Mishary_Rashid_Alafasy_portrait_brown_background.jpg/400px-Mishary_Rashid_Alafasy_portrait_brown_background.jpg` },
+  { id: 'ea:Yasser_Ad-Dussary_128kbps', label: 'Yasser Ad-Dosari', arabic: 'ياسر الدوسري', bitrate: 128 },
+  { id: 'ar.abdurrahmaansudais', label: 'Abdurrahman As-Sudais', arabic: 'عبد الرحمن السديس', bitrate: 64, photo: 'https://upload.wikimedia.org/wikipedia/commons/8/8c/Abdul_Rahman_Al-Sudais_-_Cropped.png' },
   { id: 'ar.mahermuaiqly', label: 'Maher Al-Muaiqly', arabic: 'ماهر المعيقلي', bitrate: 128 },
-  { id: 'ar.saoodshuraym', label: 'Saud Ash-Shuraim', arabic: 'سعود الشريم', bitrate: 64 },
-  { id: 'ar.husary', label: 'Mahmoud Al-Husary', arabic: 'محمود خليل الحصري', bitrate: 128 },
-  { id: 'ar.minshawi', label: 'Mohamed Al-Minshawi', arabic: 'محمد صديق المنشاوي', bitrate: 128 },
-  { id: 'ar.abdulbasitmurattal', label: 'Abdul Basit (Murattal)', arabic: 'عبد الباسط عبد الصمد', bitrate: 64 },
+  { id: 'ar.saoodshuraym', label: 'Saud Ash-Shuraim', arabic: 'سعود الشريم', bitrate: 64, photo: 'https://upload.wikimedia.org/wikipedia/commons/8/8f/Saud_Shuraim.png' },
+  { id: 'ea:Abdullaah_3awwaad_Al-Juhaynee_128kbps', label: 'Abdullah Al-Juhani', arabic: 'عبد الله عواد الجهني', bitrate: 128, photo: `${WM}/2/25/Abdullah_Al_Juhany_%28Cropped%29.png/400px-Abdullah_Al_Juhany_%28Cropped%29.png` },
+  { id: 'ea:Nasser_Alqatami_128kbps', label: 'Nasser Al-Qatami', arabic: 'ناصر القطامي', bitrate: 128 },
+  { id: 'ea:Ghamadi_40kbps', label: 'Saad Al-Ghamdi', arabic: 'سعد الغامدي', bitrate: 40, photo: `${WM}/4/43/Saad_al_Ghamdi.jpg/400px-Saad_al_Ghamdi.jpg` },
+  { id: 'ar.husary', label: 'Mahmoud Al-Husary', arabic: 'محمود خليل الحصري', bitrate: 128, style: 'Murattal', photo: 'https://upload.wikimedia.org/wikipedia/commons/7/70/Hussary.jpg' },
+  { id: 'ar.minshawi', label: 'Mohamed Al-Minshawi', arabic: 'محمد صديق المنشاوي', bitrate: 128, style: 'Murattal' },
+  { id: 'ar.abdulbasitmurattal', label: 'Abdul Basit', arabic: 'عبد الباسط عبد الصمد', bitrate: 64, style: 'Murattal', photo: `${WM}/9/9d/Abdul_Basit_Abdul_Samad_at_Centenary_Celebration_Of_Darul_Uloom_Deoband_1980.jpg/400px-Abdul_Basit_Abdul_Samad_at_Centenary_Celebration_Of_Darul_Uloom_Deoband_1980.jpg` },
+  { id: 'ea:Abdul_Basit_Mujawwad_128kbps', label: 'Abdul Basit', arabic: 'عبد الباسط عبد الصمد', bitrate: 128, style: 'Mujawwad', photo: `${WM}/9/9d/Abdul_Basit_Abdul_Samad_at_Centenary_Celebration_Of_Darul_Uloom_Deoband_1980.jpg/400px-Abdul_Basit_Abdul_Samad_at_Centenary_Celebration_Of_Darul_Uloom_Deoband_1980.jpg` },
+  { id: 'ar.husarymujawwad', label: 'Al-Husary', arabic: 'الحصري المجود', bitrate: 128, style: 'Mujawwad', photo: 'https://upload.wikimedia.org/wikipedia/commons/7/70/Hussary.jpg' },
+  { id: 'ar.minshawimujawwad', label: 'Al-Minshawi', arabic: 'المنشاوي المجود', bitrate: 64, style: 'Mujawwad' },
+  { id: 'ea:Husary_Muallim_128kbps', label: 'Al-Husary', arabic: 'الحصري المعلم', bitrate: 128, style: 'Muallim (teaching)', photo: 'https://upload.wikimedia.org/wikipedia/commons/7/70/Hussary.jpg' },
   { id: 'ar.hudhaify', label: 'Ali Al-Hudhaify', arabic: 'علي الحذيفي', bitrate: 128 },
   { id: 'ar.shaatree', label: 'Abu Bakr Ash-Shatri', arabic: 'أبو بكر الشاطري', bitrate: 128 },
   { id: 'ar.hanirifai', label: 'Hani Ar-Rifai', arabic: 'هاني الرفاعي', bitrate: 64 },
@@ -23,10 +43,55 @@ export const RECITERS: Reciter[] = [
   { id: 'ar.muhammadjibreel', label: 'Muhammad Jibreel', arabic: 'محمد جبريل', bitrate: 128 },
   { id: 'ar.abdullahbasfar', label: 'Abdullah Basfar', arabic: 'عبد الله بصفر', bitrate: 64 },
   { id: 'ar.aymanswoaid', label: 'Ayman Sowaid', arabic: 'أيمن سويد', bitrate: 64 },
-  { id: 'ar.husarymujawwad', label: 'Al-Husary (Mujawwad)', arabic: 'الحصري المجود', bitrate: 128 },
-  { id: 'ar.minshawimujawwad', label: 'Al-Minshawi (Mujawwad)', arabic: 'المنشاوي المجود', bitrate: 64 },
   { id: 'ar.abdulsamad', label: 'Abdul Samad', arabic: 'عبد الصمد', bitrate: 64 },
+  { id: 'ea:Fares_Abbad_64kbps', label: 'Fares Abbad', arabic: 'فارس عباد', bitrate: 64 },
+  { id: 'ea:Salah_Al_Budair_128kbps', label: 'Salah Al-Budair', arabic: 'صلاح البدير', bitrate: 128 },
+  { id: 'ea:Abdullah_Matroud_128kbps', label: 'Abdullah Al-Matrood', arabic: 'عبد الله المطرود', bitrate: 128 },
+  { id: 'ea:Khaalid_Abdullaah_al-Qahtaanee_192kbps', label: 'Khaled Al-Qahtani', arabic: 'خالد القحطاني', bitrate: 192 },
+  { id: 'ea:Mohammad_al_Tablaway_128kbps', label: 'Mohamed At-Tablawi', arabic: 'محمد الطبلاوي', bitrate: 128 },
+  { id: 'ea:Mustafa_Ismail_48kbps', label: 'Mustafa Ismail', arabic: 'مصطفى إسماعيل', bitrate: 48 },
+  { id: 'ea:mahmoud_ali_al_banna_32kbps', label: 'Mahmoud Ali Al-Banna', arabic: 'محمود علي البنا', bitrate: 32 },
+  { id: 'ea:Ibrahim_Akhdar_32kbps', label: 'Ibrahim Al-Akhdar', arabic: 'إبراهيم الأخضر', bitrate: 32 },
+  { id: 'ea:Ali_Jaber_64kbps', label: 'Ali Jaber', arabic: 'علي جابر', bitrate: 64 },
+  { id: 'ea:Ahmed_Neana_128kbps', label: 'Ahmad Neana', arabic: 'أحمد نعينع', bitrate: 128 },
+  { id: 'ea:Akram_AlAlaqimy_128kbps', label: 'Akram Al-Alaqimy', arabic: 'أكرم العلاقمي', bitrate: 128 },
+  { id: 'ea:Ali_Hajjaj_AlSuesy_128kbps', label: 'Ali Hajjaj As-Souissi', arabic: 'علي حجاج السويسي', bitrate: 128 },
+  { id: 'ea:Karim_Mansoori_40kbps', label: 'Karim Mansoori', arabic: 'كريم منصوري', bitrate: 40 },
+  { id: 'ea:Muhammad_AbdulKareem_128kbps', label: 'Muhammad Abdul-Kareem', arabic: 'محمد عبد الكريم', bitrate: 128 },
+  { id: 'ea:Muhsin_Al_Qasim_192kbps', label: 'Muhsin Al-Qasim', arabic: 'محسن القاسم', bitrate: 192 },
+  { id: 'ea:Nabil_Rifa3i_48kbps', label: 'Nabil Ar-Rifai', arabic: 'نبيل الرفاعي', bitrate: 48 },
+  { id: 'ea:Parhizgar_48kbps', label: 'Shahriar Parhizgar', arabic: 'شهريار پرهیزگار', bitrate: 48 },
+  { id: 'ea:Sahl_Yassin_128kbps', label: 'Sahl Yasin', arabic: 'سهل ياسين', bitrate: 128 },
+  { id: 'ea:Salaah_AbdulRahman_Bukhatir_128kbps', label: 'Salah Bukhatir', arabic: 'صلاح بوخاطر', bitrate: 128 },
+  { id: 'ea:Yaser_Salamah_128kbps', label: 'Yasser Salamah', arabic: 'ياسر سلامة', bitrate: 128 },
+  { id: 'ea:aziz_alili_128kbps', label: 'Aziz Alili', arabic: 'عزيز عليلي', bitrate: 128 },
+  { id: 'ea:khalefa_al_tunaiji_64kbps', label: 'Khalifa At-Tunaiji', arabic: 'خليفة الطنيجي', bitrate: 64 },
 ];
 
 export const reciterBitrate = (id: string): number =>
   RECITERS.find(r => r.id === id)?.bitrate ?? 128;
+
+export const reciterLabel = (r: Reciter): string =>
+  r.style ? `${r.label} (${r.style})` : r.label;
+
+/** Ayahs per surah — maps a global ayah number to surah:ayah. */
+const AYAH_COUNTS = [7,286,200,176,120,165,206,75,129,109,123,111,43,52,99,128,111,110,98,135,112,78,118,64,77,227,93,88,69,60,34,30,73,54,45,83,182,88,75,85,54,53,89,59,37,35,38,29,18,45,60,49,62,55,78,96,29,22,24,13,14,11,11,18,12,12,30,52,52,44,28,28,20,56,40,31,50,40,46,42,29,19,36,25,22,17,19,26,30,20,15,21,11,8,8,19,5,8,8,11,11,8,3,9,5,4,7,3,6,3,5,4,5,6];
+
+export function surahAyahOf(globalAyah: number): { surah: number; ayah: number } {
+  let rest = Math.min(6236, Math.max(1, globalAyah));
+  for (let s = 0; s < 114; s++) {
+    if (rest <= AYAH_COUNTS[s]) return { surah: s + 1, ayah: rest };
+    rest -= AYAH_COUNTS[s];
+  }
+  return { surah: 114, ayah: 6 };
+}
+
+/** Per-ayah audio URL for any reciter, from whichever free source. */
+export function reciterAudioUrl(reciter: string, globalAyah: number): string {
+  if (reciter.startsWith('ea:')) {
+    const { surah, ayah } = surahAyahOf(globalAyah);
+    const file = `${String(surah).padStart(3, '0')}${String(ayah).padStart(3, '0')}.mp3`;
+    return `https://everyayah.com/data/${reciter.slice(3)}/${file}`;
+  }
+  return `https://cdn.islamic.network/quran/audio/${reciterBitrate(reciter)}/${reciter}/${globalAyah}.mp3`;
+}

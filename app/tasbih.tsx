@@ -1,11 +1,11 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Animated, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Svg, { Circle } from 'react-native-svg';
 import { useStore } from '../src/store';
 import { radius, space, type } from '../src/theme';
-import { arabicText, FadeIn, haptic, ScreenSub, Icon, PressScale, useReduceMotion } from '../src/ui';
+import { arabicText, FadeIn, haptic, ScreenSub, Icon, PressScale } from '../src/ui';
 
 const PHRASES = [
   { arabic: 'سُبْحَانَ اللَّهِ', label: 'SubhanAllah' },
@@ -104,23 +104,7 @@ export default function Tasbih() {
   const pct = target ? count / target : 0;
   const complete = count >= target;
 
-  // The ring is set instantly per tap and the count pops on the
-  // native driver. The old ring ran Animated.timing with
-  // useNativeDriver:false — every tap queued a 220ms JS-thread
-  // animation, which is exactly the choppiness on rapid counting.
-  const pop = useRef(new Animated.Value(1)).current;
-  const reducedMotion = useReduceMotion();
-  const firstCount = useRef(true);
-  useEffect(() => {
-    if (firstCount.current) { firstCount.current = false; return; }
-    // The count pop is exactly the kind of motion Reduce Motion
-    // exists to remove — it used to run regardless.
-    if (reducedMotion) { pop.setValue(1); return; }
-    pop.setValue(1.09);
-    const run = Animated.spring(pop, { toValue: 1, useNativeDriver: true, friction: 6, tension: 320 });
-    run.start();
-    return () => run.stop();
-  }, [count, pop, reducedMotion]);
+  // Calm counter: no scale pop — the number simply changes.
 
   const tap = () => {
     // Ignore taps until the saved counter has loaded, or the late
@@ -265,12 +249,12 @@ export default function Tasbih() {
               strokeDasharray={circumference}
               strokeDashoffset={circumference * (1 - Math.min(1, pct))} />
           </Svg>
-          <PressScale onPress={tap}
+          <Pressable onPress={() => { haptic(!complete && count + 1 >= target ? 'success' : 'light'); tap(); }}
+            accessibilityRole="button"
             accessibilityLabel={`Count ${PHRASES[phrase].label}`}
             accessibilityValue={{ min: 0, max: target, now: Math.min(count, target),
               text: complete ? `Round complete, ${count} of ${target}` : `${count} of ${target}` }}
             accessibilityHint={complete ? 'Double tap to start the next round' : 'Double tap to count one'}
-            haptic={!complete && count + 1 >= target ? 'success' : 'light'}
             style={[s.circle, {
               width: size - stroke * 2 - 8, height: size - stroke * 2 - 8,
               borderRadius: radius.pill,
@@ -281,11 +265,10 @@ export default function Tasbih() {
               style={[arabicText(32), s.arabic, { color: colors.goldLight }]}>
               {PHRASES[phrase].arabic}
             </Text>
-            <Animated.Text maxFontSizeMultiplier={1.15}
-              style={[s.count, { color: complete ? colors.primary : colors.text,
-                transform: [{ scale: pop }] }]}>
+            <Text maxFontSizeMultiplier={1.15}
+              style={[s.count, { color: complete ? colors.primary : colors.text }]}>
               {count}
-            </Animated.Text>
+            </Text>
             <Text style={[s.meta, { color: colors.muted }]}>
               {complete ? 'Round complete' : `of ${target}`}
             </Text>
@@ -299,7 +282,7 @@ export default function Tasbih() {
             <Text style={[s.hint, { color: colors.muted }]}>
               {complete ? 'Tap to start the next round' : 'Tap to count'}
             </Text>
-          </PressScale>
+          </Pressable>
         </View>
       </FadeIn>
     </ScrollView>
@@ -325,17 +308,18 @@ const s = StyleSheet.create({
   phraseArabic: { textAlign: 'center', lineHeight: 32 },
   phraseLabel: { ...type.caption, letterSpacing: 0.1, textAlign: 'center' },
   targetRow: {
-    flexDirection: 'row', alignItems: 'center', gap: space.sm,
+    flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm,
     paddingHorizontal: space.gutter,
   },
   targetChip: {
+    flexGrow: 1, flexBasis: 64,
     borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: space.lg, minHeight: 44,
+    paddingHorizontal: space.md, minHeight: 44,
     alignItems: 'center', justifyContent: 'center',
   },
   targetText: { ...type.subhead, fontWeight: '700', fontVariant: ['tabular-nums'] },
   reset: {
-    width: 44, height: 44, borderRadius: radius.pill, marginLeft: 'auto',
+    width: 44, height: 44, borderRadius: radius.pill,
     alignItems: 'center', justifyContent: 'center',
   },
   resetNoMargin: { marginLeft: 0 },
@@ -347,8 +331,8 @@ const s = StyleSheet.create({
   },
   arabic: { textAlign: 'center', lineHeight: 54 },
   count: {
-    fontSize: 72, fontWeight: '300', lineHeight: 80,
-    letterSpacing: -1, fontVariant: ['tabular-nums'],
+    fontSize: 72, fontWeight: '300', lineHeight: 80, minWidth: 170,
+    textAlign: 'center', letterSpacing: 0, fontVariant: ['tabular-nums'],
   },
   meta: { ...type.subhead, fontVariant: ['tabular-nums'] },
   roundsPill: {

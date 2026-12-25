@@ -392,7 +392,7 @@ export default function Home() {
             style={s.duoCardWrap}>
             <Card style={s.duoCardPlain}>
               <View style={s.reciterTopRow}>
-                <ReciterAvatar label={reciter.label} arabic={reciter.arabic} size={38} />
+                <ReciterAvatar label={reciter.label} arabic={reciter.arabic} photo={reciter.photo} size={38} />
                 <View style={[s.reciterPlay, { backgroundColor: colors.primary }]}>
                   <Icon name="play.fill" size={14} color={colors.onPrimary} weight="bold" solid />
                 </View>
@@ -409,6 +409,28 @@ export default function Home() {
             </Card>
           </PressScale>
         </View>
+      </FadeIn>
+
+      <FadeIn delay={100}>
+        <PressScale haptic="light"
+          accessibilityLabel="Ask ALQIRAA. Answers from the Quran, hadith and duas, with sources."
+          onPress={() => router.push('/ask')}
+          style={s.cardWrap}>
+          <Card style={s.continueCard}>
+            <View style={s.continueRow}>
+              <Icon name="text.bubble.fill" size={22} color={colors.primary} weight="semibold" />
+              <View style={{ flex: 1 }}>
+                <Text maxFontSizeMultiplier={1.6} style={[s.continueTitle, { color: colors.text }]}>
+                  Ask ALQIRAA
+                </Text>
+                <Text maxFontSizeMultiplier={1.6} style={[s.continueSub, { color: colors.muted }]}>
+                  “What should I say before sleeping?” — answered from the sources
+                </Text>
+              </View>
+              <Icon name="chevron.right" size={13} color={colors.muted} weight="semibold" />
+            </View>
+          </Card>
+        </PressScale>
       </FadeIn>
 
       <FadeIn delay={120}>

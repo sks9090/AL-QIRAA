@@ -1,6 +1,6 @@
 import React, { memo, useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
-  AccessibilityInfo, ActivityIndicator, Animated, AppState, Easing, Platform, Pressable, StyleSheet, Text, TextInput, View,
+  AccessibilityInfo, ActivityIndicator, Animated, AppState, Easing, Image, Platform, Pressable, StyleSheet, Text, TextInput, View,
   type StyleProp, type TextStyle, type ViewStyle,
 } from 'react-native';
 import { SymbolView } from 'expo-symbols';
@@ -173,48 +173,33 @@ export const PressScale = memo(function PressScale({ onPress, style, children, a
 /* Islamic geometric pattern + hero                                    */
 /* ------------------------------------------------------------------ */
 
-/** Points of a square with circumradius r, rotated `deg`, centred on (cx, cy). */
-function squarePoints(cx: number, cy: number, r: number, deg: number): string {
-  return [0, 90, 180, 270]
-    .map(a => {
-      const t = ((a + deg) * Math.PI) / 180;
-      return `${(cx + r * Math.cos(t)).toFixed(2)},${(cy + r * Math.sin(t)).toFixed(2)}`;
-    })
-    .join(' ');
-}
-
 /**
- * Subtle eight-point star (khatam) tile pattern. Absolutely fills its
- * parent, ignores touches, and sits at very low opacity by default —
- * texture you feel rather than see. Parent needs overflow hidden +
- * a border radius if it should clip to rounded corners.
+ * Subtle pointed-arch lattice (mihrab arches in rows — neutral
+ * Islamic geometry, no star/symbol motif). Absolutely fills its
+ * parent, ignores touches, sits at very low opacity: texture you
+ * feel rather than see.
  */
 export const PatternWatermark = memo(function PatternWatermark({
   color, opacity = 0.06, size = 56,
 }: { color?: string; opacity?: number; size?: number }) {
   const { colors } = useStore();
   const rawId = useId().replace(/[^a-zA-Z0-9]/g, '');
-  const id = `khatam${rawId}`;
-  const c = size / 2;
-  const r = size * 0.34;
+  const id = `arch${rawId}`;
   const stroke = color ?? colors.gold;
-  const star = (cx: number, cy: number, rad: number) => [
-    <Path key={`${cx}-${cy}-a`} d={`M${squarePoints(cx, cy, rad, 0).split(' ').join(' L')} Z`}
-      fill="none" stroke={stroke} strokeWidth={1} />,
-    <Path key={`${cx}-${cy}-b`} d={`M${squarePoints(cx, cy, rad, 45).split(' ').join(' L')} Z`}
-      fill="none" stroke={stroke} strokeWidth={1} />,
-  ];
+  const w = size / 2;
+  const arch = (x: number, y: number) =>
+    `M${x},${y + size} L${x},${y + size * 0.42} Q${x},${y + size * 0.14} ${x + w / 2},${y + size * 0.06} Q${x + w},${y + size * 0.14} ${x + w},${y + size * 0.42} L${x + w},${y + size}`;
   return (
     <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
       style={[StyleSheet.absoluteFill, { opacity }]}>
       <Svg width="100%" height="100%">
         <Defs>
           <Pattern id={id} x={0} y={0} width={size} height={size} patternUnits="userSpaceOnUse">
-            {star(c, c, r)}
-            {star(0, 0, r * 0.55)}
-            {star(size, 0, r * 0.55)}
-            {star(0, size, r * 0.55)}
-            {star(size, size, r * 0.55)}
+            <Path d={arch(0, 0)} fill="none" stroke={stroke} strokeWidth={1} />
+            <Path d={arch(w, 0)} fill="none" stroke={stroke} strokeWidth={1} />
+            <Path d={arch(-w / 2, -size / 2)} fill="none" stroke={stroke} strokeWidth={1} />
+            <Path d={arch(w / 2, -size / 2)} fill="none" stroke={stroke} strokeWidth={1} />
+            <Path d={arch(w * 1.5, -size / 2)} fill="none" stroke={stroke} strokeWidth={1} />
           </Pattern>
         </Defs>
         <Rect x={0} y={0} width="100%" height="100%" fill={`url(#${id})`} />
@@ -835,15 +820,26 @@ export const SecondaryButton = memo(function SecondaryButton({ label, onPress, i
  *  a medallion never breaks or expires. Colour is deterministic
  *  per reciter so each voice is recognisable at a glance. */
 const RECITER_TINTS = ['#0A5C3F', '#7A5F1E', '#14532D', '#8A6D2F', '#0B6B4F', '#5B4A1F'];
-export const ReciterAvatar = memo(function ReciterAvatar({ label, arabic, size = 40 }: {
-  label: string; arabic?: string; size?: number;
+export const ReciterAvatar = memo(function ReciterAvatar({ label, arabic, size = 40, photo }: {
+  label: string; arabic?: string; size?: number; photo?: string;
 }) {
   const { colors } = useStore();
+  const [broken, setBroken] = useState(false);
   let hash = 0;
   for (const ch of label) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
   const tint = RECITER_TINTS[hash % RECITER_TINTS.length];
   const parts = label.replace(/\(.*?\)/g, '').trim().split(/\s+/).filter(Boolean);
   const initials = ((parts[0]?.[0] ?? '') + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase();
+  if (photo && !broken) {
+    return (
+      <Image source={{ uri: photo }} accessible={false}
+        onError={() => setBroken(true)} resizeMode="cover"
+        style={{
+          width: size, height: size, borderRadius: size / 2,
+          borderWidth: 1.5, borderColor: colors.gold, backgroundColor: tint,
+        }} />
+    );
+  }
   return (
     <View accessible={false} style={{
       width: size, height: size, borderRadius: size / 2,

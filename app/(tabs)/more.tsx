@@ -72,7 +72,11 @@ function Picker<T extends string | number>({ icon, title, options, value, open, 
   previewingId?: T | null;
 }) {
   const { colors } = useStore();
+  const [query, setQuery] = useState('');
   const current = options.find(o => o.id === value);
+  const shown = query.trim()
+    ? options.filter(o => `${o.label} ${o.arabic ?? ''}`.toLowerCase().includes(query.trim().toLowerCase()))
+    : options;
   return (
     <>
       {/* Current choice as subtitle: long labels (calculation methods)
@@ -85,16 +89,33 @@ function Picker<T extends string | number>({ icon, title, options, value, open, 
         )} />
       {open && (
         <View accessibilityRole="radiogroup" accessibilityLabel={title}>
-          {options.map((o, i) => (
+          {options.length > 12 && (
+            <View style={{ paddingHorizontal: 16, paddingVertical: 10 }}>
+              <TextInput value={query} onChangeText={setQuery}
+                placeholder={`Search ${options.length} reciters…`}
+                placeholderTextColor={colors.muted} autoCapitalize="none" autoCorrect={false}
+                accessibilityLabel={`Search ${title}`}
+                style={{
+                  minHeight: 44, borderRadius: 12, paddingHorizontal: 14,
+                  backgroundColor: colors.surface2, color: colors.text, fontSize: 16,
+                }} />
+              {shown.length === 0 && (
+                <Text style={{ color: colors.muted, fontSize: 14, marginTop: 10 }}>
+                  No reciter matches “{query}”.
+                </Text>
+              )}
+            </View>
+          )}
+          {shown.map((o, i) => (
         <Pressable key={String(o.id)} accessibilityRole="radio"
           accessibilityLabel={o.label}
           accessibilityState={{ selected: o.id === value, checked: o.id === value }}
           onPress={() => { haptic('selection'); onSelect(o.id); }}
           style={({ pressed }) => pressed && { backgroundColor: colors.pressed }}>
-          <View style={[s.optionRow, !(last && i === options.length - 1) && {
+          <View style={[s.optionRow, !(last && i === shown.length - 1) && {
             borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.separator,
           }]}>
-            {!!avatars && <ReciterAvatar label={o.label} arabic={o.arabic} size={38} />}
+            {!!avatars && <ReciterAvatar label={o.label} arabic={o.arabic} photo={(o as any).photo} size={38} />}
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text maxFontSizeMultiplier={1.6} numberOfLines={1}
                 style={[s.optionTitle, { color: colors.text }]}>{o.label}</Text>
@@ -425,6 +446,9 @@ export default function More() {
             subtitle="Months and prayer times" onPress={() => router.push('/calendar')} />
           <Row icon="circle.dotted" title="Tasbih counter"
             subtitle="Digital dhikr counter" onPress={() => router.push('/tasbih')} />
+          <Row icon="text.bubble.fill" title="Ask ALQIRAA"
+            subtitle="Answers from the Quran, hadith and duas, with sources"
+            onPress={() => router.push('/ask')} />
           <Row icon="moon.stars.fill" title="Ramadan"
             subtitle="Suhoor, iftar, taraweeh and your Quran goal"
             onPress={() => router.push('/ramadan')} />
@@ -515,7 +539,7 @@ export default function More() {
         <SectionHeader title="Audio" />
         <Group>
           <Picker icon="waveform" title="Reciter" avatars
-            options={RECITERS} value={settings.reciter}
+            options={RECITERS.map(r => ({ ...r, label: r.style ? `${r.label} (${r.style})` : r.label }))} value={settings.reciter}
             open={openPicker === 'reciter'}
             onToggle={() => { if (openPicker === 'reciter') stopPreview(); togglePicker('reciter'); }}
             onPreview={togglePreview} previewingId={previewingReciter}

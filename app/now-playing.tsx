@@ -6,7 +6,8 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
-import { claimAudio, IS_REAL_BUILD, killPlayer } from '../src/playback';
+import Slider from '@react-native-community/slider';
+import { claimAudio, IS_REAL_BUILD, killPlayer, setMiniPlayer } from '../src/playback';
 import Svg, { Circle, Defs, LinearGradient as SvgGradient, Mask, Path, Rect, Stop } from 'react-native-svg';
 import { audioUrl, fetchSurahs } from '../src/api';
 import { friendlyMessage } from '../src/net';
@@ -16,7 +17,7 @@ import {
 } from '../src/mixes';
 import { RECITERS } from '../src/reciters';
 import { useStore } from '../src/store';
-import { arabicText, FadeIn, Icon, PatternWatermark, PressScale } from '../src/ui';
+import { arabicText, FadeIn, haptic, Icon, PatternWatermark, PressScale, ReciterAvatar } from '../src/ui';
 import { radius, space, type } from '../src/theme';
 
 /* ------------------------------------------------------------------ */
@@ -207,7 +208,9 @@ export default function NowPlaying() {
   const [repeat, setRepeat] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [progress, setProgress] = useState({ current: 0, duration: 0 });
-  const [trackWidth, setTrackWidth] = useState(0);
+  const [scrub, setScrub] = useState<number | null>(null);
+  const minimizedRef = useRef(false);
+  const durationsRef = useRef<number[]>([]);
 
   const item = queue[itemIndex];
   const totalAyahs = queue.reduce((sum, q) => sum + itemAyahCount(q), 0);
@@ -324,6 +327,7 @@ export default function NowPlaying() {
           current: status.currentTime ?? 0,
           duration: status.duration ?? 0,
         });
+        if (status.duration > 0) durationsRef.current.push(status.duration);
       }
       if (!status.didJustFinish || finishedPlayerRef.current === player) return;
       finishedPlayerRef.current = player;
@@ -362,6 +366,7 @@ export default function NowPlaying() {
   }, [queue.length]);
 
   useEffect(() => () => {
+    if (minimizedRef.current) return; // mini-player owns it now
     if (watchdogRef.current) clearTimeout(watchdogRef.current);
     try { playerRef.current?.pause(); } catch { /* noop */ }
     playerRef.current?.remove();
@@ -404,13 +409,59 @@ export default function NowPlaying() {
     }
   }, [ayah, itemIndex, progress.current, queue]);
 
-  const seek = useCallback((locationX: number) => {
-    const player = playerRef.current;
-    if (!player || trackWidth <= 0 || progress.duration <= 0) return;
-    const fraction = Math.min(1, Math.max(0, locationX / trackWidth));
-    player.seekTo(fraction * progress.duration).catch(() => {});
-    setProgress(p => ({ ...p, current: fraction * p.duration }));
-  }, [progress.duration, trackWidth]);
+  /** Seek anywhere in the whole surah/mix timeline: the slider maps
+   *  to an ayah, and the remainder of the drag maps inside it. */
+  const seekTimeline = useCallback((fraction: number) => {
+    const q = stateRef.current.queue;
+    const total = q.reduce((sum, x) => sum + itemAyahCount(x), 0);
+    if (!total) return;
+    let pos = Math.min(total - 0.001, Math.max(0, fraction * total));
+    for (let i = 0; i < q.length; i++) {
+      const count = itemAyahCount(q[i]);
+      if (pos < count) {
+        const ayahOffset = Math.floor(pos);
+        const within = pos - ayahOffset;
+        const targetAyah = itemFrom(q[i]) + ayahOffset;
+        if (i === stateRef.current.itemIndex && targetAyah === stateRef.current.ayah
+          && playerRef.current && progress.duration > 0) {
+          playerRef.current.seekTo(within * progress.duration).catch(() => {});
+        } else {
+          startAtRef.current(i, targetAyah);
+        }
+        return;
+      }
+      pos -= count;
+    }
+  }, [progress.duration]);
+
+  const goNextSurah = useCallback(() => {
+    if (itemIndex + 1 < queue.length) startAtRef.current(itemIndex + 1, itemFrom(queue[itemIndex + 1]));
+    else if (singleSurah && singleSurah < 114) router.replace(`/now-playing?surah=${singleSurah + 1}` as never);
+  }, [itemIndex, queue, router, singleSurah]);
+
+  const goPrevSurah = useCallback(() => {
+    if (itemIndex > 0) startAtRef.current(itemIndex - 1, itemFrom(queue[itemIndex - 1]));
+    else if (singleSurah && singleSurah > 1) router.replace(`/now-playing?surah=${singleSurah - 1}` as never);
+  }, [itemIndex, queue, router, singleSurah]);
+
+  const minimize = useCallback(() => {
+    minimizedRef.current = true;
+    const publish = (isPlaying: boolean) => setMiniPlayer({
+      title: item?.name ?? 'ALQIRAA',
+      subtitle: `${reciter.label} · Ayah ${ayah}`,
+      playing: isPlaying,
+      photo: reciter.photo, label: reciter.label, arabic: reciter.arabic,
+      expandRoute: mix ? `/now-playing?mix=${mix.id}&start=${itemIndex}` : `/now-playing?surah=${item?.surah ?? 1}&ayah=${ayah}`,
+      toggle: () => {
+        const p = playerRef.current;
+        if (!p) return;
+        if (p.playing) { p.pause(); publish(false); } else { p.play(); publish(true); }
+      },
+      stop: () => { stopPlayer(); setMiniPlayer(null); },
+    });
+    publish(playing);
+    if (router.canGoBack()) router.back(); else router.replace('/');
+  }, [ayah, item, itemIndex, mix, playing, reciter, router, stopPlayer]);
 
   if (!item) {
     return (
@@ -431,6 +482,11 @@ export default function NowPlaying() {
     ? Math.min(1, progress.current / progress.duration) : 0;
   const queueFraction = totalAyahs > 0
     ? Math.min(1, (queuePosition - 1 + ayahFraction) / totalAyahs) : 0;
+  const avgAyah = durationsRef.current.length
+    ? durationsRef.current.reduce((a, b) => a + b, 0) / durationsRef.current.length
+    : (progress.duration || 6);
+  const totalSeconds = totalAyahs * avgAyah;
+  const elapsedSeconds = scrub !== null ? scrub * totalSeconds : queueFraction * totalSeconds;
 
   return (
     <LinearGradient colors={[palette[0], palette[1]]} start={{ x: 0, y: 0 }} end={{ x: 0.3, y: 1 }}
@@ -444,8 +500,8 @@ export default function NowPlaying() {
         showsVerticalScrollIndicator={false}>
         <View style={s.topRow}>
           <PressScale
-            onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
-            accessibilityLabel="Back" hitSlop={8} style={s.iconBtn}>
+            onPress={minimize}
+            accessibilityLabel="Minimise to mini player" hitSlop={8} style={s.iconBtn}>
             <Icon name="chevron.down" size={20} color="#FFFFFF" weight="semibold" solid />
           </PressScale>
           <View style={{ flex: 1, alignItems: 'center' }}>
@@ -498,37 +554,33 @@ export default function NowPlaying() {
         )}
 
         <View style={s.progressBlock}>
-          <Pressable
-            accessibilityRole="adjustable"
-            accessibilityLabel={`Ayah progress, ${fmtTime(progress.current)} of ${fmtTime(progress.duration)}`}
-            accessibilityValue={{
-              min: 0, max: Math.round(progress.duration),
-              now: Math.round(progress.current),
-            }}
-            onLayout={e => setTrackWidth(e.nativeEvent.layout.width)}
-            onPress={e => seek(e.nativeEvent.locationX)}
-            hitSlop={{ top: 14, bottom: 14 }}
-            style={s.track}>
-            <View style={[s.trackFill, {
-              width: `${ayahFraction * 100}%`, backgroundColor: palette[2],
-            }]} />
-            <View style={[s.thumb, {
-              left: `${ayahFraction * 100}%`, backgroundColor: palette[2],
-            }]} />
-          </Pressable>
+          <Slider
+            value={scrub !== null ? scrub : queueFraction}
+            minimumValue={0} maximumValue={1}
+            minimumTrackTintColor={palette[2]}
+            maximumTrackTintColor="rgba(255,255,255,0.25)"
+            thumbTintColor={palette[2]}
+            onValueChange={v => setScrub(v)}
+            onSlidingComplete={v => { haptic('selection'); setScrub(null); seekTimeline(v); }}
+            accessibilityLabel={`Whole ${mix ? 'mix' : 'surah'} timeline. Ayah ${queuePosition} of ${totalAyahs}. Drag to seek.`}
+            style={{ height: 44 }}
+          />
           <View style={s.timeRow}>
-            <Text maxFontSizeMultiplier={1.3} style={s.timeText}>{fmtTime(progress.current)}</Text>
+            <Text maxFontSizeMultiplier={1.3} style={s.timeText}>{fmtTime(elapsedSeconds)}</Text>
             <Text maxFontSizeMultiplier={1.3} style={s.timeText}>
-              {progress.duration > 0 ? `-${fmtTime(progress.duration - progress.current)}` : '–:––'}
+              Ayah {ayah} · {fmtTime(progress.current)} / {fmtTime(progress.duration)}
             </Text>
-          </View>
-          <View style={s.queueTrack} accessibilityElementsHidden
-            importantForAccessibility="no-hide-descendants">
-            <View style={[s.queueFill, { width: `${queueFraction * 100}%` }]} />
+            <Text maxFontSizeMultiplier={1.3} style={s.timeText}>
+              -{fmtTime(Math.max(0, totalSeconds - elapsedSeconds))}
+            </Text>
           </View>
         </View>
 
         <View style={s.controls}>
+          <PressScale onPress={goPrevSurah} accessibilityLabel="Previous surah"
+            hitSlop={8} style={s.surahBtn}>
+            <Icon name="backward.end.fill" size={20} color="rgba(255,255,255,0.8)" weight="semibold" solid />
+          </PressScale>
           <PressScale onPress={goPrevious} accessibilityLabel="Previous ayah"
             hitSlop={8} style={s.sideBtn}>
             <Icon name="backward.fill" size={30} color="#FFFFFF" weight="semibold" solid />
@@ -548,6 +600,10 @@ export default function NowPlaying() {
             hitSlop={8} style={s.sideBtn}>
             <Icon name="forward.fill" size={30} color="#FFFFFF" weight="semibold" solid />
           </PressScale>
+          <PressScale onPress={goNextSurah} accessibilityLabel="Next surah"
+            hitSlop={8} style={s.surahBtn}>
+            <Icon name="forward.end.fill" size={20} color="rgba(255,255,255,0.8)" weight="semibold" solid />
+          </PressScale>
         </View>
 
         <View style={s.actionRow}>
@@ -560,7 +616,7 @@ export default function NowPlaying() {
           </PressScale>
           <View style={s.actionBtn} accessible
             accessibilityLabel={`Reciter ${reciter.label}, your last selected reciter`}>
-            <Icon name="speaker.wave.2.fill" size={16} color="rgba(255,255,255,0.75)" weight="semibold" />
+            <ReciterAvatar label={reciter.label} arabic={reciter.arabic} photo={reciter.photo} size={28} />
             <Text maxFontSizeMultiplier={1.3} numberOfLines={1} style={s.actionTextMuted}>
               {reciter.label}
             </Text>
@@ -665,9 +721,10 @@ const s = StyleSheet.create({
   queueFill: { height: 2, backgroundColor: 'rgba(255,255,255,0.75)' },
   controls: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-    gap: space.xxxl, marginTop: space.xl,
+    gap: space.lg, marginTop: space.xl,
   },
   sideBtn: { width: 56, height: 56, alignItems: 'center', justifyContent: 'center' },
+  surahBtn: { width: 44, height: 56, alignItems: 'center', justifyContent: 'center' },
   playBtn: {
     width: 76, height: 76, borderRadius: 38,
     alignItems: 'center', justifyContent: 'center',

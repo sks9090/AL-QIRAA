@@ -42,3 +42,22 @@ export function killPlayer(player: { pause: () => void; remove: () => void } | n
   try { player.pause(); } catch { /* noop */ }
   try { player.remove(); } catch { /* noop */ }
 }
+
+/** Mini-player registry: when the full player is minimised, playback
+ *  keeps going and this describes it for the bar above the tab bar. */
+export type MiniPlayerState = {
+  title: string; subtitle: string; playing: boolean;
+  photo?: string; label: string; arabic?: string;
+  toggle: () => void; stop: () => void; expandRoute: string;
+};
+let mini: MiniPlayerState | null = null;
+const miniListeners = new Set<() => void>();
+export function setMiniPlayer(state: MiniPlayerState | null): void {
+  mini = state;
+  miniListeners.forEach(fn => fn());
+}
+export function getMiniPlayer(): MiniPlayerState | null { return mini; }
+export function subscribeMiniPlayer(fn: () => void): () => void {
+  miniListeners.add(fn);
+  return () => { miniListeners.delete(fn); };
+}

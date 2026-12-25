@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Directory, File, Paths } from 'expo-file-system';
 import { readLocalSurah } from './downloads';
 import { fetchWithTimeout } from './net';
-import { reciterBitrate } from './reciters';
+import { reciterAudioUrl } from './reciters';
 import {
   computePrayerDay, DEFAULT_CALC_OPTIONS, hijriFromDate, qiblaBearing, toHHMM,
   PrayerCalcOptions,
@@ -154,8 +154,7 @@ export async function fetchAyah(globalNumber: number, translation: string): Prom
   return { arabic: ar.text, translation: en.text, surahName: ar.surah.englishName, numberInSurah: ar.numberInSurah };
 }
 
-export const audioUrl = (reciter: string, globalAyah: number) =>
-  `https://cdn.islamic.network/quran/audio/${reciterBitrate(reciter)}/${reciter}/${globalAyah}.mp3`;
+export const audioUrl = reciterAudioUrl;
 
 const fmt = (d: Date) =>
   `${String(d.getDate()).padStart(2, '0')}-${String(d.getMonth() + 1).padStart(2, '0')}-${d.getFullYear()}`;

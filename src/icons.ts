@@ -22,6 +22,8 @@ export const ANDROID_SYMBOL: Record<string, AndroidSymbol> = {
   'pause.circle.fill': 'pause_circle',
   'stop.fill': 'stop',
   'backward.fill': 'skip_previous',
+  'backward.end.fill': 'skip_previous',
+  'forward.end.fill': 'skip_next',
   'forward.fill': 'skip_next',
   'speaker.wave.2': 'volume_up',
   'speaker.wave.2.fill': 'volume_up',
@@ -147,6 +149,9 @@ export const ANDROID_SYMBOL: Record<string, AndroidSymbol> = {
   'cross.case.fill': 'medical_services',
   'leaf.fill': 'eco',
   'sparkles': 'auto_awesome',
+  'text.bubble.fill': 'chat_bubble',
+  'arrow.up.circle.fill': 'arrow_circle_up',
+  'questionmark.circle.fill': 'help',
   'star.fill': 'star',
 };
 

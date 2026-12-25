@@ -2391,10 +2391,10 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
               accessibilityRole="radio" accessibilityLabel={r.label}
               accessibilityState={{ selected: settings.reciter === r.id }}
               style={({ pressed }) => [s.reciterRow, pressed && { backgroundColor: colors.pressed }]}>
-              <ReciterAvatar label={r.label} arabic={r.arabic} size={36} />
+              <ReciterAvatar label={r.label} arabic={r.arabic} photo={r.photo} size={36} />
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text numberOfLines={1} style={{ color: colors.text, ...type.subhead, fontWeight: settings.reciter === r.id ? '700' : '500' }}>
-                  {r.label}
+                  {r.style ? `${r.label} (${r.style})` : r.label}
                 </Text>
                 <Text numberOfLines={1} style={{ color: colors.muted, fontSize: 12 }}>{r.arabic}</Text>
               </View>

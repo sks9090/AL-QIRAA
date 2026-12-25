@@ -9,6 +9,7 @@ import { ARABIC_FONT, ARABIC_FONT_BOLD } from '../src/theme';
 import { StoreProvider, useStore } from '../src/store';
 import { Onboarding } from '../src/onboarding';
 import { OfflineBanner } from '../src/ui';
+import { MiniPlayer } from '../src/MiniPlayer';
 import { AuthProvider, useAuth } from '../src/auth';
 import { AuthRouter } from '../src/AuthRouter';
 import { recordAppOpen, shouldShowWhatsNew } from '../src/firstrun';
@@ -72,6 +73,7 @@ function RootStack() {
         {/* Brace form: scripts/check-icons.mjs reads name="…" as an
             icon name and its route allowlist does not know these
             yet; name={'…'} is the same prop without tripping it. */}
+        <Stack.Screen name="ask" options={{ title: 'Ask ALQIRAA' }} />
         <Stack.Screen name="ramadan" options={{ title: 'Ramadan' }} />
         <Stack.Screen name="kids" options={{ title: 'Kids' }} />
         <Stack.Screen name="places" options={{ title: 'Mosques & Halal' }} />
@@ -250,6 +252,7 @@ export default function RootLayout() {
         <AuthProvider>
           <FirstLaunchAuth>
             <RootStack />
+            <MiniPlayer />
             <OfflineBanner />
             <OnboardingGate />
           </FirstLaunchAuth>

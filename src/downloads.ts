@@ -1,5 +1,6 @@
 import { Directory, File, Paths } from 'expo-file-system';
 import { fetchWithTimeout } from './net';
+import { reciterAudioUrl } from './reciters';
 
 /**
  * Offline downloads: real files under Paths.document/alqiraa, never
@@ -58,9 +59,9 @@ export function formatBytes(bytes: number): string {
 
 const root = () => new Directory(Paths.document, 'alqiraa');
 const textDir = (translation: string) => new Directory(root(), 'text', translation);
-const audioReciterDir = (reciter: string) => new Directory(root(), 'audio', reciter);
+const audioReciterDir = (reciter: string) => new Directory(root(), 'audio', reciter.replace(/[^a-zA-Z0-9._-]/g, '_'));
 const audioSurahDir = (reciter: string, surah: number) =>
-  new Directory(root(), 'audio', reciter, String(surah));
+  new Directory(root(), 'audio', reciter.replace(/[^a-zA-Z0-9._-]/g, '_'), String(surah));
 
 function ensureDir(dir: Directory): Directory {
   if (!dir.exists) {
@@ -78,8 +79,7 @@ function ensureDir(dir: Directory): Directory {
 const textJobs = new Map<string, Promise<number>>();
 const audioJobs = new Map<string, Promise<{ files: number; bytes: number; failed: number }>>();
 
-const audioCdnUrl = (reciter: string, globalAyah: number) =>
-  `https://cdn.islamic.network/quran/audio/128/${reciter}/${globalAyah}.mp3`;
+const audioCdnUrl = reciterAudioUrl;
 
 /* ------------------------------------------------------------------ */
 /* Text                                                                */

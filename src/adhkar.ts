@@ -621,6 +621,13 @@ export const ADHKAR_CATEGORIES: AdhkarCategory[] = [
         count: 1, source: 'Quran 17:24',
       },
       {
+        title: 'Wearing new clothes',
+        arabic: 'الْحَمْدُ لِلَّهِ الَّذِي كَسَانِي هَذَا وَرَزَقَنِيهِ مِنْ غَيْرِ حَوْلٍ مِنِّي وَلَا قُوَّةٍ',
+        transliteration: 'Alhamdu lillahilladhi kasani hadha wa razaqanihi min ghayri hawlin minni wa la quwwah.',
+        translation: 'All praise is for Allah who has clothed me with this and provided it for me, with no power or strength from myself.',
+        count: 1, source: 'Abu Dawud, At-Tirmidhi, Ibn Majah',
+      },
+      {
         title: 'Expand my chest',
         arabic: 'رَبِّ اشْرَحْ لِي صَدْرِي، وَيَسِّرْ لِي أَمْرِي',
         transliteration: 'Rabbish-rah li sadri, wa yassir li amri.',
