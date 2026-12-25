@@ -8,7 +8,9 @@
 
 **A complete Quran app for the ummah — free forever.**
 
-Quran · Hadith · Prayer Times · Qibla · Adhkar · Tasbih
+Quran · Hadith · Prayer Times · Qibla · Adhkar · Ask ALQIRAA
+
+**Version 2.1.0 (v15)**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-00BF62.svg)](./LICENSE)
 [![Free Forever](https://img.shields.io/badge/Free-Forever-00BF62.svg)](#-the-mission)
@@ -43,9 +45,16 @@ devices — never as a gate.
 
 | | |
 | --- | --- |
-| 📖 **The Noble Quran** | All 114 surahs in Uthmani script, browse by surah or juz, translation alongside, word-by-word meanings with transliteration, and Tafsir Ibn Kathir (abridged). |
+| 📖 **The Noble Quran** | All 114 surahs in Uthmani script, browse by surah or juz, **30 translations**, word-by-word meanings with transliteration, and **9 tafsirs**. |
+| 🎨 **Tajweed Colours** | Rule-based colouring (ghunnah, qalqalah, madd and more) with a legend, in ayah view and mushaf mode. |
+| 💬 **Ask ALQIRAA** | Ask a question, get answers composed only from the Quran, tafsir, hadith and duas — every answer with its sources. No guessing, no paid AI, free forever. |
+| 🎧 **Made For You Mixes** | Sleep, For Study, Morning, Night Prayer and more — curated recitation mixes with an immersive full-screen player. |
+| ▶️ **Continuous Player** | Whole surah as one track: scrub to any second, mini-player above the tab bar while you browse, previous/next surah. |
+| 🌙 **Ramadan Mode** | Countdown, suhoor/iftar times, taraweeh tracker and khatmah pace. |
+| 🧒 **Kids Mode** | Arabic letters, short surahs with real recitation, duas, stars and badges. |
+| 🕌 **Mosque & Halal Finder** | Nearby mosques and halal places, distance-sorted with directions. |
 | 🕌 **Mushaf Mode** | Read page by page through the true 604-page Madani mushaf — swipe right to turn the page, exactly like holding the book. |
-| 🔊 **18 Reciters** | Mishary Alafasy, Abdurrahman As-Sudais, Maher Al-Muaiqly, Mahmoud Al-Husary, Abdul Basit and more — every reciter verified streaming, with previews. Play a single ayah or the whole surah continuously. |
+| 🔊 **46 Reciters** | Mishary Alafasy, Yasser Ad-Dosari, Abdurrahman As-Sudais, Mahmoud Al-Husary, Abdul Basit and many more — searchable, every reciter verified streaming, with previews and face photos where licence-safe. Play a single ayah or the whole surah continuously. |
 | 🔍 **Powerful Search** | Search the translation *and* the Arabic text (offline, diacritic-insensitive), jump straight to a reference like `2:255` or a mushaf page like `page 293`. |
 | 🕋 **Prayer Times & Qibla** | Times calculated on-device from your location (13 calculation methods, Hanafi/Standard Asr), live countdown to the next prayer, gentle reminders, and a beautifully themed qibla compass. |
 | 📜 **Hadith Library** | Bukhari, Muslim, Abu Dawud, Tirmidhi, Nasa'i, Ibn Majah, Muwatta Malik, 40 Nawawi and 40 Qudsi — Arabic + English, searchable, with gradings where the source provides them. |
@@ -118,14 +127,13 @@ from free public sources, cached on-device — see the in-app
 
 ## 🗺️ Roadmap
 
-- [ ] AI recitation checking — read aloud, mistakes highlighted (free)
-- [ ] Tajweed colouring in the mushaf
-- [ ] Home-screen widgets & Live Activity for the next prayer
-- [ ] Full adhan sound with lock-screen controls
-- [ ] Mosque & halal finder
-- [ ] More translations, tafsirs and languages
-- [ ] Ramadan mode — fasting countdown, suhoor/iftar, taraweeh tracker
-- [ ] Kids mode
+Shipped in v14–v15: tajweed colours, mosque & halal finder, 30 translations
+& 9 tafsirs, Ramadan mode, kids mode, Made For You mixes, continuous
+player with mini-player, Ask ALQIRAA, and 46 reciters.
+
+- [ ] AI recitation checking in a dev build (practice mode ships today)
+- [ ] Home-screen widgets & Live Activity (prepared; needs dev build)
+- [ ] Full adhan sound with lock-screen controls (prepared; needs dev build)
 - [ ] App Store & Google Play release
 
 Every roadmap item follows the same rule: **if it would cost the user — or
@@ -160,7 +168,7 @@ their respective sources and are credited in-app.
 
 <div align="center">
 
-**AL-QIRAA** · Made by **Zakaria**
+**ALQIRAA** · Made by **Zakaria**
 
 *Free for the ummah, forever. May it be a sadaqah jariyah for everyone who
 builds, shares and reads with it.* 🤲
