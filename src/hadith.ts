@@ -1,4 +1,4 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import AsyncStorage from './storage';
 import { fetchWithTimeout } from './net';
 
 const BASE = 'https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1';

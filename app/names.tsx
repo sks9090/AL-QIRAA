@@ -1,5 +1,6 @@
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { FlashList } from '@shopify/flash-list';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { fetchNames, Name99 } from '../src/api';
 import { useStore } from '../src/store';
@@ -47,7 +48,7 @@ const NameCell = memo(function NameCell({ item, animate, delay, showTransliterat
   const cell = (
     <View accessible
       accessibilityLabel={`Name ${item.number} of 99. ${item.transliteration}. ${item.meaning}`}
-      style={[s.cell, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+      style={[s.cell, { backgroundColor: colors.surface, borderColor: colors.border, margin: GAP / 2 }]}>
       <View style={[s.medallion, { backgroundColor: colors.primarySoft }]}>
         <Text style={[s.medallionText, { color: colors.primary }]}>{item.number}</Text>
       </View>
@@ -126,10 +127,9 @@ export default function Names() {
       )}
       {error && names.length === 0 && <ErrorBox message={error} onRetry={load} />}
       {!loaded && !error ? <SkeletonRows count={8} /> : (
-        <FlatList data={visible} keyExtractor={n => String(n.number)} numColumns={2}
+        <FlashList data={visible} keyExtractor={n => String(n.number)} numColumns={2}
           renderItem={renderItem}
-          columnWrapperStyle={{ gap: GAP, paddingHorizontal: space.gutter }}
-          contentContainerStyle={{ gap: GAP, paddingBottom: insets.bottom + 40 }}
+          contentContainerStyle={{ paddingHorizontal: space.gutter, paddingBottom: insets.bottom + 40 }}
           ListEmptyComponent={!error ? (
             query.trim() ? (
               <View>
@@ -145,9 +145,7 @@ export default function Names() {
                 message="The 99 Names came back empty. Pull back later when you are online." />
             )
           ) : undefined}
-          initialNumToRender={8} maxToRenderPerBatch={8} windowSize={7}
           keyboardDismissMode="on-drag"
-          removeClippedSubviews updateCellsBatchingPeriod={50}
           ListHeaderComponent={query.trim() ? undefined : (
             <View style={[s.intro, { borderBottomColor: colors.separator }]}>
               <Text accessibilityLanguage="ar" maxFontSizeMultiplier={1.2}

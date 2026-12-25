@@ -11,7 +11,7 @@ import { speechModule } from '../../src/voice';
 import { claimAudio, killPlayer } from '../../src/playback';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import AsyncStorage from '../../src/storage';
 import { askAlqiraa, ASK_TOPICS, SUGGESTED_QUESTIONS, AskAnswer, AskSource } from '../../src/ask';
 import { useStore } from '../../src/store';
 import { arabicText, Card, Chip, FadeIn, haptic, Header, Icon, PressScale, SectionHeader } from '../../src/ui';

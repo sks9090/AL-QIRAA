@@ -1,5 +1,5 @@
 import { Linking, Platform, Share } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import AsyncStorage from './storage';
 import Constants from 'expo-constants';
 import * as StoreReview from 'expo-store-review';
 
@@ -280,6 +280,15 @@ export type WhatsNewRelease = {
  * /whats-new once on next launch; new users never do.
  */
 export const WHATS_NEW_RELEASES: WhatsNewRelease[] = [
+  {
+    version: '2.3.0',
+    title: "What's New",
+    intro: 'Built like a professional team built it.',
+    items: [
+      { icon: 'bolt.fill', title: 'Native speed', body: 'Buttons and entrances now animate on the phone\'s graphics thread, and long lists recycle their rows — scrolling stays smooth everywhere.' },
+      { icon: 'lock.shield.fill', title: 'Faster, safer storage', body: 'Your settings and bookmarks now live in fast on-device storage, and sign-in stays in the phone\'s secure keychain.' },
+    ],
+  },
   {
     version: '2.2.1',
     title: "What's New",

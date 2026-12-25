@@ -1,7 +1,7 @@
 import React, { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { FlatList, StyleSheet, Text, View } from 'react-native';
 import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import AsyncStorage from '../../src/storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ADHKAR_CATEGORIES, AdhkarCategory, Dhikr } from '../../src/adhkar';
 import { useStore } from '../../src/store';

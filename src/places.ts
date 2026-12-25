@@ -21,7 +21,7 @@
  *    automatically, and the query itself carries a server timeout,
  *  - result sets are capped and sorted by distance locally.
  */
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import AsyncStorage from './storage';
 import { fetchWithTimeout, friendlyMessage } from './net';
 import { distanceKm } from './location';
 import { isValidCoords } from './prayerCalc';

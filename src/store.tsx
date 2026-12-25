@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import AsyncStorage from './storage';
 import { AppState, useColorScheme } from 'react-native';
 import { isUiLanguage, type UiLanguage } from './i18n';
 import { getLocales } from 'expo-localization';

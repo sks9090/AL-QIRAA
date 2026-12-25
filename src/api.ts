@@ -1,4 +1,4 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import AsyncStorage from './storage';
 import { Directory, File, Paths } from 'expo-file-system';
 import { readLocalSurah } from './downloads';
 import { fetchWithTimeout } from './net';

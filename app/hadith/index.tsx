@@ -1,7 +1,7 @@
 import React, { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Stack, useFocusEffect, useRouter } from 'expo-router';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import AsyncStorage from '../../src/storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { COLLECTIONS, fetchSections, isCollectionId } from '../../src/hadith';
 import { useStore } from '../../src/store';

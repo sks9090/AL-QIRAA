@@ -95,9 +95,8 @@ Scan the QR code with Expo Go (iPhone: Camera app · Android: Expo Go app)
 and ALQIRAA opens on your phone.
 
 ```bash
-npm run typecheck     # TypeScript strict check
-npm run check:routes  # every navigation target resolves
-npm run check:icons   # every icon has an Android equivalent
+npm run check:all     # typecheck + routes + icons + no-decor + Qibla math
+npm run lint          # ESLint (Expo rules)
 ```
 
 Accounts/sync are optional: without backend keys the app runs fully as a
@@ -115,7 +114,9 @@ guest. To enable them, copy your own public keys into a local `.env`
 | Navigation | expo-router with true native tabs & headers |
 | Audio | expo-audio (per-ayah & whole-surah recitation) |
 | Prayer calculation | On-device (`adhan`), 13 methods |
-| Storage | AsyncStorage + on-device file downloads |
+| Storage | MMKV (fast, memory-mapped) in store builds · secure keychain for sessions · on-device file downloads |
+| Motion & lists | Reanimated worklets (UI-thread animation) · FlashList row recycling · gesture handler |
+| Quality | Strict TypeScript · ESLint · route/icon/decor/Qibla checks · GitHub Actions CI |
 | Optional backend | Supabase (auth + sync, row-level security) |
 | Arabic type | Scheherazade New (SIL OFL) |
 

@@ -14,7 +14,7 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import AsyncStorage from '../src/storage';
 import { RECITERS, TRANSLATIONS, useStore } from '../src/store';
 import { useAuth } from '../src/auth';
 import {

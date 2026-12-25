@@ -1,4 +1,4 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import AsyncStorage from './storage';
 
 /**
  * Notes, highlights and collections — the no-account study layer.

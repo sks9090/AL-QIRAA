@@ -1,7 +1,8 @@
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, Share, StyleSheet, Text, View } from 'react-native';
+import { Share, StyleSheet, Text, View } from 'react-native';
+import { FlashList } from '@shopify/flash-list';
 import { Stack, useLocalSearchParams } from 'expo-router';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import AsyncStorage from '../../src/storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { COLLECTIONS, fetchHadithSection, Hadith, isCollectionId } from '../../src/hadith';
 import { useStore } from '../../src/store';
@@ -167,12 +168,10 @@ export default function HadithReader() {
       <View style={{ height: 16 }} />
       {error && <ErrorBox message={error} onRetry={validRoute ? load : undefined} />}
       {loading ? <SkeletonRows /> : (
-        <FlatList data={visible} keyExtractor={(h, i) => `${h.number}:${i}`}
+        <FlashList data={visible} keyExtractor={(h, i) => `${h.number}:${i}`}
           renderItem={renderItem}
           contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}
           keyboardDismissMode="on-drag"
-          initialNumToRender={6} maxToRenderPerBatch={6} windowSize={7}
-          removeClippedSubviews updateCellsBatchingPeriod={50}
           ListEmptyComponent={!error ? (
             query.trim() ? (
               <View>

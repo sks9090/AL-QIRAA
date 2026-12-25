@@ -3,7 +3,7 @@ import {
   Alert, Animated, AppState, Easing, FlatList, KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable,
   ScrollView, Share, StyleSheet, Text, TextInput, useWindowDimensions, View,
 } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import AsyncStorage from '../../src/storage';
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { createAudioPlayer, setAudioModeAsync, AudioPlayer } from 'expo-audio';

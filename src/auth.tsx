@@ -35,7 +35,7 @@ import React, {
   createContext, useCallback, useContext, useEffect, useMemo, useRef, useState,
 } from 'react';
 import { AppState, Platform } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import AsyncStorage from './storage';
 import { secureStorage } from './secureStorage';
 import Constants from 'expo-constants';
 import * as Linking from 'expo-linking';

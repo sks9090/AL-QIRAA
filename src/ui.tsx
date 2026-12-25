@@ -13,6 +13,7 @@ import { symbolName } from './icons';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
+import Reanimated, { useAnimatedStyle, useSharedValue, withSpring, withTiming, withDelay, Easing as REasing, cancelAnimation } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
 import Svg, { Defs, Path, Pattern, Rect } from 'react-native-svg';
 import { useStore } from './store';
@@ -80,31 +81,26 @@ export const FadeIn = memo(function FadeIn({ delay = 0, style, children }: {
   delay?: number; style?: StyleProp<ViewStyle>; children: React.ReactNode;
 }) {
   const reduced = useReduceMotion();
-  const anim = useRef(new Animated.Value(0)).current;
+  // Reanimated worklet: entrance runs on the UI thread, zero JS cost
+  // even while lists scroll. Plays once per mount, never replays.
+  const progress = useSharedValue(0);
   const done = useRef(false);
   useEffect(() => {
-    if (reduced) { done.current = true; anim.setValue(1); return; }
-    // Entrance plays once per mount and never resets to 0: parent
-    // re-renders (scroll state, store updates, a changed delay prop)
-    // must never replay it mid-scroll — that replay is "choppy".
     if (done.current) return;
-    const animRun = Animated.timing(anim, {
-      toValue: 1, duration: motion.fade, delay,
-      easing: Easing.out(Easing.cubic), useNativeDriver: true,
-    });
-    animRun.start(({ finished }) => { if (finished) done.current = true; });
-    return () => animRun.stop();
-  }, [anim, delay, reduced]);
-  const translateY = useMemo(
-    () => anim.interpolate({ inputRange: [0, 1], outputRange: [8, 0] }), [anim]);
-  return (
-    <Animated.View style={[style, { opacity: anim, transform: [{ translateY }] }]}>
-      {children}
-    </Animated.View>
-  );
+    done.current = true;
+    progress.value = reduced ? 1
+      : withDelay(delay, withTiming(1, { duration: motion.fade, easing: REasing.out(REasing.cubic) }));
+    return () => cancelAnimation(progress);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reduced]);
+  const animStyle = useAnimatedStyle(() => ({
+    opacity: progress.value,
+    transform: [{ translateY: (1 - progress.value) * 8 }],
+  }));
+  return <Reanimated.View style={[style, animStyle]}>{children}</Reanimated.View>;
 });
 
-const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+const AnimatedPressable = Reanimated.createAnimatedComponent(Pressable);
 
 /**
  * Pressable with a subtle spring scale-down (0.985) + slight fade —
@@ -130,16 +126,16 @@ export const PressScale = memo(function PressScale({ onPress, style, children, a
   haptic?: boolean | 'light' | 'selection' | 'success';
 }) {
   const reduced = useReduceMotion();
-  const scale = useRef(new Animated.Value(1)).current;
-  const running = useRef<Animated.CompositeAnimation | null>(null);
-  const opacity = useMemo(
-    () => scale.interpolate({ inputRange: [0.985, 1], outputRange: [0.92, 1] }), [scale]);
+  // UI-thread spring (Reanimated worklet): press physics never
+  // compete with JS work like audio ticks or list rendering.
+  const scale = useSharedValue(1);
   const springTo = (toValue: number) => {
-    running.current?.stop();
-    if (reduced) { scale.setValue(1); return; }
-    running.current = Animated.spring(scale, { toValue, useNativeDriver: true, ...motion.pressSpring });
-    running.current.start();
+    scale.value = reduced ? 1 : withSpring(toValue, { damping: 22, stiffness: 420, mass: 0.6 });
   };
+  const pressStyle = useAnimatedStyle(() => ({
+    opacity: disabled ? 0.45 : 0.92 + (scale.value - 0.985) * (0.08 / 0.015),
+    transform: [{ scale: scale.value }],
+  }));
   return (
     <AnimatedPressable
       onPress={() => {
@@ -161,10 +157,7 @@ export const PressScale = memo(function PressScale({ onPress, style, children, a
         ...(selected !== undefined ? { selected } : {}),
         ...(role === 'switch' && selected !== undefined ? { checked: selected } : {}),
       }}
-      style={[style, {
-        opacity: disabled ? 0.45 : opacity,
-        transform: [{ scale }],
-      }]}>
+      style={[style, pressStyle]}>
       {children}
     </AnimatedPressable>
   );

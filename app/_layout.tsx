@@ -3,7 +3,7 @@ import { Stack, usePathname, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as ScreenOrientation from 'expo-screen-orientation';
 import { Modal, Platform, Pressable, Text, useColorScheme, View } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import AsyncStorage from '../src/storage';
 import { useFonts } from 'expo-font';
 import { ARABIC_FONT, ARABIC_FONT_BOLD } from '../src/theme';
 import { StoreProvider, useStore } from '../src/store';
@@ -13,6 +13,7 @@ import { MiniPlayer } from '../src/MiniPlayer';
 import { AuthProvider, useAuth } from '../src/auth';
 import { AuthRouter } from '../src/AuthRouter';
 import { recordAppOpen, shouldShowWhatsNew } from '../src/firstrun';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 /**
  * Root navigator: a Stack. The tab bar is one screen of it — the
@@ -247,6 +248,7 @@ export default function RootLayout() {
   }
 
   return (
+    <GestureHandlerRootView style={{ flex: 1 }}>
     <ErrorBoundary dark={scheme === 'dark'}>
       <StoreProvider>
         <AuthProvider>
@@ -259,5 +261,6 @@ export default function RootLayout() {
         </AuthProvider>
       </StoreProvider>
     </ErrorBoundary>
+    </GestureHandlerRootView>
   );
 }

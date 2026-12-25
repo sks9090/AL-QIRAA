@@ -1,6 +1,6 @@
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import AsyncStorage from './storage';
 import { Magnetometer } from 'expo-sensors';
 import * as Location from 'expo-location';
 import Svg, {
@@ -677,7 +677,7 @@ export const QiblaCompass = memo(function QiblaCompass({ qibla, city, active, co
           <Icon name={turnDeg > 0 ? 'arrow.clockwise' : 'arrow.counterclockwise'}
             size={22} color={colors.primary} weight="bold" />
           <Text style={[s.guideText, { color: colors.primary }]}>
-            Turn {turnDeg > 0 ? 'right' : 'left'} {Math.abs(turnDeg)}°
+            Turn {turnDeg > 0 ? 'right' : 'left'} {Math.abs(turnDeg)}° · Qibla {qiblaDeg !== null ? roundDeg(qiblaDeg) : '—'}°
           </Text>
         </View>
       ) : (

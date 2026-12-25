@@ -23,7 +23,7 @@
  * `configureSync` is only called by AuthProvider once a session exists.
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import AsyncStorage from './storage';
 import { friendlyMessage, withTimeout } from './net';
 import {
   sanitizeBookmarks, sanitizeHistory, sanitizeLastRead, sanitizeSettings,

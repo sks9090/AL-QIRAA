@@ -3,7 +3,7 @@ import { Alert, Animated, AppState, Pressable, RefreshControl, ScrollView, Style
 import type { LayoutChangeEvent, NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import AsyncStorage from '../../src/storage';
 import * as Location from 'expo-location';
 import { countdown, fetchPrayer, fetchQibla, PRAYERS, PrayerData } from '../../src/api';
 import {
