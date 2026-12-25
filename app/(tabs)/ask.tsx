@@ -114,7 +114,7 @@ export default function Ask() {
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.bg }}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}>
+      keyboardVerticalOffset={Platform.OS === 'ios' ? insets.bottom + 64 : 0}>
       <ScrollView ref={scrollRef} style={{ flex: 1 }}
         contentContainerStyle={{ paddingTop: turns.length === 0 ? insets.top + 8 : space.md, paddingBottom: space.xl }}
         keyboardShouldPersistTaps="handled"
@@ -205,30 +205,40 @@ export default function Ask() {
         ))}
       </ScrollView>
 
-      <View style={[styles.composer, {
-        backgroundColor: colors.bg, borderTopColor: colors.separator,
-        paddingBottom: space.md,
-      }]}>
-        <TextInput
-          value={input} onChangeText={setInput}
-          placeholder="Ask about a verse, topic or dua…"
-          placeholderTextColor={colors.muted}
-          multiline maxLength={300} returnKeyType="send" blurOnSubmit={false}
-          onSubmitEditing={() => ask(input)}
-          accessibilityLabel="Your question"
-          style={[styles.input, {
-            backgroundColor: colors.surface, borderColor: colors.border, color: colors.text,
-          }]} />
-        <Pressable onPress={() => ask(input)} disabled={busy || !input.trim()}
-          accessibilityRole="button" accessibilityLabel="Ask"
-          accessibilityState={{ disabled: busy || !input.trim() }}
-          hitSlop={6}
-          style={({ pressed }) => [styles.send, {
-            backgroundColor: colors.primary,
-            opacity: busy || !input.trim() ? 0.4 : pressed ? 0.8 : 1,
-          }]}>
-          <Icon name="arrow.up.circle.fill" size={24} color={colors.onPrimary} weight="semibold" />
-        </Pressable>
+      <View style={{ paddingHorizontal: space.md, paddingBottom: insets.bottom + 64, backgroundColor: colors.bg }}>
+        <View style={[styles.composerPill, {
+          backgroundColor: colors.surface, borderColor: colors.border,
+          shadowColor: colors.shadow,
+        }]}>
+          <Pressable onPress={() => { setTurns([]); }} hitSlop={6}
+            accessibilityRole="button" accessibilityLabel="Topics and suggestions"
+            style={({pressed})=>[styles.circleBtn,{opacity:pressed?0.6:1}]}>
+            <Icon name="plus" size={22} color={colors.text} weight="medium" />
+          </Pressable>
+          <TextInput
+            value={input} onChangeText={setInput}
+            placeholder="Ask ALQIRAA…"
+            placeholderTextColor={colors.muted}
+            multiline maxLength={300} returnKeyType="send" blurOnSubmit={false}
+            onSubmitEditing={() => ask(input)}
+            accessibilityLabel="Your question"
+            style={[styles.input, { color: colors.text }]} />
+          {input.trim() ? (
+            <Pressable onPress={() => ask(input)} disabled={busy} hitSlop={6}
+              accessibilityRole="button" accessibilityLabel="Send question"
+              accessibilityState={{ disabled: busy }}
+              style={({pressed})=>[styles.send,{backgroundColor:colors.primary,opacity:busy?0.4:pressed?0.8:1}]}>
+              <Icon name="arrow.up" size={20} color={colors.onPrimary} weight="bold" />
+            </Pressable>
+          ) : (
+            <Pressable hitSlop={6} accessibilityRole="button"
+              accessibilityLabel="Voice input is not available yet"
+              onPress={() => setInput('What dua should I say ')}
+              style={({pressed})=>[styles.circleBtn,{opacity:pressed?0.6:1}]}>
+              <Icon name="mic.fill" size={20} color={colors.muted} weight="medium" />
+            </Pressable>
+          )}
+        </View>
       </View>
     </KeyboardAvoidingView>
   );
@@ -282,19 +292,21 @@ const styles = StyleSheet.create({
     flexDirection: 'row', flexWrap: 'wrap', gap: space.sm,
     paddingHorizontal: space.gutter, marginTop: space.lg,
   },
-  composer: {
-    flexDirection: 'row', alignItems: 'flex-end', gap: space.sm,
-    paddingHorizontal: space.gutter, paddingTop: space.md,
-    borderTopWidth: StyleSheet.hairlineWidth,
+  composerPill: {
+    flexDirection: 'row', alignItems: 'flex-end', gap: 2,
+    borderRadius: 28, borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 6, paddingVertical: 6,
+    shadowOpacity: 0.12, shadowRadius: 16, shadowOffset: { width: 0, height: 4 },
+    elevation: 4,
   },
   input: {
-    flex: 1, minHeight: 48, maxHeight: 120, borderRadius: 24,
-    borderWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: space.lg, paddingVertical: 12,
+    flex: 1, minHeight: 40, maxHeight: 120,
+    paddingHorizontal: 6, paddingVertical: 9,
     fontSize: 16, lineHeight: 22,
   },
+  circleBtn: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   send: {
-    width: 48, height: 48, borderRadius: 24,
+    width: 40, height: 40, borderRadius: 20,
     alignItems: 'center', justifyContent: 'center',
   },
 });

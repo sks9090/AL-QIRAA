@@ -36,6 +36,7 @@ import React, {
 } from 'react';
 import { AppState, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { secureStorage } from './secureStorage';
 import Constants from 'expo-constants';
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
@@ -154,7 +155,7 @@ export function getSupabase(): SupabaseClient | null {
   if (!clientSingleton) {
     clientSingleton = createClient(ENV.url, ENV.anonKey, {
       auth: {
-        storage: AsyncStorage,
+        storage: secureStorage,
         autoRefreshToken: true,
         persistSession: true,
         // No URL bar on native; OAuth returns via the auth session below.

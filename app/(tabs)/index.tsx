@@ -433,6 +433,20 @@ export default function Home() {
         </PressScale>
       </FadeIn>
 
+      <FadeIn delay={105}>
+        <PressScale haptic="light" accessibilityLabel="Adhkar. Morning, evening and daily duas."
+          onPress={() => router.push('/adhkar')} style={s.cardWrap}>
+          <Card style={s.continueCard}><View style={s.continueRow}>
+            <Icon name="hands.sparkles.fill" size={22} color={colors.primary} weight="semibold" />
+            <View style={{ flex: 1 }}>
+              <Text maxFontSizeMultiplier={1.6} style={[s.continueTitle, { color: colors.text }]}>Adhkar</Text>
+              <Text maxFontSizeMultiplier={1.6} style={[s.continueSub, { color: colors.muted }]}>Morning, evening and daily duas with counters</Text>
+            </View>
+            <Icon name="chevron.right" size={13} color={colors.muted} weight="semibold" />
+          </View></Card>
+        </PressScale>
+      </FadeIn>
+
       <FadeIn delay={120}>
         <SectionHeader title="Made For You" />
         <ScrollView horizontal showsHorizontalScrollIndicator={false}

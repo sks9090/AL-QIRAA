@@ -1,9 +1,10 @@
 import React from 'react';
 import { NativeTabs } from 'expo-router/native-tabs';
 import { useStore } from '../../src/store';
+import { t } from '../../src/i18n';
 
 /**
- * The six tab screens. Everything else (profile, auth, surah reader,
+ * The five tab screens (iOS shows five; a sixth hides in overflow). Everything else (profile, auth, surah reader,
  * downloads, ...) lives OUTSIDE this group, as a pushed screen on the
  * root Stack in app/_layout.tsx.
  *
@@ -16,7 +17,8 @@ import { useStore } from '../../src/store';
  * teleported back to Home. scripts/check-routes.mjs guards this.
  */
 export default function TabsLayout() {
-  const { colors } = useStore();
+  const { colors, settings } = useStore();
+  const lang = settings.uiLanguage;
   return (
     <NativeTabs
       backgroundColor={colors.surface}
@@ -31,27 +33,23 @@ export default function TabsLayout() {
     >
       <NativeTabs.Trigger name="index">
         <NativeTabs.Trigger.Icon sf={{ default: 'house', selected: 'house.fill' }} md="home" />
-        <NativeTabs.Trigger.Label>Home</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Label>{t(lang,'home')}</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="quran">
         <NativeTabs.Trigger.Icon sf={{ default: 'book', selected: 'book.fill' }} md="menu_book" />
-        <NativeTabs.Trigger.Label>Quran</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Label>{t(lang,'quran')}</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="ask">
         <NativeTabs.Trigger.Icon sf={{ default: 'text.bubble', selected: 'text.bubble.fill' }} md="chat_bubble" />
-        <NativeTabs.Trigger.Label>Ask</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Label>{t(lang,'ask')}</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="prayer">
         <NativeTabs.Trigger.Icon sf={{ default: 'clock', selected: 'clock.fill' }} md="schedule" />
-        <NativeTabs.Trigger.Label>Prayer</NativeTabs.Trigger.Label>
-      </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="adhkar">
-        <NativeTabs.Trigger.Icon sf={{ default: 'hands.sparkles', selected: 'hands.sparkles.fill' }} md="volunteer_activism" />
-        <NativeTabs.Trigger.Label>Adhkar</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Label>{t(lang,'prayer')}</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="more">
         <NativeTabs.Trigger.Icon sf="ellipsis.circle" md="more_horiz" />
-        <NativeTabs.Trigger.Label>More</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Label>{t(lang,'more')}</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
     </NativeTabs>
   );

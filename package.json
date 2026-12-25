@@ -4,7 +4,7 @@
     "@expo/ui": "~58.2.1",
     "@react-native-async-storage/async-storage": "2.2.0",
     "@react-native-community/netinfo": "12.0.1",
-    "@react-native-community/slider": "^5.2.1",
+    "@react-native-community/slider": "5.2.1",
     "@supabase/supabase-js": "^2.121.0",
     "adhan": "^4.4.6",
     "expo": "~58.1.5",
@@ -13,18 +13,21 @@
     "expo-file-system": "~58.0.18",
     "expo-font": "~58.0.12",
     "expo-haptics": "~58.0.8",
+    "expo-image": "~58.0.19",
     "expo-image-picker": "~58.0.10",
     "expo-linear-gradient": "~58.0.4",
     "expo-linking": "~58.0.18",
+    "expo-localization": "~58.0.5",
     "expo-location": "~58.0.24",
     "expo-notifications": "~58.1.12",
     "expo-router": "~58.1.2",
     "expo-screen-orientation": "~58.0.4",
+    "expo-secure-store": "~58.0.4",
     "expo-sensors": "~58.0.5",
     "expo-status-bar": "~58.0.6",
     "expo-store-review": "~58.0.3",
     "expo-symbols": "~58.0.5",
-    "expo-web-browser": "~58.0.8",
+    "expo-web-browser": "~58.1.0",
     "expo-widgets": "~58.0.35",
     "react": "19.3.0",
     "react-native": "0.88.2",
@@ -49,5 +52,5 @@
     "check:routes": "node scripts/check-routes.mjs",
     "check:icons": "node scripts/check-icons.mjs"
   },
-  "version": "2.1.1"
+  "version": "2.2.0"
 }

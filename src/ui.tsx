@@ -4,6 +4,7 @@ import {
   type StyleProp, type TextStyle, type ViewStyle,
 } from 'react-native';
 import { SymbolView } from 'expo-symbols';
+import { Image as ExpoImage } from 'expo-image';
 import androidRegular from 'expo-symbols/androidWeights/regular';
 import androidMedium from 'expo-symbols/androidWeights/medium';
 import androidSemiBold from 'expo-symbols/androidWeights/semiBold';
@@ -832,8 +833,8 @@ export const ReciterAvatar = memo(function ReciterAvatar({ label, arabic, size =
   const initials = ((parts[0]?.[0] ?? '') + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase();
   if (photo && !broken) {
     return (
-      <Image source={{ uri: photo }} accessible={false}
-        onError={() => setBroken(true)} resizeMode="cover"
+      <ExpoImage source={{ uri: photo }} accessible={false} cachePolicy="memory-disk"
+        onError={() => setBroken(true)} contentFit="cover"
         style={{
           width: size, height: size, borderRadius: size / 2,
           borderWidth: 1.5, borderColor: colors.gold, backgroundColor: tint,

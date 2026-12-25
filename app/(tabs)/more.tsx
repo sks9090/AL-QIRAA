@@ -21,6 +21,7 @@ import { initialsOf } from '../edit-profile';
 import { cancelPrayerNotifications, placeFromSettings, syncPrayerNotifications } from '../../src/notifications';
 import { createAudioPlayer, type AudioPlayer } from 'expo-audio';
 import { audioUrl } from '../../src/api';
+import { UI_LANGUAGES, t, type UiLanguage } from '../../src/i18n';
 
 /**
  * More — organised like iOS Settings / Quran.com, one job per section:
@@ -50,7 +51,7 @@ async function rateApp() {
   Alert.alert('Jazakumullah khayran', 'Ratings open once ALQIRAA is live on the store. Thank you for your support.');
 }
 
-type PickerId = 'translation' | 'reciter' | 'method';
+type PickerId = 'translation' | 'reciter' | 'method' | 'language';
 
 /**
  * One collapsed row (icon · title · current value · chevron) that expands
@@ -388,6 +389,7 @@ export default function More() {
       <FadeIn delay={40}>
         <SectionHeader title="Library" />
         <Group>
+          <Row icon="hands.sparkles.fill" title="Adhkar" subtitle="Morning, evening and daily duas with counters" onPress={() => router.push('/adhkar')} />
           {bookmarks.length === 0 ? (
             <Row icon="bookmark.fill" title="No bookmarks yet" last
               subtitle="Tap any ayah while reading and choose Bookmark." />
@@ -640,7 +642,15 @@ export default function More() {
 
       {/* ------------------------------------------------ Appearance */}
       <FadeIn delay={200}>
-        <SectionHeader title="Appearance" />
+        <SectionHeader title={t(settings.uiLanguage,'appearance')} />
+        <Group>
+          <Picker icon="globe" title={t(settings.uiLanguage,'language')} last
+            options={UI_LANGUAGES.map(l=>({id:l.id,label:`${l.native} · ${l.label}`}))}
+            value={settings.uiLanguage}
+            open={openPicker === 'language'}
+            onToggle={() => togglePicker('language')}
+            onSelect={id => { update({ uiLanguage: id as UiLanguage }); setOpenPicker(null); }} />
+        </Group>
         <View style={s.themePreviews}>
           {([
             { key: 'system' as const, label: 'System', bg: '#ECE6D9', surface: '#FFFFFF', line: '#CFC6B2', text: '#1C1A17' },

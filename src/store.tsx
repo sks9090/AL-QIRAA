@@ -1,6 +1,9 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppState, useColorScheme } from 'react-native';
+import { isUiLanguage, type UiLanguage } from './i18n';
+import { getLocales } from 'expo-localization';
+const deviceLanguage = (): UiLanguage => { try { const c=getLocales()[0]?.languageCode; return isUiLanguage(c)?c:'en'; } catch { return 'en'; } };
 import type {
   HighLatitudeSetting, MadhabSetting, ObligatoryPrayer, PrayerAdjustments,
   TimeFormatSetting,
@@ -38,6 +41,7 @@ export type Settings = {
   prayerAlerts: PrayerAlerts;
   /** Minutes before each prayer for an extra reminder; 0 = none. */
   preReminderMinutes: number;
+  uiLanguage: UiLanguage;
 };
 export type Bookmark = { surah: number; ayah: number; surahName: string; arabic: string; note?: string; at: number };
 export type LastRead = { surah: number; ayah: number; surahName: string; globalAyah: number } | null;
@@ -63,7 +67,7 @@ const DEFAULTS: Settings = {
     Fajr: 'notification', Dhuhr: 'notification', Asr: 'notification',
     Maghrib: 'notification', Isha: 'notification',
   },
-  preReminderMinutes: 0,
+  preReminderMinutes: 0, uiLanguage: deviceLanguage(),
 };
 export const DEFAULT_SETTINGS = DEFAULTS;
 
@@ -266,6 +270,7 @@ export function sanitizeSettings(raw: unknown, base: Settings = DEFAULTS): Setti
     timeFormat: raw.timeFormat === '12h' || raw.timeFormat === '24h' ? raw.timeFormat : base.timeFormat,
     prayerAlerts,
     preReminderMinutes: Math.round(clampNum(raw.preReminderMinutes, base.preReminderMinutes, 0, 120)),
+    uiLanguage: isUiLanguage(raw.uiLanguage) ? raw.uiLanguage : base.uiLanguage,
   };
 }
 

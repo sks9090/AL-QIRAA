@@ -52,9 +52,14 @@ async function readCache<T>(key: string): Promise<{ t: number; v: T } | null> {
  *  reader's next-surah name and Downloads all ask for the surah list
  *  at once on a cold start). */
 const inFlight = new Map<string, Promise<unknown>>();
+/** In-memory layer: repeat reads skip AsyncStorage + JSON.parse. */
+const memCache = new Map<string,{t:number;v:unknown}>();
 
 async function cached<T>(key: string, url: string, ttlMs = 1000 * 60 * 60 * 24 * 7): Promise<T> {
+  const mem = memCache.get(key);
+  if (mem && mem.t <= Date.now() && Date.now() - mem.t < ttlMs) return mem.v as T;
   const hit = await readCache<T>(key);
+  if (hit) memCache.set(key, hit);
   const now = Date.now();
   // A timestamp in the future (clock change) is not "fresh forever".
   if (hit && hit.t <= now && now - hit.t < ttlMs) return hit.v;
@@ -66,6 +71,7 @@ async function cached<T>(key: string, url: string, ttlMs = 1000 * 60 * 60 * 24 *
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const json = await res.json();
       if (json == null) throw new Error('Empty response');
+      memCache.set(key, { t: Date.now(), v: json });
       AsyncStorage.setItem(key, JSON.stringify({ t: Date.now(), v: json })).catch(() => {});
       return json as T;
     } catch (e) {
@@ -95,7 +101,14 @@ async function cachedValid<T>(
 
 const validSurahList = (j: any) => Array.isArray(j?.data) && j.data.length === 114;
 export async function fetchSurahs(): Promise<SurahMeta[]> {
-  const j = await cachedValid<any>('alqiraa:surahs', 'https://api.alquran.cloud/v1/surah', validSurahList);
+  let j: any;
+  try {
+    j = await cachedValid<any>('alqiraa:surahs', 'https://api.alquran.cloud/v1/surah', validSurahList);
+  } catch {
+    // First launch offline: bundled metadata keeps Quran browsable.
+    const { BUNDLED_SURAHS } = await import('./surahMeta');
+    return BUNDLED_SURAHS;
+  }
   // A malformed payload must fail as "could not load", not crash the
   // list screens on .filter/.reduce of a non-array.
   if (!Array.isArray(j?.data)) throw new Error('Surah list unavailable');

@@ -41,6 +41,8 @@ export const ANDROID_SYMBOL: Record<string, AndroidSymbol> = {
   'arrow.down.circle': 'download',
   'arrow.down.circle.fill': 'download',
   'arrow.clockwise': 'refresh',
+  'globe': 'language',
+  'bolt.fill': 'bolt',
   'arrow.counterclockwise': 'restart_alt',
   'arrow.triangle.2.circlepath': 'sync',
   'arrow.uturn.backward.circle.fill': 'undo',
@@ -91,6 +93,8 @@ export const ANDROID_SYMBOL: Record<string, AndroidSymbol> = {
   'minus': 'remove',
   'minus.circle': 'remove_circle_outline',
   'plus': 'add',
+  'mic.fill': 'mic',
+  'arrow.up': 'arrow_upward',
   'wifi.slash': 'wifi_off',
   'app.badge': 'apps',
 

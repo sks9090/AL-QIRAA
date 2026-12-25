@@ -281,6 +281,16 @@ export type WhatsNewRelease = {
  */
 export const WHATS_NEW_RELEASES: WhatsNewRelease[] = [
   {
+    version: '2.2.0',
+    title: "What's New",
+    intro: 'Faster, stronger, in your language.',
+    items: [
+      { icon: 'globe', title: '8 app languages', body: 'Use ALQIRAA in English, Arabic, Urdu, French, Spanish, Turkish, Indonesian or Malay — change it any time in More.' },
+      { icon: 'bolt.fill', title: 'Faster everywhere', body: 'Screens you have opened load instantly, lists scroll more smoothly, and the Quran list works even on a first launch with no connection.' },
+      { icon: 'arrow.clockwise', title: 'More reliable', body: 'If a connection hiccups, the app quietly tries again instead of showing you an error.' },
+    ],
+  },
+  {
     version: '2.1.1',
     title: "What's New",
     intro: 'Ask has its own home.',

@@ -38,7 +38,14 @@ export async function fetchWithTimeout(
     else signal.addEventListener('abort', onCallerAbort, { once: true });
   }
   try {
-    return await fetch(url, { ...init, signal: controller.signal });
+    const res = await fetch(url, { ...init, signal: controller.signal });
+    // One quiet retry for idempotent GETs on server errors.
+    const method = (init?.method ?? 'GET').toUpperCase();
+    if (method === 'GET' && res.status >= 500 && !signal?.aborted) {
+      await new Promise(r => setTimeout(r, 600));
+      return await fetch(url, { ...init, signal: controller.signal });
+    }
+    return res;
   } catch (e) {
     if (timedOut) throw new TimeoutError();
     throw e;

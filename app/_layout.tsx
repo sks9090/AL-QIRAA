@@ -79,6 +79,7 @@ function RootStack() {
         <Stack.Screen name="practice" options={{ title: 'Practise' }} />
         <Stack.Screen name="legal" options={{ title: 'Legal' }} />
         <Stack.Screen name="whats-new" options={{ title: "What's New" }} />
+        <Stack.Screen name="adhkar/index" options={{ title: 'Adhkar' }} />
         <Stack.Screen name="adhkar/[category]" options={{ title: 'Adhkar' }} />
         <Stack.Screen name="hadith/index" options={{ title: 'Hadith' }} />
         <Stack.Screen name="hadith/[collection]" options={{ title: 'Hadith' }} />
