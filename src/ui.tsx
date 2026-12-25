@@ -88,14 +88,13 @@ export const FadeIn = memo(function FadeIn({ delay = 0, style, children }: {
   useEffect(() => {
     if (done.current) return;
     done.current = true;
-    progress.value = reduced ? 1
-      : withDelay(delay, withTiming(1, { duration: motion.fade, easing: REasing.out(REasing.cubic) }));
+    progress.value = 1; // v18: instant — staggered entrances made every screen feel slow/AI
     return () => cancelAnimation(progress);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reduced]);
   const animStyle = useAnimatedStyle(() => ({
     opacity: progress.value,
-    transform: [{ translateY: (1 - progress.value) * 8 }],
+    
   }));
   return <Reanimated.View style={[style, animStyle]}>{children}</Reanimated.View>;
 });

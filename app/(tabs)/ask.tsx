@@ -3,12 +3,6 @@ import {
   ActivityIndicator, Keyboard, KeyboardAvoidingView, Platform, Pressable,
   ScrollView, StyleSheet, Text, TextInput, View,
 } from 'react-native';
-import {
-  AudioPlayer, createAudioPlayer, RecordingPresets, requestRecordingPermissionsAsync,
-  setAudioModeAsync, useAudioRecorder, useAudioRecorderState,
-} from 'expo-audio';
-import { speechModule } from '../../src/voice';
-import { claimAudio, killPlayer } from '../../src/playback';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '../../src/storage';
@@ -40,16 +34,6 @@ export default function Ask() {
   const [topic, setTopic] = useState<string | null>(null);
   const [history, setHistory] = useState<string[]>([]);
   const [keyboardUp, setKeyboardUp] = useState(false);
-  const [listening, setListening] = useState(false);
-  const [voiceNote, setVoiceNote] = useState<string | null>(null);
-  const [recordedUri, setRecordedUri] = useState<string | null>(null);
-  const [recordedSecs, setRecordedSecs] = useState(0);
-  const [playingNote, setPlayingNote] = useState(false);
-  const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
-  const recorderState = useAudioRecorderState(recorder);
-  const recording = recorderState.isRecording;
-  const notePlayerRef = useRef<AudioPlayer | null>(null);
-  const speechListenersRef = useRef<{ remove: () => void }[]>([]);
 
   useEffect(() => {
     const show = Keyboard.addListener('keyboardWillShow', () => setKeyboardUp(true));
@@ -58,99 +42,6 @@ export default function Ask() {
     const hideA = Keyboard.addListener('keyboardDidHide', () => setKeyboardUp(false));
     return () => { show.remove(); hide.remove(); showA.remove(); hideA.remove(); };
   }, []);
-
-  useEffect(() => () => {
-    speechListenersRef.current.forEach(l => l.remove());
-    try { speechModule()?.abort(); } catch { /* noop */ }
-    notePlayerRef.current?.remove();
-    if (recorder.isRecording) recorder.stop().catch(() => {});
-  }, [recorder]);
-
-  const stopListening = useCallback(() => {
-    try { speechModule()?.stop(); } catch { /* noop */ }
-    setListening(false);
-  }, []);
-
-  const toggleMic = useCallback(async () => {
-    setVoiceNote(null);
-    // Real builds: phone's own speech recognition fills the box.
-    const speech = speechModule();
-    if (speech) {
-      if (listening) { stopListening(); return; }
-      const perm = await speech.requestPermissionsAsync().catch(() => null);
-      if (!perm?.granted) {
-        setVoiceNote('Microphone permission is needed for voice input. You can allow it in your phone Settings.');
-        return;
-      }
-      speechListenersRef.current.forEach(l => l.remove());
-      speechListenersRef.current = [
-        speech.addListener('result', (e: any) => {
-          const text = e?.results?.[0]?.transcript;
-          if (typeof text === 'string' && text) setInput(text);
-        }),
-        speech.addListener('end', () => setListening(false)),
-        speech.addListener('error', () => {
-          setListening(false);
-          setVoiceNote('Voice input could not hear that — try again, or type your question.');
-        }),
-      ];
-      try {
-        speech.start({ lang: 'en-US', interimResults: true, continuous: false });
-        setListening(true);
-        haptic('light');
-      } catch {
-        setVoiceNote('Voice input could not start on this device — typing works as normal.');
-      }
-      return;
-    }
-    // Expo Go has no speech recogniser: the mic really records a
-    // voice note you can play back. Transcription switches on in
-    // the store build, where the phone recogniser is available.
-    if (recording) {
-      try {
-        await recorder.stop();
-        setRecordedUri(recorder.uri);
-        setRecordedSecs(Math.max(1, Math.round(recorderState.durationMillis / 1000)));
-        haptic('success');
-      } catch {
-        setVoiceNote('Recording could not be saved. Please try again.');
-      }
-      return;
-    }
-    const perm = await requestRecordingPermissionsAsync().catch(() => null);
-    if (!perm?.granted) {
-      setVoiceNote('Microphone permission is needed to record. You can allow it in your phone Settings, then come back.');
-      return;
-    }
-    try {
-      await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: true });
-      await recorder.prepareToRecordAsync();
-      recorder.record();
-      haptic('light');
-    } catch {
-      setVoiceNote('Recording could not start on this device.');
-    }
-  }, [listening, recording, recorder, recorderState.durationMillis, stopListening]);
-
-  const playNote = useCallback(() => {
-    if (!recordedUri) return;
-    if (playingNote) {
-      try { notePlayerRef.current?.pause(); } catch { /* noop */ }
-      setPlayingNote(false);
-      return;
-    }
-    setAudioModeAsync({ playsInSilentMode: true, allowsRecording: false }).catch(() => {});
-    notePlayerRef.current?.remove();
-    const player = createAudioPlayer({ uri: recordedUri });
-    notePlayerRef.current = player;
-    player.addListener('playbackStatusUpdate', (status: any) => {
-      if (notePlayerRef.current !== player) return;
-      if (status.didJustFinish || status.error) setPlayingNote(false);
-    });
-    claimAudio(() => killPlayer(player));
-    player.play();
-    setPlayingNote(true);
-  }, [recordedUri, playingNote]);
 
   useEffect(() => {
     AsyncStorage.getItem(HISTORY_KEY).then(raw => {
@@ -324,31 +215,6 @@ export default function Ask() {
       </ScrollView>
 
       <View style={{ paddingHorizontal: space.md, paddingBottom: keyboardUp ? 8 : insets.bottom + 64, backgroundColor: colors.bg }}>
-        {(recording || listening || recordedUri || voiceNote) && (
-          <View style={[styles.voiceBar, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-            <Icon name={recording || listening ? 'waveform' : 'mic.fill'} size={18}
-              color={recording || listening ? colors.danger : colors.primary} weight="semibold" />
-            <Text maxFontSizeMultiplier={1.4} style={[styles.voiceText, { color: colors.text }]}>
-              {listening ? 'Listening… speak now, tap the mic to stop.'
-                : recording ? `Recording… ${Math.floor(recorderState.durationMillis / 1000)}s — tap the mic to stop.`
-                : voiceNote ?? `Voice note · ${recordedSecs}s. Play it back, or type your question — speech-to-text switches on in the store build.`}
-            </Text>
-            {!!recordedUri && !recording && (
-              <>
-                <Pressable onPress={playNote} hitSlop={8} accessibilityRole="button"
-                  accessibilityLabel={playingNote ? 'Pause voice note' : 'Play voice note'}
-                  style={({pressed})=>[styles.voiceBtn,{backgroundColor:colors.primary,opacity:pressed?0.8:1}]}>
-                  <Icon name={playingNote ? 'pause.fill' : 'play.fill'} size={16} color={colors.onPrimary} weight="bold" />
-                </Pressable>
-                <Pressable hitSlop={8} accessibilityRole="button" accessibilityLabel="Delete voice note"
-                  onPress={() => { setRecordedUri(null); setPlayingNote(false); try { notePlayerRef.current?.pause(); } catch { /* noop */ } }}
-                  style={({pressed})=>[styles.voiceBtn,{opacity:pressed?0.6:1}]}>
-                  <Icon name="trash" size={17} color={colors.danger} weight="medium" />
-                </Pressable>
-              </>
-            )}
-          </View>
-        )}
         <View style={[styles.composerPill, {
           backgroundColor: colors.surface, borderColor: colors.border,
           shadowColor: colors.shadow,
@@ -366,7 +232,7 @@ export default function Ask() {
             onSubmitEditing={() => ask(input)}
             accessibilityLabel="Your question"
             style={[styles.input, { color: colors.text }]} />
-          {input.trim() && !listening ? (
+          {input.trim() ? (
             <Pressable onPress={() => ask(input)} disabled={busy} hitSlop={6}
               accessibilityRole="button" accessibilityLabel="Send question"
               accessibilityState={{ disabled: busy }}
@@ -374,16 +240,9 @@ export default function Ask() {
               <Icon name="arrow.up" size={20} color={colors.onPrimary} weight="bold" />
             </Pressable>
           ) : (
-            <Pressable hitSlop={6} accessibilityRole="button"
-              accessibilityLabel={recording || listening ? 'Stop voice input' : 'Ask by voice'}
-              onPress={toggleMic}
-              style={({pressed})=>[styles.circleBtn,{
-                opacity:pressed?0.6:1,
-                backgroundColor: recording || listening ? colors.danger : 'transparent',
-              }]}>
-              <Icon name={recording || listening ? 'stop.fill' : 'mic.fill'} size={20}
-                color={recording || listening ? '#FFFFFF' : colors.text} weight="medium" />
-            </Pressable>
+            <View style={[styles.send,{backgroundColor:colors.border}]} accessible={false}>
+              <Icon name="arrow.up" size={20} color={colors.muted} weight="bold" />
+            </View>
           )}
         </View>
       </View>
@@ -452,13 +311,6 @@ const styles = StyleSheet.create({
     fontSize: 16, lineHeight: 22,
   },
   circleBtn: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-  voiceBar: {
-    flexDirection: 'row', alignItems: 'center', gap: space.sm,
-    borderRadius: 20, borderWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: space.md, paddingVertical: 10, marginBottom: 8,
-  },
-  voiceText: { flex: 1, fontSize: 14, lineHeight: 19 },
-  voiceBtn: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
   send: {
     width: 40, height: 40, borderRadius: 20,
     alignItems: 'center', justifyContent: 'center',

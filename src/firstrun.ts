@@ -281,6 +281,15 @@ export type WhatsNewRelease = {
  */
 export const WHATS_NEW_RELEASES: WhatsNewRelease[] = [
   {
+    version: '2.4.0',
+    title: "What's New",
+    intro: 'Calmer, faster, more native.',
+    items: [
+      { icon: 'bolt.fill', title: 'Instant screens', body: 'No more staggered fade-ins — every screen is simply there, like the apps you already use.' },
+      { icon: 'checkmark.circle.fill', title: 'Grouped home', body: 'Continue reading, Adhkar and Ask now sit in one clean list instead of stacked cards.' },
+    ],
+  },
+  {
     version: '2.3.0',
     title: "What's New",
     intro: 'Built like a professional team built it.',

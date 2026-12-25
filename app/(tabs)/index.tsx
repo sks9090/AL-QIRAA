@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { fetchAyah, fetchSurahs, nextPrayer, PrayerData } from '../../src/api';
 import { useStore } from '../../src/store';
 import { useAuth } from '../../src/auth';
-import { AnimatedProgress, arabicText, Card, ErrorBox, FadeIn, Icon, PatternWatermark, PressScale, ReciterAvatar, SectionHeader, SkeletonRows, SkyHero } from '../../src/ui';
+import { AnimatedProgress, arabicText, Card, ErrorBox, FadeIn, Icon, PatternWatermark, PressScale, ReciterAvatar, Group, Row, SectionHeader, SkeletonRows, SkyHero } from '../../src/ui';
 import { LinearGradient } from 'expo-linear-gradient';
 import { MIXES, mixAyahCount, type Mix } from '../../src/mixes';
 import { RECITERS } from '../../src/reciters';
@@ -411,41 +411,15 @@ export default function Home() {
         </View>
       </FadeIn>
 
-      <FadeIn delay={100}>
-        <PressScale haptic="light"
-          accessibilityLabel="Ask ALQIRAA. Answers from the Quran, hadith and duas, with sources."
-          onPress={() => router.push('/ask')}
-          style={s.cardWrap}>
-          <Card style={s.continueCard}>
-            <View style={s.continueRow}>
-              <Icon name="text.bubble.fill" size={22} color={colors.primary} weight="semibold" />
-              <View style={{ flex: 1 }}>
-                <Text maxFontSizeMultiplier={1.6} style={[s.continueTitle, { color: colors.text }]}>
-                  Ask ALQIRAA
-                </Text>
-                <Text maxFontSizeMultiplier={1.6} style={[s.continueSub, { color: colors.muted }]}>
-                  “What should I say before sleeping?” — answered from the sources
-                </Text>
-              </View>
-              <Icon name="chevron.right" size={13} color={colors.muted} weight="semibold" />
-            </View>
-          </Card>
-        </PressScale>
-      </FadeIn>
-
-      <FadeIn delay={105}>
-        <PressScale haptic="light" accessibilityLabel="Adhkar. Morning, evening and daily duas."
-          onPress={() => router.push('/adhkar')} style={s.cardWrap}>
-          <Card style={s.continueCard}><View style={s.continueRow}>
-            <Icon name="hands.sparkles.fill" size={22} color={colors.primary} weight="semibold" />
-            <View style={{ flex: 1 }}>
-              <Text maxFontSizeMultiplier={1.6} style={[s.continueTitle, { color: colors.text }]}>Adhkar</Text>
-              <Text maxFontSizeMultiplier={1.6} style={[s.continueSub, { color: colors.muted }]}>Morning, evening and daily duas with counters</Text>
-            </View>
-            <Icon name="chevron.right" size={13} color={colors.muted} weight="semibold" />
-          </View></Card>
-        </PressScale>
-      </FadeIn>
+      <Group style={{ marginTop: space.lg }}>
+        <Row icon="book.fill" title={lastRead ? `Continue ${lastRead.surahName}` : 'Start reading'}
+          subtitle={lastRead ? `Ayah ${lastRead.ayah} · ${khatmah}% of the Quran` : 'Al-Faatiha · the opening surah'}
+          onPress={() => lastRead ? router.push(`/surah/${lastRead.surah}?ayah=${lastRead.ayah}`) : router.push('/surah/1')} />
+        <Row icon="hands.sparkles.fill" title="Adhkar" subtitle="Morning, evening and daily duas"
+          onPress={() => router.push('/adhkar')} />
+        <Row icon="text.bubble.fill" title="Ask ALQIRAA" subtitle="Answers from the Quran, hadith and duas" last
+          onPress={() => router.push('/ask')} />
+      </Group>
 
       <FadeIn delay={120}>
         <SectionHeader title="Made For You" />
@@ -456,40 +430,6 @@ export default function Home() {
             <MixCard key={mix.id} mix={mix} onOpen={openMix} onPlay={playMix} />
           ))}
         </ScrollView>
-      </FadeIn>
-
-      <FadeIn delay={110}>
-        <SectionHeader title={lastRead ? 'Continue reading' : 'Start reading'} />
-        <PressScale haptic="light"
-          accessibilityLabel={lastRead ? `Continue ${lastRead.surahName}, ayah ${lastRead.ayah}` : 'Start reading Al-Faatiha'}
-          onPress={() => lastRead ? router.push(`/surah/${lastRead.surah}?ayah=${lastRead.ayah}`) : router.push('/surah/1')}
-          style={s.cardWrap}>
-          <Card style={s.continueCard}>
-            <View style={s.continueRow}>
-              <Icon name="book" size={22} color={colors.primary} weight="regular" />
-              <View style={{ flex: 1 }}>
-                <Text maxFontSizeMultiplier={1.6} style={[s.continueTitle, { color: colors.text }]}>
-                  {lastRead ? lastRead.surahName : 'Al-Faatiha'}
-                </Text>
-                <Text maxFontSizeMultiplier={1.6} style={[s.continueSub, { color: colors.muted }]}>
-                  {lastRead ? `Ayah ${lastRead.ayah} · tap to continue` : 'Begin with the opening surah'}
-                </Text>
-              </View>
-              <Icon name="chevron.right" size={13} color={colors.muted} weight="semibold" />
-            </View>
-            {!!lastRead && (
-              <View style={s.progressWrap}>
-                <AnimatedProgress pct={khatmah / 100} height={3} />
-                <View style={s.progressLabels}>
-                  <Text maxFontSizeMultiplier={1.6} style={[s.progressLabel, { color: colors.muted }]}>Khatmah progress</Text>
-                  <Text maxFontSizeMultiplier={1.6} style={[s.progressLabel, s.tabular, { color: colors.muted }]}>
-                    {Math.min(6236, Math.max(0, lastRead.globalAyah || 0)).toLocaleString()} of 6,236 ayahs
-                  </Text>
-                </View>
-              </View>
-            )}
-          </Card>
-        </PressScale>
       </FadeIn>
 
       {isFriday && (
