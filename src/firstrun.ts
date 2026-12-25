@@ -281,6 +281,16 @@ export type WhatsNewRelease = {
  */
 export const WHATS_NEW_RELEASES: WhatsNewRelease[] = [
   {
+    version: '2.6.0',
+    title: "What's New",
+    intro: 'Every screen, redesigned with a human touch.',
+    items: [
+      { icon: 'sparkles', title: 'A new feel everywhere', body: 'Every screen has been redesigned — warmer, roomier, more alive, and still instant.' },
+      { icon: 'person.2.fill', title: 'Faces that show', body: 'Reciter portraits load properly now, and All 46 opens the full reciter list.' },
+      { icon: 'location.north.line.fill', title: 'Clearer Qibla', body: 'A bigger Kaaba marker and clearer turn guidance, so you can face the Qibla with confidence.' },
+    ],
+  },
+  {
     version: '2.5.0',
     title: "What's New",
     intro: 'Warmer, livelier, more human.',

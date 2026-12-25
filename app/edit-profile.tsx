@@ -16,7 +16,7 @@ import { Directory, File, Paths } from 'expo-file-system';
 import { openAppSettings } from '../src/firstrun';
 import { useStore } from '../src/store';
 import { useAuth } from '../src/auth';
-import { FadeIn, haptic, Icon, PressScale, PrimaryButton, SectionHeader } from '../src/ui';
+import { haptic, Icon, PressScale, PrimaryButton, SectionHeader } from '../src/ui';
 import { radius, space, type as typeScale } from '../src/theme';
 
 export const AVATAR_COLORS = [
@@ -158,7 +158,7 @@ export default function EditProfileScreen() {
     const max = typeof props.maxLength === 'number' ? props.maxLength : null;
     const showCount = max !== null && value.length >= max - 20;
     return (
-      <View style={{ marginBottom: space.lg }}>
+      <View style={{ marginBottom: space.xl }}>
         <View style={s.labelRow}>
           <Text style={[s.label, { color: colors.text }]}>{label}</Text>
           {showCount && (
@@ -182,96 +182,90 @@ export default function EditProfileScreen() {
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.bg }}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={{
-        paddingTop: space.lg, paddingBottom: insets.bottom + 40, paddingHorizontal: space.xl,
+        paddingTop: space.xl, paddingBottom: insets.bottom + space.xxxl, paddingHorizontal: space.gutter,
       }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
-        <FadeIn delay={30}>
-          <View style={s.avatarWrap}>
-            <Pressable onPress={pickPhoto} accessibilityRole="button"
-              accessibilityLabel="Change profile picture"
-              style={({ pressed }) => [pressed && { opacity: 0.85 }]}>
-              {avatarUri && brokenAvatarUri !== avatarUri ? (
-                <Image source={{ uri: avatarUri }} style={s.avatar}
-                  onError={() => setBrokenAvatarUri(avatarUri)}
-                  accessible={false} />
-              ) : (
-                <View style={[s.avatar, s.avatarFallback, { backgroundColor: avatarColor }]}>
-                  {initials
-                    ? <Text style={s.avatarInitials}>{initials}</Text>
-                    : <Icon name="person.fill" size={44} color="#FFFFFF" weight="semibold" />}
-                </View>
-              )}
-              <View style={[s.cameraBadge, { backgroundColor: colors.primary, borderColor: colors.bg }]}>
-                <Icon name="camera.fill" size={15} color={colors.onPrimary} weight="semibold" />
+        <View style={s.avatarWrap}>
+          <Pressable onPress={pickPhoto} accessibilityRole="button"
+            accessibilityLabel="Change profile picture"
+            style={({ pressed }) => [pressed && { opacity: 0.85 }]}>
+            {avatarUri && brokenAvatarUri !== avatarUri ? (
+              <Image source={{ uri: avatarUri }} style={s.avatar}
+                onError={() => setBrokenAvatarUri(avatarUri)}
+                accessible={false} />
+            ) : (
+              <View style={[s.avatar, s.avatarFallback, { backgroundColor: avatarColor }]}>
+                {initials
+                  ? <Text style={s.avatarInitials}>{initials}</Text>
+                  : <Icon name="person.fill" size={44} color="#FFFFFF" weight="semibold" />}
               </View>
-            </Pressable>
-            <Text accessibilityLiveRegion="polite" style={[s.avatarHint, { color: colors.muted }]}>
-              {picking ? 'Opening your photos…' : 'Tap to choose a photo'}
-            </Text>
-            {!!avatarUri && (
-              <Pressable onPress={() => { haptic('selection'); touched.current = true; setAvatarUri(''); }} hitSlop={8}
-                accessibilityRole="button" accessibilityLabel="Remove profile picture"
-                style={({ pressed }) => [s.remove, pressed && { opacity: 0.5 }]}>
-                <Text style={{ color: colors.danger, fontSize: 15, fontWeight: '600' }}>
-                  Remove photo
-                </Text>
-              </Pressable>
             )}
-          </View>
-        </FadeIn>
-
-        <FadeIn delay={80}>
-          {field('Name', name, setName, {
-            placeholder: 'Your name', autoCapitalize: 'words', autoCorrect: false,
-            autoComplete: 'name', textContentType: 'name',
-            maxLength: 40, returnKeyType: 'next',
-            onSubmitEditing: () => bioRef.current?.focus(),
-          })}
-          {field('Bio', bio, setBio, {
-            ref: bioRef,
-            placeholder: 'A line about you and your reading…',
-            maxLength: 160, multiline: true, returnKeyType: 'next',
-            blurOnSubmit: false,
-            onSubmitEditing: () => goalRef.current?.focus(),
-            style: [s.input, s.bioInput, {
-              backgroundColor: colors.surface, borderColor: colors.border, color: colors.text,
-            }],
-          })}
-          {field('Reading goal', goal, setGoal, {
-            ref: goalRef,
-            placeholder: 'e.g. Finish Al-Kahf every Friday',
-            maxLength: 80, returnKeyType: 'done',
-            onSubmitEditing: save,
-          })}
-        </FadeIn>
-
-        <FadeIn delay={130}>
-          <View style={{ marginHorizontal: -space.gutter }}><SectionHeader title="Initials Colour" /></View>
-          <View style={s.swatches}>
-            {AVATAR_COLORS.map(c => (
-              <PressScale key={c} role="radio" selected={avatarColor === c && !avatarUri}
-                onPress={() => { touched.current = true; setAvatarColor(c); if (avatarUri) setAvatarUri(''); }}
-                accessibilityLabel={`${AVATAR_COLOR_NAMES[c] ?? 'Colour'} avatar`}
-                style={[s.swatch, { backgroundColor: c },
-                  avatarColor === c && !avatarUri && { borderWidth: 3, borderColor: colors.text }]}>
-                {avatarColor === c && !avatarUri && (
-                  <Icon name="checkmark" size={16} color="#FFFFFF" weight="bold" />
-                )}
-              </PressScale>
-            ))}
-          </View>
-          <Text style={[s.hint, { color: colors.muted }]}>
-            Shown when you have no photo — your initials, your colour.
+            <View style={[s.cameraBadge, { backgroundColor: colors.primary, borderColor: colors.bg }]}>
+              <Icon name="camera.fill" size={15} color={colors.onPrimary} weight="semibold" />
+            </View>
+          </Pressable>
+          <Text accessibilityLiveRegion="polite" style={[s.avatarHint, { color: colors.muted }]}>
+            {picking ? 'Opening your photos…' : 'Tap to choose a photo'}
           </Text>
-        </FadeIn>
+          {!!avatarUri && (
+            <Pressable onPress={() => { haptic('selection'); touched.current = true; setAvatarUri(''); }} hitSlop={8}
+              accessibilityRole="button" accessibilityLabel="Remove profile picture"
+              style={({ pressed }) => [s.remove, pressed && { opacity: 0.5 }]}>
+              <Text style={{ color: colors.danger, fontSize: 15, fontWeight: '600' }}>
+                Remove photo
+              </Text>
+            </Pressable>
+          )}
+        </View>
 
-        <FadeIn delay={180}>
-          <PrimaryButton label={dirty ? 'Save Profile' : 'Profile saved'} icon="checkmark" disabled={!dirty} onPress={save} />
-          <Text style={[s.hint, { color: colors.muted, textAlign: 'center' }]}>
-            {auth.user
-              ? 'Name, bio, goal and colour sync across your devices. Your photo stays on this device.'
-              : 'Saved on this device. Sign in anytime to sync your profile across devices.'}
-          </Text>
-        </FadeIn>
+        {field('Name', name, setName, {
+          placeholder: 'Your name', autoCapitalize: 'words', autoCorrect: false,
+          autoComplete: 'name', textContentType: 'name',
+          maxLength: 40, returnKeyType: 'next',
+          onSubmitEditing: () => bioRef.current?.focus(),
+        })}
+        {field('Bio', bio, setBio, {
+          ref: bioRef,
+          placeholder: 'A line about you and your reading…',
+          maxLength: 160, multiline: true, returnKeyType: 'next',
+          blurOnSubmit: false,
+          onSubmitEditing: () => goalRef.current?.focus(),
+          style: [s.input, s.bioInput, {
+            backgroundColor: colors.surface, borderColor: colors.border, color: colors.text,
+          }],
+        })}
+        {field('Reading goal', goal, setGoal, {
+          ref: goalRef,
+          placeholder: 'e.g. Finish Al-Kahf every Friday',
+          maxLength: 80, returnKeyType: 'done',
+          onSubmitEditing: save,
+        })}
+
+        <View style={{ marginHorizontal: -space.gutter }}><SectionHeader title="Initials Colour" /></View>
+        <View style={s.swatches}>
+          {AVATAR_COLORS.map(c => (
+            <PressScale key={c} role="radio" selected={avatarColor === c && !avatarUri}
+              onPress={() => { touched.current = true; setAvatarColor(c); if (avatarUri) setAvatarUri(''); }}
+              accessibilityLabel={`${AVATAR_COLOR_NAMES[c] ?? 'Colour'} avatar`}
+              style={[s.swatch, { backgroundColor: c },
+                avatarColor === c && !avatarUri && { borderWidth: 3, borderColor: colors.text }]}>
+              {avatarColor === c && !avatarUri && (
+                <Icon name="checkmark" size={16} color="#FFFFFF" weight="bold" />
+              )}
+            </PressScale>
+          ))}
+        </View>
+        <Text style={[s.hint, { color: colors.muted }]}>
+          Shown when you have no photo — your initials, your colour.
+        </Text>
+
+        <View style={{ marginTop: space.xxxl }}>
+        <PrimaryButton label={dirty ? 'Save Profile' : 'Profile saved'} icon="checkmark" disabled={!dirty} onPress={save} />
+      </View>
+        <Text style={[s.hint, { color: colors.muted, textAlign: 'center' }]}>
+          {auth.user
+            ? 'Name, bio, goal and colour sync across your devices. Your photo stays on this device.'
+            : 'Saved on this device. Sign in anytime to sync your profile across devices.'}
+        </Text>
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -279,27 +273,27 @@ export default function EditProfileScreen() {
 
 const s = StyleSheet.create({
   avatarWrap: { alignItems: 'center', marginBottom: space.xxl },
-  avatar: { width: 112, height: 112, borderRadius: 999 },
+  avatar: { width: 116, height: 116, borderRadius: 999 },
   avatarFallback: { alignItems: 'center', justifyContent: 'center' },
   avatarInitials: { color: '#FFFFFF', fontSize: 42, fontWeight: '700', letterSpacing: 0.5 },
   cameraBadge: {
     position: 'absolute', right: 0, bottom: 0, width: 34, height: 34,
     borderRadius: 999, borderWidth: 3, alignItems: 'center', justifyContent: 'center',
   },
-  avatarHint: { ...typeScale.footnote, marginTop: space.md },
+  avatarHint: { ...typeScale.footnote, marginTop: space.lg },
   remove: { minHeight: 44, justifyContent: 'center' },
   labelRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: space.sm },
   label: { ...typeScale.subhead, fontWeight: '600' },
   count: { ...typeScale.footnote, fontVariant: ['tabular-nums'] },
   input: {
     borderWidth: 1, borderRadius: radius.lg, paddingHorizontal: space.lg,
-    minHeight: 54, fontSize: 17, letterSpacing: -0.1, paddingVertical: space.md,
+    minHeight: 56, fontSize: 17, letterSpacing: -0.1, paddingVertical: space.md,
   },
-  bioInput: { minHeight: 84, textAlignVertical: 'top' },
-  swatches: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md, marginBottom: space.sm },
+  bioInput: { minHeight: 96, lineHeight: 24, textAlignVertical: 'top' },
+  swatches: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md, marginBottom: space.xs },
   swatch: {
     width: 48, height: 48, borderRadius: 999,
     alignItems: 'center', justifyContent: 'center',
   },
-  hint: { ...typeScale.footnote, marginTop: space.md },
+  hint: { ...typeScale.footnote, lineHeight: 19, marginTop: space.md },
 });

@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '../../src/storage';
 import { askAlqiraa, ASK_TOPICS, SUGGESTED_QUESTIONS, AskAnswer, AskSource } from '../../src/ask';
 import { useStore } from '../../src/store';
-import { arabicText, Card, Chip, FadeIn, haptic, Header, Icon, PressScale, SectionHeader } from '../../src/ui';
+import { arabicText, Card, Chip, FadeIn, Header, Icon, PressScale, SectionHeader } from '../../src/ui';
 import { radius, space } from '../../src/theme';
 
 type Turn = { question: string; answer?: AskAnswer; failed?: boolean };
@@ -19,9 +19,14 @@ const MAX_HISTORY = 12;
 const KIND_LABEL: Record<AskSource['kind'], string> = {
   quran: 'Quran', hadith: 'Hadith', dua: 'Dua', tafsir: 'Tafsir',
 };
+const TOPIC_ICON: Record<string, string> = {
+  duas: 'heart.fill', salah: 'clock.fill', fasting: 'calendar',
+  family: 'person.2.fill', hardship: 'leaf.fill', gratitude: 'sparkles',
+  forgiveness: 'arrow.uturn.backward.circle.fill', knowledge: 'book.pages.fill',
+};
 const KIND_ICON: Record<AskSource['kind'], string> = {
   quran: 'book.pages.fill', hadith: 'text.book.closed.fill',
-  dua: 'hands.sparkles.fill', tafsir: 'doc.text.fill',
+  dua: 'heart.fill', tafsir: 'doc.text.fill',
 };
 
 export default function Ask() {
@@ -101,7 +106,7 @@ export default function Ask() {
         </View>
         {!!s.arabic && (
           <Text accessibilityLanguage="ar" maxFontSizeMultiplier={1.3}
-            style={[arabicText(24), styles.arabic, { color: colors.text }]}>{s.arabic}</Text>
+            style={[arabicText(26), styles.arabic, { color: colors.text }]}>{s.arabic}</Text>
         )}
         {!!s.transliteration && (
           <Text maxFontSizeMultiplier={1.5} style={[styles.translit, { color: colors.muted }]}>
@@ -113,9 +118,14 @@ export default function Ask() {
             {s.text}
           </Text>
         )}
-        <Text maxFontSizeMultiplier={1.4} style={[styles.sourceTitle, { color: colors.muted }]}>
-          {s.title} — tap to open
-        </Text>
+        <View style={styles.sourceFoot}>
+          <Text maxFontSizeMultiplier={1.4} numberOfLines={1}
+            style={[styles.sourceTitle, { color: colors.muted }]}>{s.title}</Text>
+          <Text maxFontSizeMultiplier={1.4} style={[styles.sourceOpen, { color: colors.primary }]}>
+            Open in full
+          </Text>
+          <Icon name="chevron.right" size={12} color={colors.primary} weight="semibold" />
+        </View>
       </Card>
     </PressScale>
   );
@@ -125,23 +135,58 @@ export default function Ask() {
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       keyboardVerticalOffset={0}>
       <ScrollView ref={scrollRef} style={{ flex: 1 }}
-        contentContainerStyle={{ paddingTop: turns.length === 0 ? insets.top + 8 : space.md, paddingBottom: space.xl }}
+        contentContainerStyle={{ paddingTop: turns.length === 0 ? insets.top + 12 : insets.top + space.md, paddingBottom: space.xxxl }}
         keyboardShouldPersistTaps="handled"
         onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: true })}>
         {turns.length === 0 && (
           <FadeIn>
             <Header title="Ask"
               sub="Answers from the Quran, hadith, tafsir and duas — with sources. Never a guess, never a fatwa." />
-            <View style={styles.topics}>
-              {ASK_TOPICS.map(t => (
-                <Chip key={t.id} label={t.label} active={topic === t.id}
-                  onPress={() => setTopic(topic === t.id ? null : t.id)} />
-              ))}
+            <ScrollView horizontal showsHorizontalScrollIndicator={false}
+              style={styles.topicRail}
+              contentContainerStyle={styles.topicRailContent}>
+              {ASK_TOPICS.map(topicItem => {
+                const active = topic === topicItem.id;
+                return (
+                  <PressScale key={topicItem.id} haptic="selection" selected={active}
+                    onPress={() => setTopic(active ? null : topicItem.id)}
+                    accessibilityLabel={topicItem.label}
+                    style={[styles.topicChip, active
+                      ? { backgroundColor: colors.primary, borderColor: colors.primary }
+                      : { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                    <Icon name={TOPIC_ICON[topicItem.id] ?? 'book.pages.fill'} size={16}
+                      color={active ? colors.onPrimary : colors.primary} weight="semibold" />
+                    <Text maxFontSizeMultiplier={1.3}
+                      style={[styles.topicChipText, { color: active ? colors.onPrimary : colors.text }]}>
+                      {topicItem.label}
+                    </Text>
+                  </PressScale>
+                );
+              })}
+            </ScrollView>
+
+            <Text maxFontSizeMultiplier={1.4} style={[styles.shelfTitle, { color: colors.muted }]}>
+              {topic ? ASK_TOPICS.find(x => x.id === topic)?.label : 'Start with a question'}
+            </Text>
+            <View style={[styles.shelf, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              {(ASK_TOPICS.find(x => x.id === topic)?.questions ?? SUGGESTED_QUESTIONS)
+                .map((q, i, all) => (
+                  <Pressable key={q} onPress={() => ask(q)} accessibilityRole="button"
+                    accessibilityLabel={q}
+                    style={({ pressed }) => [styles.shelfRow,
+                      pressed && { backgroundColor: colors.pressed }]}>
+                    <Text maxFontSizeMultiplier={1.5} style={[styles.shelfText, { color: colors.text }]}>
+                      {q}
+                    </Text>
+                    <Icon name="arrow.up.right" size={15} color={colors.primary} weight="semibold" />
+                    {i < all.length - 1 && (
+                      <View pointerEvents="none"
+                        style={[styles.shelfSep, { backgroundColor: colors.separator }]} />
+                    )}
+                  </Pressable>
+                ))}
             </View>
-            <View style={styles.suggestions}>
-              {(ASK_TOPICS.find(t => t.id === topic)?.questions ?? SUGGESTED_QUESTIONS)
-                .map(q => <Chip key={q} label={q} onPress={() => ask(q)} />)}
-            </View>
+
             {history.length > 0 && (
               <>
                 <SectionHeader title="Recent questions" action="Clear"
@@ -149,13 +194,26 @@ export default function Ask() {
                     setHistory([]);
                     AsyncStorage.removeItem(HISTORY_KEY).catch(() => {});
                   }} />
-                <View style={styles.suggestions}>
-                  {history.map(q => <Chip key={q} label={q} onPress={() => ask(q)} />)}
+                <View style={[styles.shelf, styles.shelfRecent,
+                  { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                  {history.map((q, i) => (
+                    <Pressable key={q} onPress={() => ask(q)} accessibilityRole="button"
+                      accessibilityLabel={q}
+                      style={({ pressed }) => [styles.shelfRow,
+                        pressed && { backgroundColor: colors.pressed }]}>
+                      <Icon name="clock.arrow.circlepath" size={16} color={colors.muted} weight="medium" />
+                      <Text maxFontSizeMultiplier={1.5} numberOfLines={2}
+                        style={[styles.shelfText, { color: colors.text }]}>{q}</Text>
+                      {i < history.length - 1 && (
+                        <View pointerEvents="none"
+                          style={[styles.shelfSep, { backgroundColor: colors.separator }]} />
+                      )}
+                    </Pressable>
+                  ))}
                 </View>
               </>
             )}
             <Text maxFontSizeMultiplier={1.5} style={[styles.note, { color: colors.muted }]}>
-              Try a topic, a dua for an occasion, or a reference like 2:255.
               Every answer shows its source underneath — tap a card to read it in full.
               Free forever, like everything in ALQIRAA.
             </Text>
@@ -170,7 +228,7 @@ export default function Ask() {
           </View>
         )}
         {turns.map((turn, i) => (
-          <View key={i} style={{ marginTop: space.lg }}>
+          <View key={i} style={{ marginTop: space.xxl }}>
             <View style={[styles.userBubble, { backgroundColor: colors.primary }]}>
               <Text maxFontSizeMultiplier={1.6} style={[styles.userText, { color: colors.onPrimary }]}>
                 {turn.question}
@@ -201,12 +259,17 @@ export default function Ask() {
                     Some sources could not be searched just now, so this may not be everything.
                   </Text>
                 )}
-                {i === turns.length - 1 && !busy && (
-                  <View style={styles.followUps}>
-                    {turn.answer.followUps.map(q => (
-                      <Chip key={q} label={q} onPress={() => ask(q)} />
-                    ))}
-                  </View>
+                {i === turns.length - 1 && !busy && turn.answer.followUps.length > 0 && (
+                  <>
+                    <Text maxFontSizeMultiplier={1.4} style={[styles.shelfTitle, styles.followTitle, { color: colors.muted }]}>
+                      Keep exploring
+                    </Text>
+                    <View style={styles.followUps}>
+                      {turn.answer.followUps.map(q => (
+                        <Chip key={q} label={q} onPress={() => ask(q)} />
+                      ))}
+                    </View>
+                  </>
                 )}
               </FadeIn>
             )}
@@ -214,16 +277,19 @@ export default function Ask() {
         ))}
       </ScrollView>
 
-      <View style={{ paddingHorizontal: space.md, paddingBottom: keyboardUp ? 8 : insets.bottom + 64, backgroundColor: colors.bg }}>
+      <View style={{ paddingHorizontal: space.gutter, paddingTop: space.md, paddingBottom: keyboardUp ? space.md : insets.bottom + 72, backgroundColor: colors.bg }}>
         <View style={[styles.composerPill, {
           backgroundColor: colors.surface, borderColor: colors.border,
           shadowColor: colors.shadow,
         }]}>
-          <Pressable onPress={() => { setTurns([]); }} hitSlop={6}
-            accessibilityRole="button" accessibilityLabel="Topics and suggestions"
-            style={({pressed})=>[styles.circleBtn,{opacity:pressed?0.6:1}]}>
-            <Icon name="plus" size={22} color={colors.text} weight="medium" />
-          </Pressable>
+          {turns.length > 0 && (
+            <Pressable onPress={() => { setTurns([]); setTopic(null); }} hitSlop={6}
+              accessibilityRole="button" accessibilityLabel="New question — topics and suggestions"
+              style={({ pressed }) => [styles.circleBtn,
+                { backgroundColor: colors.surface2, opacity: pressed ? 0.6 : 1 }]}>
+              <Icon name="plus" size={20} color={colors.text} weight="medium" />
+            </Pressable>
+          )}
           <TextInput
             value={input} onChangeText={setInput}
             placeholder="Ask ALQIRAA…"
@@ -239,11 +305,7 @@ export default function Ask() {
               style={({pressed})=>[styles.send,{backgroundColor:colors.primary,opacity:busy?0.4:pressed?0.8:1}]}>
               <Icon name="arrow.up" size={20} color={colors.onPrimary} weight="bold" />
             </Pressable>
-          ) : (
-            <View style={[styles.send,{backgroundColor:colors.border}]} accessible={false}>
-              <Icon name="arrow.up" size={20} color={colors.muted} weight="bold" />
-            </View>
-          )}
+          ) : null}
         </View>
       </View>
     </KeyboardAvoidingView>
@@ -251,68 +313,97 @@ export default function Ask() {
 }
 
 const styles = StyleSheet.create({
-  topics: {
-    flexDirection: 'row', flexWrap: 'wrap', gap: space.sm,
-    paddingHorizontal: space.gutter, marginTop: space.md,
+  // Topic rail + full-width question shelf (leader chat pattern):
+  // one topic at a time, questions as roomy tappable rows — no
+  // chip soup, nothing decorative.
+  topicRail: { marginTop: space.lg, maxHeight: 64 },
+  topicRailContent: {
+    paddingHorizontal: space.gutter, gap: space.md, paddingVertical: space.sm,
+  },
+  topicChip: {
+    flexDirection: 'row', alignItems: 'center', gap: space.sm,
+    borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: space.lg, minHeight: 48,
+  },
+  topicChipText: { fontSize: 15, lineHeight: 20, fontWeight: '600' },
+  shelfTitle: {
+    fontSize: 13, lineHeight: 18, fontWeight: '600', letterSpacing: 0.6,
+    textTransform: 'uppercase', paddingHorizontal: space.gutter,
+    marginTop: space.xxl, marginBottom: space.md,
+  },
+  shelf: {
+    marginHorizontal: space.gutter, borderRadius: radius.xl,
+    borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden',
+  },
+  shelfRecent: { marginTop: 0 },
+  shelfRow: {
+    flexDirection: 'row', alignItems: 'center', gap: space.md,
+    paddingHorizontal: space.xl, paddingVertical: space.lg, minHeight: 60,
+  },
+  shelfText: { flex: 1, fontSize: 16, lineHeight: 22, fontWeight: '500', letterSpacing: -0.1 },
+  shelfSep: {
+    position: 'absolute', left: space.xl, right: 0, bottom: 0,
+    height: StyleSheet.hairlineWidth,
   },
   note: {
     fontSize: 13, lineHeight: 19, textAlign: 'center',
-    paddingHorizontal: space.xxl, marginTop: space.xxl,
+    paddingHorizontal: space.xxxl, marginTop: space.xxxl,
   },
   chatHead: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     paddingHorizontal: space.gutter,
   },
-  chatTitle: { fontSize: 20, fontWeight: '700', letterSpacing: -0.3 },
-  suggestions: {
-    flexDirection: 'row', flexWrap: 'wrap', gap: space.sm,
-    paddingHorizontal: space.gutter, marginTop: space.lg, justifyContent: 'flex-start',
-  },
+  chatTitle: { fontSize: 22, fontWeight: '700', letterSpacing: -0.3 },
   userBubble: {
     alignSelf: 'flex-end', maxWidth: '85%', marginHorizontal: space.gutter,
-    borderRadius: 20, borderBottomRightRadius: 6,
-    paddingHorizontal: space.lg, paddingVertical: 10,
+    borderRadius: 22, borderBottomRightRadius: 8,
+    paddingHorizontal: space.xl, paddingVertical: space.md,
   },
   userText: { fontSize: 16, lineHeight: 22, fontWeight: '500' },
   searching: {
     flexDirection: 'row', alignItems: 'center', gap: space.md,
-    paddingHorizontal: space.gutter, marginTop: space.lg,
+    paddingHorizontal: space.gutter, marginTop: space.xl,
   },
   searchingText: { fontSize: 15, lineHeight: 21 },
-  intro: { fontSize: 16, lineHeight: 23, paddingHorizontal: space.gutter, marginTop: space.lg },
-  sourceWrap: { marginHorizontal: space.gutter, marginTop: space.md },
-  sourceCard: { padding: space.lg },
+  intro: { fontSize: 16, lineHeight: 24, paddingHorizontal: space.gutter, marginTop: space.xl },
+  sourceWrap: { marginHorizontal: space.gutter, marginTop: space.lg },
+  sourceCard: { padding: space.xl, borderRadius: radius.xl },
   sourceHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   kindBadge: {
     flexDirection: 'row', alignItems: 'center', gap: 5,
-    borderRadius: radius.pill, paddingHorizontal: 9, paddingVertical: 4,
+    borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 5,
   },
   kindText: { fontSize: 12, fontWeight: '700', letterSpacing: 0.3 },
   citation: { flex: 1, fontSize: 13, fontWeight: '600' },
-  arabic: { textAlign: 'right', marginTop: space.md },
-  translit: { fontSize: 14, lineHeight: 20, fontStyle: 'italic', marginTop: space.sm },
-  sourceText: { fontSize: 16, lineHeight: 24, marginTop: space.sm },
-  sourceTitle: { fontSize: 13, lineHeight: 18, marginTop: space.md },
-  partial: { fontSize: 13, lineHeight: 19, paddingHorizontal: space.gutter, marginTop: space.md },
+  arabic: { textAlign: 'right', marginTop: space.lg },
+  translit: { fontSize: 14, lineHeight: 20, fontStyle: 'italic', marginTop: space.md },
+  sourceText: { fontSize: 16, lineHeight: 25, marginTop: space.md },
+  sourceFoot: {
+    flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: space.lg,
+  },
+  sourceTitle: { flex: 1, fontSize: 13, lineHeight: 18 },
+  sourceOpen: { fontSize: 13, lineHeight: 18, fontWeight: '700' },
+  partial: { fontSize: 13, lineHeight: 19, paddingHorizontal: space.gutter, marginTop: space.lg },
+  followTitle: { marginTop: space.xxl, marginBottom: space.md },
   followUps: {
-    flexDirection: 'row', flexWrap: 'wrap', gap: space.sm,
-    paddingHorizontal: space.gutter, marginTop: space.lg,
+    flexDirection: 'row', flexWrap: 'wrap', gap: space.md,
+    paddingHorizontal: space.gutter,
   },
   composerPill: {
-    flexDirection: 'row', alignItems: 'flex-end', gap: 2,
+    flexDirection: 'row', alignItems: 'flex-end', gap: space.sm,
     borderRadius: 28, borderWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: 6, paddingVertical: 6,
+    paddingHorizontal: space.sm, paddingVertical: space.sm, minHeight: 60,
     shadowOpacity: 0.12, shadowRadius: 16, shadowOffset: { width: 0, height: 4 },
     elevation: 4,
   },
   input: {
-    flex: 1, minHeight: 40, maxHeight: 120,
-    paddingHorizontal: 6, paddingVertical: 9,
+    flex: 1, minHeight: 44, maxHeight: 120,
+    paddingHorizontal: space.sm, paddingVertical: 11,
     fontSize: 16, lineHeight: 22,
   },
-  circleBtn: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  circleBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   send: {
-    width: 40, height: 40, borderRadius: 20,
+    width: 44, height: 44, borderRadius: 22,
     alignItems: 'center', justifyContent: 'center',
   },
 });

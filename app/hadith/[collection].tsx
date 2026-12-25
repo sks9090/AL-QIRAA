@@ -18,19 +18,21 @@ const HadithCard = memo(function HadithCard({ item, collectionName, saved, arabi
   return (
     <View style={[s.card, { borderBottomColor: colors.separator }]}>
       <View style={s.head}>
-        <Text style={[s.refText, { color: colors.muted }]}>#{item.number}</Text>
-        <Text style={[s.reference, { color: colors.text }]} numberOfLines={1}>{collectionName}</Text>
+        <View style={[s.numChip, { backgroundColor: colors.primarySoft }]}>
+          <Text style={[s.refText, { color: colors.primary }]}>{item.number}</Text>
+        </View>
+        <Text style={[s.reference, { color: colors.muted }]} numberOfLines={1}>{collectionName}</Text>
         <View style={{ flex: 1 }} />
         <PressScale onPress={() => onToggleSave(item)} haptic={saved ? 'selection' : 'success'}
           selected={saved}
           accessibilityLabel={saved ? `Remove hadith ${item.number} from saved` : `Save hadith ${item.number}`}
           style={s.action}>
-          <Icon name={saved ? 'bookmark.fill' : 'bookmark'} size={19}
+          <Icon name={saved ? 'bookmark.fill' : 'bookmark'} size={21}
             color={saved ? colors.primary : colors.muted} weight="medium" />
         </PressScale>
         <PressScale onPress={() => onShare(item)}
           accessibilityLabel={`Share hadith ${item.number}`} style={s.action}>
-          <Icon name="square.and.arrow.up" size={19} color={colors.muted} weight="medium" />
+          <Icon name="square.and.arrow.up" size={21} color={colors.muted} weight="medium" />
         </PressScale>
       </View>
 
@@ -43,7 +45,7 @@ const HadithCard = memo(function HadithCard({ item, collectionName, saved, arabi
 
 
       <Text style={[s.text, {
-        color: colors.text, fontSize: translationSize, lineHeight: translationSize * 1.6,
+        color: colors.text, fontSize: translationSize, lineHeight: translationSize * 1.68,
       }]}>{item.text}</Text>
 
       {item.grades.length > 0 && (
@@ -165,12 +167,12 @@ export default function HadithReader() {
       <Stack.Screen options={{ title: meta?.name ?? 'Hadith' }} />
       <ScreenSub text={sub} />
       <SearchField value={query} onChangeText={setQuery} placeholder="Search in this book" />
-      <View style={{ height: 16 }} />
+      <View style={{ height: 20 }} />
       {error && <ErrorBox message={error} onRetry={validRoute ? load : undefined} />}
       {loading ? <SkeletonRows /> : (
         <FlashList data={visible} keyExtractor={(h, i) => `${h.number}:${i}`}
           renderItem={renderItem}
-          contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}
+          contentContainerStyle={{ paddingBottom: insets.bottom + 56 }}
           keyboardDismissMode="on-drag"
           ListEmptyComponent={!error ? (
             query.trim() ? (
@@ -194,15 +196,19 @@ export default function HadithReader() {
 
 const s = StyleSheet.create({
   card: {
-    paddingHorizontal: space.gutter, paddingTop: 10, paddingBottom: 22,
+    paddingHorizontal: space.gutter, paddingTop: 18, paddingBottom: 30,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   head: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  refText: { fontSize: 13, fontWeight: '600', fontVariant: ['tabular-nums'] },
-  gradeText: { flex: 1, ...typeScale.footnote },
-  reference: { fontSize: 15, fontWeight: '700', letterSpacing: -0.1, flexShrink: 1 },
+  numChip: {
+    minWidth: 34, minHeight: 28, borderRadius: 9, paddingHorizontal: 8,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  refText: { fontSize: 13, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  gradeText: { flex: 1, ...typeScale.footnote, lineHeight: 19 },
+  reference: { fontSize: 14, fontWeight: '600', letterSpacing: -0.1, flexShrink: 1 },
   action: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginRight: -8 },
-  arabic: { marginTop: 4 },
-  text: { fontSize: 16, lineHeight: 26, marginTop: 12 },
-  gradeRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginTop: 16 },
+  arabic: { marginTop: 10 },
+  text: { fontSize: 16, lineHeight: 27, marginTop: 16 },
+  gradeRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginTop: 20 },
 });

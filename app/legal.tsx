@@ -3,7 +3,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '../src/store';
-import { Card, FadeIn, ScreenSub, Segmented } from '../src/ui';
+import { Card, ScreenSub, Segmented } from '../src/ui';
 import { space, type as typeScale } from '../src/theme';
 
 const PAGES: Record<string, { title: string; body: string }> = {
@@ -115,7 +115,7 @@ export default function Legal() {
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: colors.bg }}
-      contentContainerStyle={{ paddingTop: 8, paddingBottom: insets.bottom + 48 }}>
+      contentContainerStyle={{ paddingTop: space.md, paddingBottom: insets.bottom + space.xxxl }}>
       <ScreenSub text="Privacy, terms and credits" />
       <Segmented
         options={[
@@ -125,24 +125,17 @@ export default function Legal() {
         ]}
         value={page}
         onChange={k => { setPage(k as 'privacy' | 'terms' | 'credits'); }} />
-      <FadeIn key={page} delay={30}>
-        <View style={s.measure}>
-          <Card style={{ borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, padding: 24 }}>
-            <Text style={[s.eyebrow, { color: colors.goldLight }]}>ALQIRAA by Zakaria</Text>
-            <Text accessibilityRole="header" style={[s.title, { color: colors.text }]}>{PAGES[page].title}</Text>
-            <View style={s.ornament} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-              <View style={[s.ornamentRule, { backgroundColor: colors.border }]} />
-              <View style={[s.ornamentDiamond, { backgroundColor: colors.gold }]} />
-              <View style={[s.ornamentRule, { backgroundColor: colors.border }]} />
-            </View>
-            {!!dateLine && <Text style={[s.date, { color: colors.muted }]}>{dateLine}</Text>}
-            {rest.map(renderBlock)}
-          </Card>
-          <Text style={[s.footnote, { color: colors.muted }]}>
-            Free forever — no ads, no paywall, no tracking.
-          </Text>
-        </View>
-      </FadeIn>
+      <View style={s.measure}>
+        <Card style={{ borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, padding: space.xxl }}>
+          <Text style={[s.eyebrow, { color: colors.goldLight }]}>ALQIRAA by Zakaria</Text>
+          <Text accessibilityRole="header" style={[s.title, { color: colors.text }]}>{PAGES[page].title}</Text>
+          {!!dateLine && <Text style={[s.date, { color: colors.muted }]}>{dateLine}</Text>}
+          {rest.map(renderBlock)}
+        </Card>
+        <Text style={[s.footnote, { color: colors.muted }]}>
+          Free forever — no ads, no paywall, no tracking.
+        </Text>
+      </View>
     </ScrollView>
   );
 }
@@ -150,16 +143,13 @@ export default function Legal() {
 const s = StyleSheet.create({
   measure: { paddingHorizontal: space.gutter, marginTop: space.xl, maxWidth: 720, width: '100%', alignSelf: 'center' },
   eyebrow: { fontSize: 11, fontWeight: '600', letterSpacing: 0.2 },
-  title: { fontSize: 28, lineHeight: 34, fontWeight: '700', letterSpacing: -0.5, marginTop: 6 },
-  ornament: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 14 },
-  ornamentRule: { flex: 1, height: StyleSheet.hairlineWidth },
-  ornamentDiamond: { width: 7, height: 7, borderRadius: 2, transform: [{ rotate: '45deg' }] },
-  date: { ...typeScale.footnote, fontWeight: '600', marginTop: 12, fontVariant: ['tabular-nums'] },
-  block: { marginTop: 18 },
+  title: { fontSize: 28, lineHeight: 34, fontWeight: '700', letterSpacing: -0.5, marginTop: space.sm },
+  date: { ...typeScale.footnote, fontWeight: '600', marginTop: space.md, fontVariant: ['tabular-nums'] },
+  block: { marginTop: space.xl },
   leadIn: { fontWeight: '700' },
-  body: { ...typeScale.subhead, lineHeight: 25 },
-  bulletRow: { flexDirection: 'row', gap: 10, marginTop: 10, paddingLeft: 2 },
-  bulletDot: { width: 6, height: 6, borderRadius: 2, transform: [{ rotate: '45deg' }], marginTop: 9 },
+  body: { ...typeScale.subhead, lineHeight: 26 },
+  bulletRow: { flexDirection: 'row', gap: space.md, marginTop: space.md, paddingLeft: 2 },
+  bulletDot: { width: 6, height: 6, borderRadius: 3, marginTop: 10 },
   bulletText: { flex: 1, ...typeScale.subhead, lineHeight: 24 },
-  footnote: { textAlign: 'center', ...typeScale.footnote, marginTop: 18 },
+  footnote: { textAlign: 'center', ...typeScale.footnote, lineHeight: 19, marginTop: space.xl },
 });

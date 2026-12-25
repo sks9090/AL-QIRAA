@@ -7,7 +7,7 @@ import { itemFrom, itemMeta, mixAyahCount, mixById } from '../../src/mixes';
 import { RECITERS } from '../../src/reciters';
 import { useStore } from '../../src/store';
 import {
-  arabicText, EmptyState, FadeIn, Icon, Medallion, PressScale, SectionHeader,
+  arabicText, EmptyState, Icon, Medallion, PressScale, SectionHeader,
 } from '../../src/ui';
 import { radius, space, type } from '../../src/theme';
 import { MosqueArtwork } from '../now-playing';
@@ -48,97 +48,91 @@ export default function MixDetail() {
       showsVerticalScrollIndicator={false}>
       <Stack.Screen options={{ title: mix.title }} />
 
-      <FadeIn delay={30}>
-        <View style={s.heroWrap}>
-          <MosqueArtwork palette={mix.palette} seed={mix.id} height={240} />
-          <LinearGradient
-            colors={['transparent', 'rgba(2,18,11,0.72)']}
-            style={s.heroScrim} pointerEvents="none" />
-          <View style={s.heroText} pointerEvents="none">
-            <View style={s.heroEyebrowRow}>
-              <Icon name={mix.icon} size={14} color={mix.palette[2]} weight="semibold" solid />
-              <Text maxFontSizeMultiplier={1.3} style={[s.heroEyebrow, { color: mix.palette[2] }]}>
-                Made For You
+      <View style={s.heroWrap}>
+        <MosqueArtwork palette={mix.palette} seed={mix.id} height={260} />
+        <LinearGradient
+          colors={['transparent', 'rgba(2,18,11,0.72)']}
+          style={s.heroScrim} pointerEvents="none" />
+        <View style={s.heroText} pointerEvents="none">
+          <View style={s.heroEyebrowRow}>
+            <Icon name={mix.icon} size={14} color={mix.palette[2]} weight="semibold" solid />
+            <Text maxFontSizeMultiplier={1.3} style={[s.heroEyebrow, { color: mix.palette[2] }]}>
+              Made For You
+            </Text>
+          </View>
+          <Text accessibilityRole="header" maxFontSizeMultiplier={1.3} style={s.heroTitle}>
+            {mix.title}
+          </Text>
+          <Text maxFontSizeMultiplier={1.4} style={s.heroTagline}>{mix.tagline}</Text>
+        </View>
+        <Text accessibilityLanguage="ar" maxFontSizeMultiplier={1.2}
+          style={[arabicText(34), s.heroArabic]}>{mix.arabic}</Text>
+      </View>
+
+      <Text maxFontSizeMultiplier={1.5} style={[s.description, { color: colors.text }]}>
+        {mix.description}
+      </Text>
+      <Text maxFontSizeMultiplier={1.5} style={[s.meta, { color: colors.muted }]}>
+        {mix.items.length} {mix.items.length === 1 ? 'surah' : 'surahs'} ·{' '}
+        {mixAyahCount(mix).toLocaleString()} ayahs · {reciter.label}
+      </Text>
+
+      <View style={s.playRow}>
+        <PressScale onPress={() => playFrom(0)}
+          accessibilityLabel={`Play ${mix.title} mix with ${reciter.label}`}
+          style={[s.playBtn, { backgroundColor: colors.primary, shadowColor: colors.primary }]}>
+          <Icon name="play.fill" size={19} color={colors.onPrimary} weight="bold" solid />
+          <Text maxFontSizeMultiplier={1.3} style={[s.playBtnText, { color: colors.onPrimary }]}>
+            Play Mix
+          </Text>
+        </PressScale>
+        <View style={[s.freePill, { backgroundColor: colors.primarySoft }]}>
+          <Icon name="checkmark.seal.fill" size={14} color={colors.primary} weight="semibold" />
+          <Text maxFontSizeMultiplier={1.3} style={[s.freePillText, { color: colors.primary }]}>
+            Always free
+          </Text>
+        </View>
+      </View>
+
+      <SectionHeader title="In this mix" />
+      <View style={[s.queueCard, {
+        backgroundColor: colors.surface, borderColor: colors.border,
+        shadowColor: colors.shadow,
+      }]}>
+        {mix.items.map((item, i) => (
+          <Pressable key={`${item.surah}-${itemFrom(item)}-${i}`}
+            onPress={() => playFrom(i)}
+            accessibilityRole="button"
+            accessibilityLabel={`Play ${mix.title} from ${item.name}, ${itemMeta(item)}`}
+            style={({ pressed }) => [
+              s.row,
+              i < mix.items.length - 1 && {
+                borderBottomWidth: StyleSheet.hairlineWidth,
+                borderBottomColor: colors.separator,
+              },
+              pressed && { backgroundColor: colors.pressed },
+            ]}>
+            <Medallion n={item.surah} />
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text maxFontSizeMultiplier={1.45} numberOfLines={1}
+                style={[s.rowName, { color: colors.text }]}>{item.name}</Text>
+              <Text maxFontSizeMultiplier={1.45} numberOfLines={2}
+                style={[s.rowMeta, { color: colors.muted }]}>
+                {itemMeta(item)}{item.note ? ` · ${item.note}` : ''}
               </Text>
             </View>
-            <Text accessibilityRole="header" maxFontSizeMultiplier={1.3} style={s.heroTitle}>
-              {mix.title}
-            </Text>
-            <Text maxFontSizeMultiplier={1.4} style={s.heroTagline}>{mix.tagline}</Text>
-          </View>
-          <Text accessibilityLanguage="ar" maxFontSizeMultiplier={1.2}
-            style={[arabicText(34), s.heroArabic]}>{mix.arabic}</Text>
-        </View>
-      </FadeIn>
-
-      <FadeIn delay={90}>
-        <Text maxFontSizeMultiplier={1.5} style={[s.description, { color: colors.text }]}>
-          {mix.description}
-        </Text>
-        <Text maxFontSizeMultiplier={1.5} style={[s.meta, { color: colors.muted }]}>
-          {mix.items.length} {mix.items.length === 1 ? 'surah' : 'surahs'} ·{' '}
-          {mixAyahCount(mix).toLocaleString()} ayahs · {reciter.label}
-        </Text>
-
-        <View style={s.playRow}>
-          <PressScale onPress={() => playFrom(0)}
-            accessibilityLabel={`Play ${mix.title} mix with ${reciter.label}`}
-            style={[s.playBtn, { backgroundColor: colors.primary, shadowColor: colors.primary }]}>
-            <Icon name="play.fill" size={19} color={colors.onPrimary} weight="bold" solid />
-            <Text maxFontSizeMultiplier={1.3} style={[s.playBtnText, { color: colors.onPrimary }]}>
-              Play Mix
-            </Text>
-          </PressScale>
-          <View style={[s.freePill, { backgroundColor: colors.primarySoft }]}>
-            <Icon name="checkmark.seal.fill" size={14} color={colors.primary} weight="semibold" />
-            <Text maxFontSizeMultiplier={1.3} style={[s.freePillText, { color: colors.primary }]}>
-              Always free
-            </Text>
-          </View>
-        </View>
-      </FadeIn>
-
-      <FadeIn delay={150}>
-        <SectionHeader title="In this mix" />
-        <View style={[s.queueCard, {
-          backgroundColor: colors.surface, borderColor: colors.border,
-          shadowColor: colors.shadow,
-        }]}>
-          {mix.items.map((item, i) => (
-            <Pressable key={`${item.surah}-${itemFrom(item)}-${i}`}
-              onPress={() => playFrom(i)}
-              accessibilityRole="button"
-              accessibilityLabel={`Play ${mix.title} from ${item.name}, ${itemMeta(item)}`}
-              style={({ pressed }) => [
-                s.row,
-                i < mix.items.length - 1 && {
-                  borderBottomWidth: StyleSheet.hairlineWidth,
-                  borderBottomColor: colors.separator,
-                },
-                pressed && { backgroundColor: colors.pressed },
-              ]}>
-              <Medallion n={item.surah} />
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <Text maxFontSizeMultiplier={1.45} numberOfLines={1}
-                  style={[s.rowName, { color: colors.text }]}>{item.name}</Text>
-                <Text maxFontSizeMultiplier={1.45} numberOfLines={2}
-                  style={[s.rowMeta, { color: colors.muted }]}>
-                  {itemMeta(item)}{item.note ? ` · ${item.note}` : ''}
-                </Text>
-              </View>
-              <Text accessibilityLanguage="ar" maxFontSizeMultiplier={1.2}
-                style={[arabicText(21), { color: colors.text }]}>{item.arabic}</Text>
-              <View style={[s.rowPlay, { backgroundColor: colors.primarySoft }]}>
-                <Icon name="play.fill" size={13} color={colors.primary} weight="bold" solid />
-              </View>
-            </Pressable>
-          ))}
-        </View>
-        <Text maxFontSizeMultiplier={1.5} style={[s.footnote, { color: colors.muted }]}>
-          Plays in your last selected reciter’s voice. Change reciter any
-          time from More — every mix follows.
-        </Text>
-      </FadeIn>
+            <Text accessibilityLanguage="ar" maxFontSizeMultiplier={1.2}
+              style={[arabicText(21), { color: colors.text }]}>{item.arabic}</Text>
+            <View style={[s.rowPlay, { backgroundColor: colors.primarySoft }]}>
+              <Icon name="play.fill" size={13} color={colors.primary} weight="bold" solid />
+            </View>
+          </Pressable>
+        ))}
+      </View>
+      <Text maxFontSizeMultiplier={1.5} style={[s.footnote, { color: colors.muted }]}>
+        Plays in your last selected reciter’s voice. Change reciter any
+        time from More — every mix follows.
+      </Text>
     </ScrollView>
   );
 }
@@ -151,39 +145,39 @@ const s = StyleSheet.create({
   heroScrim: {
     position: 'absolute', left: 0, right: 0, bottom: 0, height: 150,
   },
-  heroText: { position: 'absolute', left: space.xl, right: space.xl, bottom: space.lg },
-  heroEyebrowRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  heroText: { position: 'absolute', left: space.xl, right: space.xl, bottom: space.xl },
+  heroEyebrowRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   heroEyebrow: {
     ...type.caption, textTransform: 'uppercase', letterSpacing: 1.2, fontWeight: '700',
   },
   heroTitle: {
-    fontSize: 34, lineHeight: 40, fontWeight: '700', letterSpacing: -0.6,
+    fontSize: 36, lineHeight: 42, fontWeight: '700', letterSpacing: -0.6,
     color: '#FFFFFF', marginTop: space.xs,
   },
-  heroTagline: { ...type.callout, color: 'rgba(255,255,255,0.85)', marginTop: 2 },
+  heroTagline: { ...type.callout, lineHeight: 23, color: 'rgba(255,255,255,0.85)', marginTop: space.xs },
   heroArabic: {
     position: 'absolute', top: space.lg, right: space.xl,
     color: 'rgba(255,255,255,0.9)',
   },
   description: {
-    ...type.callout, lineHeight: 24,
+    ...type.callout, lineHeight: 25,
     paddingHorizontal: space.gutter, marginTop: space.xl,
   },
   meta: { ...type.subhead, paddingHorizontal: space.gutter, marginTop: space.sm },
   playRow: {
     flexDirection: 'row', alignItems: 'center', gap: space.md,
-    paddingHorizontal: space.gutter, marginTop: space.lg,
+    paddingHorizontal: space.gutter, marginTop: space.xl,
   },
   playBtn: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm,
-    borderRadius: radius.pill, paddingHorizontal: space.xxl, minHeight: 52,
+    flex: 1, borderRadius: radius.pill, paddingHorizontal: space.xxl, minHeight: 56,
     shadowOpacity: 0.25, shadowRadius: 12, shadowOffset: { width: 0, height: 4 },
     elevation: 3,
   },
   playBtnText: { fontSize: 16, fontWeight: '700' },
   freePill: {
     flexDirection: 'row', alignItems: 'center', gap: 6,
-    borderRadius: radius.pill, paddingHorizontal: space.md, minHeight: 36,
+    borderRadius: radius.pill, paddingHorizontal: space.md, minHeight: 40,
   },
   freePillText: { fontSize: 13, fontWeight: '600' },
   queueCard: {
@@ -194,16 +188,16 @@ const s = StyleSheet.create({
   },
   row: {
     flexDirection: 'row', alignItems: 'center', gap: space.md,
-    paddingHorizontal: space.lg, paddingVertical: 11, minHeight: 64,
+    paddingHorizontal: space.lg, paddingVertical: space.md, minHeight: 68,
   },
   rowName: { fontSize: 16, fontWeight: '600', letterSpacing: -0.2 },
-  rowMeta: { ...type.footnote, marginTop: 1 },
+  rowMeta: { ...type.footnote, lineHeight: 19, marginTop: 2 },
   rowPlay: {
-    width: 32, height: 32, borderRadius: 16,
+    width: 36, height: 36, borderRadius: 18,
     alignItems: 'center', justifyContent: 'center',
   },
   footnote: {
-    ...type.footnote, lineHeight: 19,
-    paddingHorizontal: space.gutter, marginTop: space.md,
+    ...type.footnote, lineHeight: 20,
+    paddingHorizontal: space.gutter, marginTop: space.lg,
   },
 });

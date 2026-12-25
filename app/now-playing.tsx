@@ -17,7 +17,7 @@ import {
 } from '../src/mixes';
 import { RECITERS } from '../src/reciters';
 import { useStore } from '../src/store';
-import { arabicText, FadeIn, haptic, Icon, PatternWatermark, PressScale, ReciterAvatar } from '../src/ui';
+import { arabicText, haptic, Icon, PatternWatermark, PressScale, ReciterAvatar } from '../src/ui';
 import { radius, space, type } from '../src/theme';
 
 /* ------------------------------------------------------------------ */
@@ -541,15 +541,13 @@ export default function NowPlaying() {
           </PressScale>
         </View>
 
-        <FadeIn delay={40}>
-          <View style={s.artWrap}>
-            <MosqueArtwork palette={palette} seed={mix?.id ?? `surah-${item.surah}`} height={300} />
-            {!!item.arabic && (
-              <Text accessibilityLanguage="ar" maxFontSizeMultiplier={1.2}
-                style={[arabicText(40), s.artArabic]}>{item.arabic}</Text>
-            )}
-          </View>
-        </FadeIn>
+        <View style={s.artWrap}>
+          <MosqueArtwork palette={palette} seed={mix?.id ?? `surah-${item.surah}`} height={300} />
+          {!!item.arabic && (
+            <Text accessibilityLanguage="ar" maxFontSizeMultiplier={1.2}
+              style={[arabicText(40), s.artArabic]}>{item.arabic}</Text>
+          )}
+        </View>
 
         <View style={s.titleBlock}>
           <Text accessibilityRole="header" maxFontSizeMultiplier={1.35}
@@ -691,10 +689,10 @@ export default function NowPlaying() {
 const s = StyleSheet.create({
   screen: { flex: 1 },
   emptyTitle: { ...type.title, textAlign: 'center' },
-  emptySub: { ...type.subhead, textAlign: 'center', marginTop: space.sm, paddingHorizontal: space.xxl },
+  emptySub: { ...type.subhead, lineHeight: 22, textAlign: 'center', marginTop: space.md, paddingHorizontal: space.xxl },
   emptyBtn: {
     alignSelf: 'center', marginTop: space.xl, borderRadius: radius.card,
-    paddingHorizontal: space.xxl, paddingVertical: 13, minHeight: 48, justifyContent: 'center',
+    paddingHorizontal: space.xxl, paddingVertical: space.md, minHeight: 52, justifyContent: 'center',
   },
   emptyBtnText: { fontSize: 16, fontWeight: '600' },
   topRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
@@ -707,54 +705,40 @@ const s = StyleSheet.create({
     textTransform: 'uppercase', letterSpacing: 1.2,
   },
   topTitle: { fontSize: 16, fontWeight: '700', color: '#FFFFFF', marginTop: 1 },
-  artWrap: { marginTop: space.xl, borderRadius: radius.xl, overflow: 'hidden' },
+  artWrap: { marginTop: space.lg, borderRadius: radius.xl, overflow: 'hidden' },
   artArabic: {
     position: 'absolute', top: space.lg, left: 0, right: 0,
     textAlign: 'center', color: 'rgba(255,255,255,0.92)',
   },
-  titleBlock: { alignItems: 'center', marginTop: space.xxl },
-  surahName: { fontSize: 30, lineHeight: 36, fontWeight: '700', letterSpacing: -0.5, color: '#FFFFFF' },
-  reciterLine: { ...type.callout, color: 'rgba(255,255,255,0.82)', marginTop: space.xs },
-  queueLine: { ...type.footnote, color: 'rgba(255,255,255,0.55)', marginTop: 2 },
+  titleBlock: { alignItems: 'center', marginTop: space.xl, paddingHorizontal: space.sm },
+  surahName: { fontSize: 32, lineHeight: 38, fontWeight: '700', letterSpacing: -0.5, color: '#FFFFFF' },
+  reciterLine: { ...type.callout, color: 'rgba(255,255,255,0.82)', marginTop: space.sm },
+  queueLine: { ...type.footnote, color: 'rgba(255,255,255,0.55)', marginTop: space.xs, fontVariant: ['tabular-nums'] },
   errorBox: {
     flexDirection: 'row', alignItems: 'center', gap: space.md, marginTop: space.lg,
     backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: radius.card,
-    paddingHorizontal: space.lg, paddingVertical: space.md,
+    paddingHorizontal: space.lg, paddingVertical: space.lg,
   },
   errorText: { ...type.subhead, color: '#FFFFFF', flex: 1 },
-  progressBlock: { marginTop: space.xxl },
-  track: {
-    height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.22)',
-    justifyContent: 'center',
-  },
-  trackFill: { height: 5, borderRadius: 3 },
-  thumb: {
-    position: 'absolute', width: 15, height: 15, borderRadius: 8,
-    marginLeft: -7.5, borderWidth: 2, borderColor: 'rgba(0,0,0,0.25)',
-  },
-  timeRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: space.sm },
+  progressBlock: { marginTop: space.xl },
+  timeRow: { flexDirection: 'row', justifyContent: 'space-between', gap: space.md, marginTop: space.xs },
   timeText: { ...type.footnote, color: 'rgba(255,255,255,0.65)', fontVariant: ['tabular-nums'] },
-  queueTrack: {
-    height: 2, borderRadius: 1, marginTop: space.md,
-    backgroundColor: 'rgba(255,255,255,0.14)', overflow: 'hidden',
-  },
-  queueFill: { height: 2, backgroundColor: 'rgba(255,255,255,0.75)' },
   controls: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-    gap: space.lg, marginTop: space.xl,
+    gap: space.lg, marginTop: space.lg,
   },
-  sideBtn: { width: 56, height: 56, alignItems: 'center', justifyContent: 'center' },
+  sideBtn: { width: 60, height: 60, alignItems: 'center', justifyContent: 'center' },
   surahBtn: { width: 44, height: 56, alignItems: 'center', justifyContent: 'center' },
   playBtn: {
-    width: 76, height: 76, borderRadius: 38,
+    width: 80, height: 80, borderRadius: 40,
     alignItems: 'center', justifyContent: 'center',
     shadowColor: '#000000', shadowOpacity: 0.35, shadowRadius: 16,
     shadowOffset: { width: 0, height: 6 }, elevation: 6,
   },
-  actionRow: { flexDirection: 'row', gap: space.md, marginTop: space.xxl },
+  actionRow: { flexDirection: 'row', gap: space.md, marginTop: space.xl },
   actionBtn: {
     flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-    gap: space.sm, minHeight: 48, borderRadius: radius.card,
+    gap: space.sm, minHeight: 52, borderRadius: radius.pill,
     backgroundColor: 'rgba(255,255,255,0.08)', paddingHorizontal: space.md,
   },
   actionText: { fontSize: 15, fontWeight: '600', color: '#FFFFFF' },
@@ -770,18 +754,18 @@ const s = StyleSheet.create({
   },
   queueRow: {
     flexDirection: 'row', alignItems: 'center', gap: space.md,
-    paddingHorizontal: space.lg, paddingVertical: 11, minHeight: 58,
+    paddingHorizontal: space.lg, paddingVertical: space.md, minHeight: 62,
   },
   queueRowBorder: {
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: 'rgba(255,255,255,0.1)',
   },
   queueIndex: {
-    width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center',
+    width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center',
     backgroundColor: 'rgba(255,255,255,0.1)',
   },
   queueIndexText: { fontSize: 13, fontWeight: '600', color: 'rgba(255,255,255,0.75)', fontVariant: ['tabular-nums'] },
   queueName: { fontSize: 16, fontWeight: '600', color: '#FFFFFF' },
-  queueMeta: { ...type.footnote, color: 'rgba(255,255,255,0.55)', marginTop: 1 },
+  queueMeta: { ...type.footnote, color: 'rgba(255,255,255,0.55)', marginTop: 2 },
   queueArabic: { color: 'rgba(255,255,255,0.85)' },
 });

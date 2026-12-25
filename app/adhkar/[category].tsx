@@ -1,5 +1,6 @@
 import React, { memo, useCallback, useEffect, useRef, useState } from 'react';
-import { FlatList, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { FlashList } from '@shopify/flash-list';
 import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import AsyncStorage from '../../src/storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -53,11 +54,9 @@ const DhikrCard = memo(function DhikrCard({ item, index, count, arabicSize, show
         <View style={s.cardTopRow}>
           <Text maxFontSizeMultiplier={1.5} style={[s.title, { color: colors.text }]}>{item.title}</Text>
           {complete
-            ? <Icon name="checkmark.circle.fill" size={20} color={colors.primary} />
+            ? <Icon name="checkmark.circle.fill" size={24} color={colors.primary} />
             : item.count > 1 && (
-              <View style={[s.repeatPill, { backgroundColor: colors.surface2 }]}>
-                <Text style={[s.repeatText, { color: colors.muted }]}>×{item.count}</Text>
-              </View>
+              <Text style={[s.repeatText, { color: colors.muted }]}>×{item.count}</Text>
             )}
         </View>
         <Text accessibilityLanguage="ar" maxFontSizeMultiplier={1.3}
@@ -97,8 +96,8 @@ const DhikrCard = memo(function DhikrCard({ item, index, count, arabicSize, show
           </View>
         </View>
         {item.count > 1 && (
-          <View style={{ marginTop: space.md }}>
-            <AnimatedProgress pct={Math.min(1, count / item.count)} height={4}
+          <View style={{ marginTop: space.lg }}>
+            <AnimatedProgress pct={Math.min(1, count / item.count)} height={5}
               label={`${item.title} progress`} />
           </View>
         )}
@@ -262,13 +261,13 @@ export default function AdhkarCategoryScreen() {
         <View style={{ flex: 1 }}>
           <Text accessibilityLiveRegion="polite" maxFontSizeMultiplier={1.5} style={[s.progressText,
             { color: allDone ? colors.primary : colors.text }]}>
-            {allDone ? 'All complete — may Allah accept it' : `${done} of ${category.items.length} complete`}
+            {allDone ? 'All complete — may Allah accept it' : `${done} of ${category.items.length} done`}
           </Text>
           <Text style={[s.progressHint, { color: colors.muted }]}>
-            Tap a card to count each repetition
+            {allDone ? 'Rest now — or reset to go again' : 'Tap a card each time you say it'}
           </Text>
-          <View style={{ marginTop: 10 }}>
-            <AnimatedProgress pct={category.items.length ? done / category.items.length : 0} height={5}
+          <View style={{ marginTop: 12 }}>
+            <AnimatedProgress pct={category.items.length ? done / category.items.length : 0} height={6}
               label={`${category.title} progress`} />
           </View>
         </View>
@@ -283,18 +282,13 @@ export default function AdhkarCategoryScreen() {
   );
 
   return (
-    <FlatList
+    <FlashList
       style={{ flex: 1, backgroundColor: colors.bg }}
-      contentContainerStyle={{ paddingTop: 8, paddingBottom: 40 + insets.bottom }}
+      contentContainerStyle={{ paddingTop: 8, paddingBottom: 56 + insets.bottom }}
       data={category.items}
       keyExtractor={(_, i) => `${category.id}-${i}`}
       ListHeaderComponent={header}
-      initialNumToRender={4}
-      maxToRenderPerBatch={4}
-      windowSize={5}
-      removeClippedSubviews
       extraData={counts}
-      updateCellsBatchingPeriod={50}
       renderItem={renderDhikr}
     />
   );
@@ -304,41 +298,40 @@ const s = StyleSheet.create({
   countWrap: { flexDirection: 'row', alignItems: 'baseline' },
   progressHeader: {
     flexDirection: 'row', alignItems: 'center', gap: space.lg,
-    marginHorizontal: space.gutter, marginTop: space.sm, marginBottom: space.lg,
-    borderRadius: radius.card, borderWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: space.xl, paddingVertical: space.lg,
+    marginHorizontal: space.gutter, marginTop: space.md, marginBottom: space.xl,
+    borderRadius: radius.xl, borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 22, paddingVertical: 20,
   },
-  progressText: { ...type.callout, fontWeight: '600', fontVariant: ['tabular-nums'] },
-  progressHint: { ...type.footnote, marginTop: 2 },
+  progressText: { fontSize: 19, lineHeight: 24, fontWeight: '700', letterSpacing: -0.2, fontVariant: ['tabular-nums'] },
+  progressHint: { ...type.footnote, marginTop: 3 },
   resetBtn: {
-    width: 44, height: 44, borderRadius: radius.pill,
+    width: 48, height: 48, borderRadius: radius.pill,
     alignItems: 'center', justifyContent: 'center',
   },
-  cardWrap: { paddingHorizontal: space.gutter, marginBottom: space.md },
+  cardWrap: { paddingHorizontal: space.gutter, marginBottom: space.lg },
   block: {
-    borderRadius: radius.card, borderWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: space.xl, paddingVertical: space.xl,
+    borderRadius: radius.xl, borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 24, paddingVertical: 24,
     ...shadow.card,
   },
   cardTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md },
-  title: { flex: 1, ...type.subhead, fontWeight: '600' },
-  repeatPill: { borderRadius: radius.pill, paddingHorizontal: 9, paddingVertical: 3 },
-  repeatText: { ...type.caption, fontVariant: ['tabular-nums'] },
-  arabic: { paddingVertical: 6 },
-  translit: { ...type.footnote, fontSize: 14, marginTop: space.sm, lineHeight: 21, fontStyle: 'italic' },
-  translation: { ...type.subhead, marginTop: space.sm, lineHeight: 23 },
+  title: { flex: 1, fontSize: 16, lineHeight: 21, fontWeight: '600', letterSpacing: -0.1 },
+  repeatText: { fontSize: 14, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  arabic: { paddingTop: 10, paddingBottom: 4 },
+  translit: { ...type.footnote, fontSize: 14, marginTop: space.md, lineHeight: 21, fontStyle: 'italic' },
+  translation: { fontSize: 16, marginTop: space.md, lineHeight: 24 },
   footer: {
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    gap: space.sm, marginTop: space.lg, minHeight: 44,
+    gap: space.sm, marginTop: space.xl, minHeight: 48,
   },
   sourceRow: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6, paddingRight: space.xs },
   source: { flex: 1, ...type.footnote },
   minusBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   countPill: {
     flexDirection: 'row', alignItems: 'baseline',
-    borderRadius: radius.pill, paddingHorizontal: space.md, paddingVertical: 6,
-    minHeight: 40, minWidth: 76, justifyContent: 'center',
+    borderRadius: radius.pill, paddingHorizontal: space.lg, paddingVertical: 8,
+    minHeight: 48, minWidth: 92, justifyContent: 'center',
   },
-  countText: { fontSize: 24, lineHeight: 30, fontWeight: '600', fontVariant: ['tabular-nums'], letterSpacing: -0.4 },
+  countText: { fontSize: 28, lineHeight: 34, fontWeight: '600', fontVariant: ['tabular-nums'], letterSpacing: -0.4 },
   countTarget: { ...type.subhead, fontVariant: ['tabular-nums'] },
 });

@@ -265,7 +265,7 @@ function zonedTimeOn(date: Date, h: number, m: number, timeZone?: string): Date 
 
 const PRAYER_ICONS: Record<string, string> = {
   Fajr: 'sun.horizon', Sunrise: 'sunrise.fill', Dhuhr: 'sun.max.fill',
-  Asr: 'sun.min.fill', Maghrib: 'sunset.fill', Isha: 'moon.fill',
+  Asr: 'sun.min.fill', Maghrib: 'sunset.fill', Isha: 'clock.fill',
 };
 const PRAYER_ARABIC: Record<string, string> = {
   Fajr: 'الفجر', Sunrise: 'الشروق', Dhuhr: 'الظهر',
@@ -279,8 +279,8 @@ const PRAYER_ARABIC: Record<string, string> = {
 /* ------------------------------------------------------------------ */
 
 type Colors = ReturnType<typeof useStore>['colors'];
-const ARABIC_ROW = arabicText(21);
-const ARABIC_HERO = arabicText(24);
+const ARABIC_ROW = arabicText(22);
+const ARABIC_HERO = arabicText(26);
 
 const ALERT_LABEL: Record<PrayerAlertMode, string> = {
   notification: 'with sound', silent: 'silent', off: 'off',
@@ -294,8 +294,12 @@ const PrayerRow = memo(function PrayerRow({ name, displayName, time, isNext, pas
   const nameColor = isNext ? colors.primary : past ? colors.muted : colors.text;
   return (
     <View style={[s.prayerRow, isNext && { backgroundColor: colors.primarySoft }]}>
-      <Icon name={PRAYER_ICONS[name]} size={20} weight="medium"
-        color={isNext ? colors.primary : colors.muted} />
+      <View style={[s.prayerIcon, {
+        backgroundColor: isNext ? colors.surface : colors.surface2,
+      }]}>
+        <Icon name={PRAYER_ICONS[name]} size={19} weight="semibold"
+          color={isNext ? colors.primary : colors.muted} />
+      </View>
       <Text maxFontSizeMultiplier={1.4} numberOfLines={1}
         style={[s.prayerName, { color: nameColor }]}>
         {displayName}
@@ -344,7 +348,9 @@ const TomorrowCol = memo(function TomorrowCol({ name, label, time, colors }: {
 }) {
   return (
     <View style={s.tomorrowCol} accessible accessibilityLabel={`${label}, ${time}`}>
-      <Icon name={PRAYER_ICONS[name]} size={18} color={colors.muted} weight="medium" />
+      <View style={[s.tomorrowIcon, { backgroundColor: colors.surface2 }]}>
+        <Icon name={PRAYER_ICONS[name]} size={17} color={colors.muted} weight="semibold" />
+      </View>
       <Text maxFontSizeMultiplier={1.3} numberOfLines={1}
         style={[s.tomorrowName, { color: colors.muted }]}>{label}</Text>
       <Text maxFontSizeMultiplier={1.2} numberOfLines={1}
@@ -679,7 +685,7 @@ export default function Prayer() {
   const switchTrack = useMemo(
     () => ({ false: colors.surface2, true: colors.primary }), [colors]);
   const contentStyle = useMemo(
-    () => ({ paddingTop: insets.top + 8, paddingBottom: 48 }), [insets.top]);
+    () => ({ paddingTop: insets.top + 12, paddingBottom: 64 }), [insets.top]);
 
   const fmtTime = (timing: string | undefined) => formatTiming(timing, settings.timeFormat);
 
@@ -825,10 +831,10 @@ export default function Prayer() {
             <FadeIn delay={200}>
               <SectionHeader title="Night & morning" />
               <Group style={s.group}>
-                <Row icon="moon.stars.fill" title="Tahajjud"
+                <Row icon="sparkles" title="Tahajjud"
                   subtitle="Last third of the night, tonight"
                   value={fmtTime(today.sunnah.tahajjud)} />
-                <Row icon="moon.fill" title="Middle of the night"
+                <Row icon="clock.fill" title="Middle of the night"
                   value={fmtTime(today.sunnah.middleOfNight)} />
                 <Row icon="sunrise.fill" title="Duha"
                   subtitle="From 15 minutes after sunrise"
@@ -972,70 +978,78 @@ const s = StyleSheet.create({
   screen: { flex: 1 },
   flex: { flex: 1 },
   // One margin for every section card, aligned with the header/hero.
-  group: { marginHorizontal: space.gutter, borderRadius: radius.card },
+  group: { marginHorizontal: space.gutter, borderRadius: radius.xl },
   staleBanner: {
     flexDirection: 'row', alignItems: 'center', gap: space.sm,
-    marginHorizontal: space.gutter, marginBottom: space.md,
-    borderRadius: radius.pill, paddingHorizontal: space.lg, paddingVertical: 10, minHeight: 44,
+    marginHorizontal: space.gutter, marginBottom: space.lg,
+    borderRadius: radius.pill, paddingHorizontal: space.xl, paddingVertical: space.md, minHeight: 48,
   },
   staleBannerText: { ...type.footnote, fontWeight: '600', flex: 1 },
   skyHero: { marginHorizontal: space.gutter },
   heroTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md },
   locationPill: {
-    flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 32,
-    borderRadius: radius.pill, paddingHorizontal: space.md, maxWidth: '72%',
+    flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36,
+    borderRadius: radius.pill, paddingHorizontal: space.lg, maxWidth: '72%',
   },
   locationPillText: { ...type.footnote, fontWeight: '600' },
-  heroArabic: { lineHeight: 38, opacity: 0.9 },
-  heroDate: { ...type.callout, fontWeight: '600', marginTop: space.lg },
+  heroArabic: { lineHeight: 42, opacity: 0.9 },
+  heroDate: { ...type.callout, fontWeight: '600', marginTop: space.xl },
   heroDateSub: { ...type.footnote, fontWeight: '500' },
   heroKicker: {
-    ...type.caption, textTransform: 'uppercase', marginTop: space.xl,
+    ...type.caption, textTransform: 'uppercase', marginTop: space.xxxl,
   },
-  heroRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: space.md, marginTop: 2 },
-  heroName: { fontSize: 44, lineHeight: 52, fontWeight: '700', letterSpacing: -0.8, flexShrink: 1 },
-  heroTime: { fontSize: 44, lineHeight: 52, fontWeight: '300', letterSpacing: -0.8, fontVariant: ['tabular-nums'] },
+  heroRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: space.lg, marginTop: space.xs },
+  heroName: { fontSize: 40, lineHeight: 48, fontWeight: '700', letterSpacing: -0.8, flexShrink: 1 },
+  heroTime: { fontSize: 40, lineHeight: 48, fontWeight: '300', letterSpacing: -0.8, fontVariant: ['tabular-nums'] },
   heroTimeSuffix: { fontSize: 20, fontWeight: '600', letterSpacing: 0 },
-  heroCountdownRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, marginTop: space.md, flexWrap: 'wrap' },
+  heroCountdownRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, marginTop: space.lg, flexWrap: 'wrap' },
   heroNote: { ...type.footnote },
   countdownPill: {
     flexDirection: 'row', alignItems: 'center', gap: 7, alignSelf: 'flex-start',
-    borderRadius: radius.pill, paddingHorizontal: space.md, paddingVertical: 7, minHeight: 34,
+    borderRadius: radius.pill, paddingHorizontal: space.lg, paddingVertical: space.sm, minHeight: 40,
   },
   countdownDot: { width: 8, height: 8, borderRadius: 4 },
   countdownText: { ...type.callout, fontWeight: '600', fontVariant: ['tabular-nums'] },
   prayerRow: {
-    flexDirection: 'row', alignItems: 'center', gap: space.md,
-    paddingHorizontal: space.lg, paddingVertical: 10, minHeight: 64,
+    flexDirection: 'row', alignItems: 'center', gap: space.sm,
+    paddingHorizontal: space.lg, paddingVertical: space.md, minHeight: 74,
+  },
+  prayerIcon: {
+    width: 42, height: 42, borderRadius: radius.pill,
+    alignItems: 'center', justifyContent: 'center',
   },
   // UIKit grouped-list separator: hairline inset to the title
   // (16 padding + 20 icon + 12 gap), never full-bleed.
-  rowSeparator: { position: 'absolute', left: 48, right: 0, bottom: 0, height: StyleSheet.hairlineWidth },
-  adjustSeparator: { position: 'absolute', left: space.lg, right: 0, bottom: 0, height: StyleSheet.hairlineWidth },
-  settingSeparator: { position: 'absolute', left: space.lg, right: 0, bottom: 0, height: StyleSheet.hairlineWidth },
-  prayerName: { ...type.headline, fontSize: 18, lineHeight: 23 },
-  nextPill: { borderRadius: radius.pill, paddingHorizontal: 8, paddingVertical: 2 },
+  rowSeparator: { position: 'absolute', left: 66, right: 0, bottom: 0, height: StyleSheet.hairlineWidth },
+  adjustSeparator: { position: 'absolute', left: space.xl, right: 0, bottom: 0, height: StyleSheet.hairlineWidth },
+  settingSeparator: { position: 'absolute', left: space.xl, right: 0, bottom: 0, height: StyleSheet.hairlineWidth },
+  prayerName: { ...type.headline, fontSize: 18, lineHeight: 23, flexShrink: 1 },
+  nextPill: { borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 4 },
   nextPillText: { fontSize: 11, lineHeight: 15, fontWeight: '700', letterSpacing: 0.4, textTransform: 'uppercase' },
-  prayerArabic: { lineHeight: 32, opacity: 0.9 },
+  prayerArabic: { lineHeight: 36, opacity: 0.9, flexShrink: 1 },
   prayerTime: {
-    fontSize: 18, lineHeight: 23, fontWeight: '600',
-    fontVariant: ['tabular-nums'], minWidth: 78, textAlign: 'right',
+    fontSize: 19, lineHeight: 24, fontWeight: '600',
+    fontVariant: ['tabular-nums'], minWidth: 70, textAlign: 'right',
   },
-  tomorrowStrip: { flexDirection: 'row', paddingVertical: space.lg, paddingHorizontal: space.sm },
-  tomorrowCol: { flex: 1, alignItems: 'center', gap: 5, paddingHorizontal: 2 },
+  tomorrowStrip: { flexDirection: 'row', paddingVertical: space.xl, paddingHorizontal: space.sm },
+  tomorrowIcon: {
+    width: 38, height: 38, borderRadius: radius.pill,
+    alignItems: 'center', justifyContent: 'center', marginBottom: 2,
+  },
+  tomorrowCol: { flex: 1, alignItems: 'center', gap: 6, paddingHorizontal: 2 },
   tomorrowName: { ...type.footnote, fontWeight: '500' },
-  tomorrowTime: { ...type.callout, fontWeight: '600', fontVariant: ['tabular-nums'] },
-  note: { ...type.footnote, paddingHorizontal: space.gutter, marginTop: space.md },
-  provenance: { ...type.footnote, paddingHorizontal: space.gutter, marginTop: space.md },
+  tomorrowTime: { fontSize: 17, lineHeight: 22, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  note: { ...type.footnote, lineHeight: 19, paddingHorizontal: space.gutter, marginTop: space.lg },
+  provenance: { ...type.footnote, lineHeight: 19, paddingHorizontal: space.gutter, marginTop: space.lg },
   bellButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  settingBlock: { paddingHorizontal: space.lg, paddingVertical: space.lg },
-  settingLabel: { ...type.headline, marginBottom: 10 },
-  settingHint: { ...type.footnote, marginTop: space.sm },
+  settingBlock: { paddingHorizontal: space.xl, paddingVertical: space.xl },
+  settingLabel: { ...type.headline, marginBottom: space.md },
+  settingHint: { ...type.footnote, lineHeight: 19, marginTop: space.md },
   segmentedWrap: { marginHorizontal: -space.gutter },
-  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
   adjustRow: {
     flexDirection: 'row', alignItems: 'center', gap: space.md,
-    paddingHorizontal: space.lg, paddingVertical: 8, minHeight: 60,
+    paddingHorizontal: space.xl, paddingVertical: space.md, minHeight: 70,
   },
   adjustName: { ...type.body, fontWeight: '600' },
   // 44pt: the minimum comfortable target (was 40).

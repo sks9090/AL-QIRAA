@@ -541,7 +541,7 @@ export const SectionHeader = memo(function SectionHeader({ title, action, onActi
   const { colors } = useStore();
   return (
     <View style={s.sectionHeader}>
-      <Text accessibilityRole="header" maxFontSizeMultiplier={1.5} style={[s.sectionTitle, { color: colors.muted }]}>{title}</Text>
+      <Text accessibilityRole="header" maxFontSizeMultiplier={1.5} style={[s.sectionTitle, { color: colors.text }]}>{title}</Text>
       {!!action && (
         <Pressable onPress={() => { haptic('selection'); onAction?.(); }}
           accessibilityRole="button" accessibilityLabel={`${action}, ${title}`}
@@ -626,7 +626,7 @@ export const Row = memo(function Row({ icon, iconBg, title, subtitle, value, ara
       {!last && (
         <View pointerEvents="none" style={[s.rowSeparator, {
           backgroundColor: colors.separator,
-          left: icon ? 58 : space.lg,
+          left: icon ? 64 : space.lg,
         }]} />
       )}
     </View>
@@ -1021,7 +1021,7 @@ export function arabicText(size: number) {
 }
 
 const s = StyleSheet.create({
-  header: { flexDirection: 'row', alignItems: 'flex-end', paddingHorizontal: space.gutter, paddingTop: space.sm, paddingBottom: 14 },
+  header: { flexDirection: 'row', alignItems: 'flex-end', paddingHorizontal: space.gutter, paddingTop: space.md, paddingBottom: space.lg },
   largeTitle: { fontSize: 34, lineHeight: 41, fontWeight: '700', letterSpacing: -0.6 },
   headerSub: { fontSize: 14, lineHeight: 19, marginTop: 2, letterSpacing: -0.1 },
   back: {
@@ -1030,9 +1030,9 @@ const s = StyleSheet.create({
   },
   sectionHeader: {
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline',
-    paddingHorizontal: space.gutter, marginTop: space.xxl, marginBottom: space.sm,
+    paddingHorizontal: space.gutter, marginTop: space.xxxl, marginBottom: space.md,
   },
-  sectionTitle: { fontSize: 13, lineHeight: 18, fontWeight: '600', letterSpacing: 0.6, textTransform: 'uppercase' },
+  sectionTitle: { fontSize: 20, lineHeight: 25, fontWeight: '700', letterSpacing: -0.35 },
   sectionAction: { fontSize: 15, lineHeight: 20, fontWeight: '600', letterSpacing: -0.1 },
   heroOuter: { borderRadius: radius.xl, ...shadow.hero },
   heroInner: { borderRadius: radius.xl, overflow: 'hidden', padding: space.xl },
@@ -1041,9 +1041,9 @@ const s = StyleSheet.create({
   groupClip: { borderRadius: radius.card, overflow: 'hidden' },
   row: {
     flexDirection: 'row', alignItems: 'center', gap: space.md,
-    paddingHorizontal: space.lg, paddingVertical: 11, minHeight: 54,
+    paddingHorizontal: space.lg, paddingVertical: 13, minHeight: 62,
   },
-  rowIcon: { width: 32, height: 32, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+  rowIcon: { width: 36, height: 36, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
   rowBody: { flex: 1 },
   rowTitle: { fontSize: 17, lineHeight: 22, fontWeight: '400', letterSpacing: -0.2 },
   rowSub: { fontSize: 13, lineHeight: 18, marginTop: 1 },

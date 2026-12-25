@@ -4,11 +4,11 @@ import { FlashList } from '@shopify/flash-list';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { fetchNames, Name99 } from '../src/api';
 import { useStore } from '../src/store';
-import { arabicText, EmptyState, ErrorBox, FadeIn, PrimaryButton, ScreenSub, SearchField, SkeletonRows, type ThemeColors } from '../src/ui';
-import { ARABIC_FONT_BOLD, radius, space, type as typeScale } from '../src/theme';
+import { arabicText, EmptyState, ErrorBox, PrimaryButton, ScreenSub, SearchField, SkeletonRows, type ThemeColors } from '../src/ui';
+import { ARABIC_FONT_BOLD, radius, space } from '../src/theme';
 
-const CELL_H = 178;
-const GAP = 12;
+const CELL_H = 196;
+const GAP = 14;
 
 /** Search matching ignores case, apostrophes, hyphens, Latin
  *  diacritics and Arabic harakat: "rahman", "ar rahman" and
@@ -41,23 +41,19 @@ const sanitiseNames = (raw: Name99[]): Name99[] => {
   return out.sort((a, b) => a.number - b.number);
 };
 
-const NameCell = memo(function NameCell({ item, animate, delay, showTransliteration, colors }: {
-  item: Name99; animate: boolean; delay: number; showTransliteration: boolean;
-  colors: ThemeColors;
+const NameCell = memo(function NameCell({ item, showTransliteration, colors }: {
+  item: Name99; showTransliteration: boolean; colors: ThemeColors;
 }) {
-  const cell = (
+  return (
     <View accessible
       accessibilityLabel={`Name ${item.number} of 99. ${item.transliteration}. ${item.meaning}`}
       style={[s.cell, { backgroundColor: colors.surface, borderColor: colors.border, margin: GAP / 2 }]}>
-      <View style={[s.medallion, { backgroundColor: colors.primarySoft }]}>
-        <Text style={[s.medallionText, { color: colors.primary }]}>{item.number}</Text>
-      </View>
+      <Text style={[s.number, { color: colors.goldLight }]}>{item.number}</Text>
       <Text accessibilityLanguage="ar" maxFontSizeMultiplier={1.2}
         adjustsFontSizeToFit minimumFontScale={0.7}
-        style={[arabicText(31), s.arabic, { color: colors.text }]} numberOfLines={1}>
+        style={[arabicText(34), s.arabic, { color: colors.text }]} numberOfLines={1}>
         {item.name}
       </Text>
-      <View style={[s.rule, { backgroundColor: colors.gold }]} />
       {showTransliteration && (
         <Text maxFontSizeMultiplier={1.4} style={[s.transliteration, { color: colors.text }]} numberOfLines={1}>
           {item.transliteration}
@@ -67,7 +63,6 @@ const NameCell = memo(function NameCell({ item, animate, delay, showTransliterat
         style={[s.meaning, { color: colors.muted }]} numberOfLines={2}>{item.meaning}</Text>
     </View>
   );
-  return animate ? <FadeIn delay={delay}>{cell}</FadeIn> : cell;
 });
 
 export default function Names() {
@@ -77,7 +72,6 @@ export default function Names() {
   const [query, setQuery] = useState('');
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const entranceUntil = useRef(0);
   const loadGenRef = useRef(0);
   const load = useCallback(() => {
     const gen = ++loadGenRef.current;
@@ -87,7 +81,6 @@ export default function Names() {
         if (gen !== loadGenRef.current) return;
         setNames(sanitiseNames(n));
         setLoaded(true);
-        if (!entranceUntil.current) entranceUntil.current = Date.now() + 900;
       })
       .catch(() => {
         if (gen !== loadGenRef.current) return;
@@ -97,10 +90,8 @@ export default function Names() {
   }, []);
   useEffect(() => { load(); }, [load]);
 
-  const renderItem = useCallback(({ item, index }: { item: Name99; index: number }) => (
-    <NameCell item={item} showTransliteration={settings.showTransliteration} colors={colors}
-      animate={index < 8 && Date.now() < entranceUntil.current}
-      delay={Math.min(index, 7) * 40} />
+  const renderItem = useCallback(({ item }: { item: Name99 }) => (
+    <NameCell item={item} showTransliteration={settings.showTransliteration} colors={colors} />
   ), [settings.showTransliteration, colors]);
 
   const visible = useMemo(() => {
@@ -117,19 +108,19 @@ export default function Names() {
     <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: 8 }}>
       <ScreenSub text={query.trim() && names.length
         ? `${visible.length} of ${names.length} names match`
-        : 'Asma ul-Husna — the most beautiful names of Allah'} />
+        : 'Asma ul-Husna — call upon Allah by them'} />
       {names.length > 0 && (
         <>
           <SearchField value={query} onChangeText={setQuery}
             placeholder="Search by name or meaning" />
-          <View style={{ height: space.lg }} />
+          <View style={{ height: space.xl }} />
         </>
       )}
       {error && names.length === 0 && <ErrorBox message={error} onRetry={load} />}
       {!loaded && !error ? <SkeletonRows count={8} /> : (
         <FlashList data={visible} keyExtractor={n => String(n.number)} numColumns={2}
           renderItem={renderItem}
-          contentContainerStyle={{ paddingHorizontal: space.gutter, paddingBottom: insets.bottom + 40 }}
+          contentContainerStyle={{ paddingHorizontal: space.gutter - GAP / 2, paddingBottom: insets.bottom + 56 }}
           ListEmptyComponent={!error ? (
             query.trim() ? (
               <View>
@@ -163,37 +154,32 @@ export default function Names() {
 
 const s = StyleSheet.create({
   intro: {
-    alignItems: 'center', marginHorizontal: space.gutter, marginBottom: 16, paddingBottom: 18,
+    alignItems: 'center', marginHorizontal: GAP / 2, marginBottom: 20, paddingBottom: 24,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   introArabic: {
-    fontFamily: ARABIC_FONT_BOLD, fontSize: 30, lineHeight: 59,
+    fontFamily: ARABIC_FONT_BOLD, fontSize: 34, lineHeight: 66,
     textAlign: 'center', writingDirection: 'rtl',
   },
   introText: {
-    fontSize: 15, lineHeight: 22,
-    textAlign: 'center', marginTop: 2, maxWidth: 320,
+    fontSize: 16, lineHeight: 24,
+    textAlign: 'center', marginTop: 4, maxWidth: 320,
   },
   introRef: {
-    fontSize: 13, fontWeight: '600', marginTop: 8, fontVariant: ['tabular-nums'],
+    fontSize: 13, fontWeight: '600', marginTop: 10, fontVariant: ['tabular-nums'],
   },
   cell: {
-    // minHeight, not height: at large accessibility font sizes the
-    // fixed 178pt cell clipped the meaning text.
-    flex: 1, minHeight: CELL_H, borderRadius: radius.lg, padding: 16, alignItems: 'center',
+    // minHeight, not height: at large accessibility font sizes a
+    // fixed cell clipped the meaning text.
+    flex: 1, minHeight: CELL_H, borderRadius: radius.xl, padding: 20,
+    alignItems: 'center', justifyContent: 'center',
     borderWidth: StyleSheet.hairlineWidth,
   },
-  medallion: {
-    alignSelf: 'flex-start', width: 30, height: 30, borderRadius: 9,
-    transform: [{ rotate: '45deg' }], alignItems: 'center', justifyContent: 'center',
-    marginLeft: 3, marginTop: 3,
-  },
-  medallionText: {
-    fontSize: 12, fontWeight: '700', transform: [{ rotate: '-45deg' }],
+  number: {
+    alignSelf: 'flex-start', fontSize: 13, fontWeight: '700',
     fontVariant: ['tabular-nums'],
   },
-  arabic: { textAlign: 'center', lineHeight: 52, marginTop: 0 },
-  rule: { width: 26, height: 2, borderRadius: 1, opacity: 0.75, marginVertical: 7 },
-  transliteration: { fontSize: 16, fontWeight: '700', letterSpacing: -0.1, textAlign: 'center' },
-  meaning: { ...typeScale.footnote, textAlign: 'center', marginTop: 3 },
+  arabic: { textAlign: 'center', lineHeight: 58, marginTop: 2 },
+  transliteration: { fontSize: 17, fontWeight: '600', letterSpacing: -0.1, textAlign: 'center', marginTop: 6 },
+  meaning: { fontSize: 14, lineHeight: 19, textAlign: 'center', marginTop: 4 },
 });

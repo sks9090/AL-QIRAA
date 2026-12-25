@@ -16,7 +16,7 @@ import { radius, space, type } from '../../src/theme';
 const revelationLabel = (t: string) => (t === 'Meccan' ? 'Makki' : t === 'Medinan' ? 'Madani' : t);
 /** "Al-Kahf" / "al kahf" / "alkahf" are the same search. */
 const normalise = (x: string) => x.toLowerCase().replace(/[^a-z0-9]/g, '');
-const ROW_H = 72;
+const ROW_H = 82;
 /** Results render a page at a time; the full set is already on the
  *  device, so "show more" is instant and there is no result ceiling. */
 const SEARCH_PAGE = 40;
@@ -93,7 +93,8 @@ const SurahRow = memo(function SurahRow({ item, last, lastReadAyah, animate, del
       accessibilityLabel={`Surah ${item.englishName}${isLastRead ? `, last read ayah ${lastReadAyah}` : ''}`}
       style={({ pressed }) => [
         s.row,
-        pressed && { backgroundColor: isLastRead ? colors.primarySoft : colors.pressed },
+        isLastRead && { backgroundColor: colors.primarySoft },
+        pressed && { backgroundColor: colors.pressed },
         !last && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.separator },
       ]}>
       <Medallion n={item.number} active={isLastRead} />
@@ -102,10 +103,12 @@ const SurahRow = memo(function SurahRow({ item, last, lastReadAyah, animate, del
           <Text style={[s.name, { color: colors.text }]} numberOfLines={1}
             maxFontSizeMultiplier={1.3}>{item.englishName}</Text>
           {isLastRead && (
-            <Text style={[s.lastReadText, { color: colors.primary }]} numberOfLines={1}
-              maxFontSizeMultiplier={1.3}>
-              Last read · {lastReadAyah}
-            </Text>
+            <View style={[s.lastReadPill, { backgroundColor: colors.surface }]}>
+              <Text style={[s.lastReadText, { color: colors.primary }]} numberOfLines={1}
+                maxFontSizeMultiplier={1.2}>
+                Last read · {lastReadAyah}
+              </Text>
+            </View>
           )}
         </View>
         <Text style={[s.meta, { color: colors.muted }]} numberOfLines={1} maxFontSizeMultiplier={1.3}>
@@ -113,7 +116,7 @@ const SurahRow = memo(function SurahRow({ item, last, lastReadAyah, animate, del
         </Text>
       </View>
       <View style={s.arabicCol}>
-        <Text style={[arabicText(23), s.arabicName, { color: colors.text }]} numberOfLines={1}
+        <Text style={[arabicText(25), s.arabicName, { color: colors.text }]} numberOfLines={1}
           maxFontSizeMultiplier={1.2}>
           {item.name}
         </Text>
@@ -126,7 +129,7 @@ const SurahRow = memo(function SurahRow({ item, last, lastReadAyah, animate, del
         accessibilityLabel={`Play whole surah ${item.englishName}`}
         style={({ pressed }) => [s.rowPlay,
           { backgroundColor: colors.primarySoft }, pressed && { opacity: 0.55 }]}>
-        <Icon name="play.fill" size={16} color={colors.primary} weight="semibold" />
+        <Icon name="play.fill" size={17} color={colors.primary} weight="semibold" />
       </Pressable>
     </Pressable>
   );
@@ -476,11 +479,11 @@ export default function Quran() {
   }, [matches.length, visibleCount, loadMoreMatches, colors]);
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top + 8 }}>
+    <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top + 12 }}>
       <Header title="Quran" sub={sub} right={(
         <PressScale onPress={() => navOnce('/downloads')} haptic="selection"
-          accessibilityLabel="Downloads and library" style={s.headerBtn}>
-          <Icon name="arrow.down.circle" size={23} color={colors.primary} weight="regular" />
+          accessibilityLabel="Downloads and library" style={[s.headerBtn, { backgroundColor: colors.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border }]}>
+          <Icon name="arrow.down.circle" size={22} color={colors.primary} weight="semibold" />
         </PressScale>
       )} />
       <Segmented
@@ -492,7 +495,7 @@ export default function Quran() {
         value={mode}
         onChange={m => { setMode(m); if (m !== 'juz') pickJuz(null); }}
       />
-      <View style={{ height: space.md }} />
+      <View style={{ height: space.lg }} />
       <SearchField value={query} onChangeText={q => { setQuery(q); setPageError(false); }}
         placeholder={mode === 'search' ? 'Search, or jump: 2:255 · page 293' : 'Search surah, or jump: 2:255 · page 293'} />
 
@@ -546,7 +549,7 @@ export default function Quran() {
 
       {mode === 'juz' && (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.juzRow}
-          contentContainerStyle={{ paddingHorizontal: space.gutter, gap: space.sm, paddingVertical: space.xs }}>
+          contentContainerStyle={{ paddingHorizontal: space.gutter, gap: space.md, paddingVertical: space.sm }}>
           {[null, ...Array.from({ length: 30 }, (_, i) => i + 1)].map(j => {
             const active = juz === j;
             return (
@@ -684,7 +687,29 @@ export default function Quran() {
         </View>
       )}
 
-      <View style={{ height: space.lg }} />
+      {!!lastRead && mode === 'surah' && query.trim() === '' && !loading && surahs.length > 0 && (
+        <PressScale
+          onPress={() => navOnce(`/surah/${lastRead.surah}?ayah=${lastRead.ayah}`)}
+          haptic="light"
+          accessibilityLabel={`Continue reading ${lastRead.surahName}, ayah ${lastRead.ayah}`}
+          style={[s.continueCard, { backgroundColor: colors.primary, shadowColor: colors.primary }]}>
+          <View style={s.continueIcon}>
+            <Icon name="book.fill" size={20} color={colors.onPrimary} weight="semibold" />
+          </View>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={[s.continueKicker, { color: colors.onPrimary }]} maxFontSizeMultiplier={1.3}>
+              Continue reading
+            </Text>
+            <Text style={[s.continueTitle, { color: colors.onPrimary }]} numberOfLines={1}
+              maxFontSizeMultiplier={1.3}>
+              {lastRead.surahName} · Ayah {lastRead.ayah}
+            </Text>
+          </View>
+          <Icon name="chevron.right" size={16} color={colors.onPrimary} weight="semibold" />
+        </PressScale>
+      )}
+
+      <View style={{ height: space.xl }} />
       {error && surahs.length === 0 && <ErrorBox message={error} onRetry={load} />}
 
       {mode === 'search' ? (
@@ -722,7 +747,7 @@ export default function Quran() {
               ? () => enableOfflineArabic(true)
               : query.trim().length >= 3 ? () => setQuery('') : undefined} />
         ) : (
-          <View style={[s.listCard, { backgroundColor: colors.surface }]}>
+          <View style={[s.listCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
             {searchDegraded && (
               <Pressable onPress={() => enableOfflineArabic(true)} accessibilityRole="button"
                 accessibilityLabel="These are online exact matches and may be incomplete. Download the Arabic text and search again"
@@ -759,92 +784,95 @@ export default function Quran() {
       ) : visible.length === 0 ? (
         <View style={{ flex: 1 }} />
       ) : (
-        <View style={[s.listCard, { backgroundColor: colors.surface, opacity: juzLoading ? 0.45 : 1 }]}>
+        <View style={[s.listCard, { backgroundColor: colors.surface, borderColor: colors.border, opacity: juzLoading ? 0.45 : 1 }]}>
           {/* FlashList recycles row views: 114 surahs scroll at a
               locked 60fps with a fraction of FlatList's memory. */}
           <FlashList data={visible} keyExtractor={x => String(x.number)}
-            contentContainerStyle={{ paddingBottom: lastRead ? insets.bottom + 168 : space.xxl }}
+            contentContainerStyle={{ paddingBottom: space.xxl }}
             renderItem={renderSurah} />
         </View>
-      )}
-      {!!lastRead && mode !== 'search' && (
-        <PressScale
-          onPress={() => navOnce(`/surah/${lastRead.surah}?ayah=${lastRead.ayah}`)}
-          haptic="light"
-          accessibilityLabel={`Continue reading ${lastRead.surahName}, ayah ${lastRead.ayah}`}
-          style={[s.continuePill, {
-            backgroundColor: colors.surface, borderColor: colors.separator,
-            shadowColor: colors.shadow, bottom: insets.bottom + 84,
-          }]}>
-          <Icon name="book.fill" size={14} color={colors.primary} weight="semibold" />
-          <Text style={[s.continuePillText, { color: colors.text }]} numberOfLines={1}>
-            Continue · {lastRead.surahName} {lastRead.surah}:{lastRead.ayah}
-          </Text>
-        </PressScale>
       )}
     </View>
   );
 }
 
 const s = StyleSheet.create({
-  continuePill: {
-    position: 'absolute', alignSelf: 'center', flexDirection: 'row', alignItems: 'center',
-    gap: space.sm, borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: space.lg, paddingVertical: space.md, maxWidth: '88%', minHeight: 48,
-    shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.12, shadowRadius: 16, elevation: 6,
+  // In-flow continue card (Quranly/Tarteel pattern): the one filled
+  // surface on the screen, sitting in the reading flow with air
+  // around it instead of floating over the list.
+  continueCard: {
+    flexDirection: 'row', alignItems: 'center', gap: space.lg,
+    marginHorizontal: space.gutter, marginTop: space.xl,
+    borderRadius: radius.xl, paddingHorizontal: space.xl, paddingVertical: space.lg,
+    minHeight: 76,
+    shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.22, shadowRadius: 16, elevation: 4,
   },
-  continuePillText: { fontSize: 14, lineHeight: 19, fontWeight: '600', fontVariant: ['tabular-nums'], flexShrink: 1 },
-  headerBtn: { alignItems: 'center', gap: space.xs, minWidth: 52, minHeight: 52, justifyContent: 'center' },
+  continueIcon: {
+    width: 44, height: 44, borderRadius: radius.pill,
+    backgroundColor: 'rgba(255,255,255,0.16)',
+    alignItems: 'center', justifyContent: 'center',
+  },
+  continueKicker: { ...type.footnote, fontWeight: '600', opacity: 0.85 },
+  continueTitle: { ...type.headline, fontSize: 18, lineHeight: 23, marginTop: 1, fontVariant: ['tabular-nums'] },
+  headerBtn: {
+    width: 44, height: 44, borderRadius: radius.pill,
+    alignItems: 'center', justifyContent: 'center',
+  },
   refCard: {
-    flexDirection: 'row', alignItems: 'center', gap: space.md,
-    marginHorizontal: space.gutter, marginTop: space.md, borderRadius: radius.card,
-    borderWidth: StyleSheet.hairlineWidth, padding: space.lg, minHeight: 68,
+    flexDirection: 'row', alignItems: 'center', gap: space.lg,
+    marginHorizontal: space.gutter, marginTop: space.lg, borderRadius: radius.xl,
+    borderWidth: StyleSheet.hairlineWidth, padding: space.xl, minHeight: 76,
   },
-  recentWrap: { marginHorizontal: space.gutter, marginTop: space.lg },
+  recentWrap: { marginHorizontal: space.gutter, marginTop: space.xl },
   recentHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   recentTitle: { ...type.caption, letterSpacing: 0.6, textTransform: 'uppercase' },
-  recentChips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginTop: space.sm },
+  recentChips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md, marginTop: space.md },
   recentChip: {
     flexDirection: 'row', alignItems: 'center', gap: 6, maxWidth: '100%',
     borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: space.md, minHeight: 40,
+    paddingHorizontal: space.lg, minHeight: 44,
   },
-  juzRow: { maxHeight: 56, marginTop: space.md },
+  juzRow: { maxHeight: 64, marginTop: space.lg },
   juzChip: {
-    minWidth: 44, height: 36, borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth,
+    minWidth: 48, height: 44, borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.lg,
   },
-  juzChipText: { fontSize: 14, lineHeight: 19, fontWeight: '600', fontVariant: ['tabular-nums'] },
-  // Full-bleed hairline list (Quran.com): the surface fills to the
-  // screen edges, rows inset to the 20pt gutter.
-  listCard: { flex: 1 },
+  juzChipText: { fontSize: 15, lineHeight: 19, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  // Inset grouped list (Athan Pro / Muslim Pro): one calm surface
+  // inside the gutter with air below it, hairlines between rows.
+  listCard: {
+    flex: 1, marginHorizontal: space.gutter, marginBottom: space.lg,
+    borderRadius: radius.xl, borderWidth: StyleSheet.hairlineWidth,
+    overflow: 'hidden',
+  },
   rowPlay: {
-    width: 40, height: 40, borderRadius: radius.pill, alignItems: 'center',
-    justifyContent: 'center', marginLeft: space.xs,
+    width: 44, height: 44, borderRadius: radius.pill, alignItems: 'center',
+    justifyContent: 'center', marginLeft: space.sm,
   },
   row: {
     flexDirection: 'row', alignItems: 'center', gap: space.lg,
-    paddingHorizontal: space.gutter, height: ROW_H,
+    paddingHorizontal: space.lg, height: ROW_H,
   },
   nameLine: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  name: { ...type.callout, fontWeight: '600', flexShrink: 1 },
-  lastReadText: { ...type.caption, fontWeight: '600', fontVariant: ['tabular-nums'], flexShrink: 1 },
-  meta: { ...type.footnote, marginTop: 2 },
+  name: { ...type.headline, fontSize: 17, flexShrink: 1 },
+  lastReadPill: { borderRadius: radius.pill, paddingHorizontal: space.sm, paddingVertical: 3, flexShrink: 1 },
+  lastReadText: { ...type.caption, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  meta: { ...type.footnote, marginTop: 3 },
   arabicCol: { alignItems: 'flex-end', minWidth: 86 },
-  arabicName: { lineHeight: 36, textAlign: 'right', marginTop: -4 },
+  arabicName: { lineHeight: 40, textAlign: 'right', marginTop: -4 },
   metaRight: { ...type.caption, fontWeight: '400', letterSpacing: 0, marginTop: -2, fontVariant: ['tabular-nums'] },
   indexRow: {
     flexDirection: 'row', alignItems: 'center', gap: space.sm,
-    marginHorizontal: space.gutter, marginTop: space.md, minHeight: 24,
+    marginHorizontal: space.gutter, marginTop: space.lg, minHeight: 28,
   },
   indexCard: {
-    flexDirection: 'row', alignItems: 'center', gap: space.md,
-    marginHorizontal: space.gutter, marginTop: space.md, borderRadius: radius.card,
-    borderWidth: StyleSheet.hairlineWidth, padding: space.lg, minHeight: 68,
+    flexDirection: 'row', alignItems: 'center', gap: space.lg,
+    marginHorizontal: space.gutter, marginTop: space.lg, borderRadius: radius.xl,
+    borderWidth: StyleSheet.hairlineWidth, padding: space.xl, minHeight: 76,
   },
   degradedBanner: {
     flexDirection: 'row', alignItems: 'center', gap: space.md,
-    paddingHorizontal: space.gutter, paddingVertical: space.md, minHeight: 52,
+    paddingHorizontal: space.lg, paddingVertical: space.lg, minHeight: 60,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   loadMore: {
@@ -855,12 +883,12 @@ const s = StyleSheet.create({
     ...type.footnote, textAlign: 'center',
     paddingHorizontal: space.gutter, paddingVertical: space.lg,
   },
-  match: { paddingHorizontal: space.gutter, paddingVertical: space.lg },
+  match: { paddingHorizontal: space.lg, paddingVertical: space.xl },
   matchHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  versePill: { borderRadius: radius.pill, paddingHorizontal: space.sm, paddingVertical: space.xs },
+  versePill: { borderRadius: radius.pill, paddingHorizontal: space.md, paddingVertical: 5 },
   verseKey: { ...type.caption, fontWeight: '700', fontVariant: ['tabular-nums'] },
   matchRef: { ...type.footnote, fontWeight: '600', flex: 1 },
-  matchText: { ...type.subhead, lineHeight: 22, marginTop: space.sm },
+  matchText: { ...type.callout, lineHeight: 24, marginTop: space.md },
   // arabicText() supplies family/size/line-height/RTL; only spacing here.
-  matchArabic: { marginTop: space.xs },
+  matchArabic: { marginTop: space.sm },
 });

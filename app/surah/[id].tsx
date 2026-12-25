@@ -1732,7 +1732,7 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
 
   if (loading) {
     return (
-      <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: 8 }}>
+      <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: space.md }}>
         <Text accessibilityLiveRegion="polite" accessibilityState={{ busy: true }}
           style={[s.loadingLabel, { color: colors.muted }]}>
           Loading the complete surah…
@@ -1743,7 +1743,7 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
   }
   if (error) {
     return (
-      <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: 8 }}>
+      <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: space.xl }}>
         <ErrorBox message={error} onRetry={retryLoad} />
       </View>
     );
@@ -1861,11 +1861,6 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
   // and offers the next surah, like turning the page.
   const footer = meta ? (
     <View style={s.footer}>
-      <View style={s.footerOrnament}>
-        <View style={[s.footerLine, { backgroundColor: colors.gold }]} />
-        <View style={[s.footerDiamond, { backgroundColor: colors.gold }]} />
-        <View style={[s.footerLine, { backgroundColor: colors.gold }]} />
-      </View>
       <Text style={[s.footerTitle, { color: colors.text }]}>
         End of Surah {meta.englishName}
       </Text>
@@ -2016,7 +2011,7 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
       <Stack.Screen options={{
         title: meta ? `Surah ${meta.englishName}` : 'Surah',
         headerRight: () => (
-          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs }}>
             <PressScale onPress={() => setNotesOpen(true)} haptic="selection" hitSlop={6}
               accessibilityLabel={surahNotes.length ? `Notes, ${surahNotes.length} in this surah` : 'Notes in this surah'}
               style={s.topBarBtn}>
@@ -2185,7 +2180,7 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
                     Word by word is not available offline for this ayah yet.
                   </Text>
                   <PressScale onPress={retrySheet} haptic="selection" accessibilityLabel="Try loading again"
-                    style={{ marginTop: 8, alignSelf: 'flex-start' }}>
+                    style={{ marginTop: space.sm, alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' }}>
                     <Text style={{ color: colors.primary, ...type.subhead, fontWeight: '600' }}>Try Again</Text>
                   </PressScale>
                 </View>
@@ -2255,7 +2250,7 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
                 {tafsir ?? 'Loading tafsir…'}
               </Text>
             )}
-            <View style={{ marginTop: 24 }}>
+            <View style={{ marginTop: space.xxl }}>
               <PrimaryButton label="Close" onPress={() => setSelected(null)} />
             </View>
           </ScrollView>
@@ -2400,7 +2395,7 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
                 onPress={() => setRangeDelay(d)} />
             ))}
           </View>
-          <View style={{ marginTop: 14 }}>
+          <View style={{ marginTop: space.lg }}>
             <PrimaryButton icon="repeat"
               label={`Play ayahs ${Math.min(rangeFrom, rangeTo)}–${Math.max(rangeFrom, rangeTo)}${rangeCount === 0 ? ' · repeats forever' : ` · ×${rangeCount}`}`}
               onPress={playRange} />
@@ -2637,7 +2632,7 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
               </PressScale>
             </View>
 
-            <View style={{ marginTop: 22, gap: 10 }}>
+            <View style={{ marginTop: space.xxl, gap: space.md }}>
               <PrimaryButton label="Save" onPress={saveDraft} />
               {noteByAyah.has(draft.ayah.numberInSurah) && (
                 <Pressable
@@ -2676,40 +2671,40 @@ const s = StyleSheet.create({
   playWholeWrap: { marginHorizontal: space.gutter, marginTop: space.lg },
   playWhole: {
     flexDirection: 'row', alignItems: 'center',
-    borderRadius: radius.card, paddingHorizontal: space.lg,
-    paddingVertical: space.md, minHeight: 72,
+    borderRadius: radius.xl, paddingHorizontal: space.lg,
+    paddingVertical: space.lg, minHeight: 76,
     shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.28, shadowRadius: 14, elevation: 6,
   },
   playWholeMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.lg, minWidth: 0 },
   playWholeCircle: {
-    width: 48, height: 48, borderRadius: radius.pill,
+    width: 52, height: 52, borderRadius: radius.pill,
     alignItems: 'center', justifyContent: 'center',
   },
   playWholeTitle: { ...type.headline, fontWeight: '700', fontVariant: ['tabular-nums'] },
-  playWholeSub: { ...type.footnote, marginTop: 2, opacity: 0.88 },
+  playWholeSub: { ...type.footnote, marginTop: space.xs, opacity: 0.88 },
   playWholeStop: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   playWholeProgress: { marginTop: space.sm, paddingHorizontal: space.xs },
-  modeToggleWrap: { marginTop: space.lg, marginBottom: space.xs },
+  modeToggleWrap: { marginTop: space.lg, marginBottom: space.sm },
   pageHint: {
     ...type.caption, fontWeight: '500', textAlign: 'center',
     paddingTop: space.sm, paddingHorizontal: space.gutter,
     fontVariant: ['tabular-nums'],
   },
   pageSheet: {
-    flex: 1, borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.card,
-    paddingHorizontal: space.lg, paddingTop: space.lg, paddingBottom: space.sm,
+    flex: 1, borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.xl,
+    paddingHorizontal: space.xl, paddingTop: space.lg, paddingBottom: space.md,
     shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.08, shadowRadius: 14, elevation: 3,
   },
   pageHead: {
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    gap: space.md, paddingBottom: space.sm,
+    gap: space.md, paddingBottom: space.md,
   },
   pageHeadText: { ...type.caption, fontWeight: '600', fontVariant: ['tabular-nums'] },
   pageBody: { paddingBottom: space.lg },
   pagePlate: {
-    borderWidth: 1, borderRadius: 8, alignItems: 'center',
-    paddingHorizontal: space.lg, paddingTop: space.sm, paddingBottom: space.sm,
-    marginBottom: space.sm,
+    borderWidth: 1, borderRadius: radius.md, alignItems: 'center',
+    paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: space.md,
+    marginBottom: space.md,
   },
   pagePlateArabic: {
     fontFamily: ARABIC_FONT_BOLD, fontSize: 28,
@@ -2717,20 +2712,20 @@ const s = StyleSheet.create({
     textAlign: 'center', writingDirection: 'rtl',
   },
   pagePlateMeta: { ...type.caption, fontWeight: '400', letterSpacing: 0, fontVariant: ['tabular-nums'] },
-  pageBismillah: { textAlign: 'center', paddingTop: space.sm, paddingBottom: space.xs },
+  pageBismillah: { textAlign: 'center', paddingTop: space.sm, paddingBottom: space.sm },
   pageText: { textAlign: Platform.OS === 'android' ? 'right' : 'justify', writingDirection: 'rtl', paddingHorizontal: 6 },
   pageEnd: { ...type.footnote, fontWeight: '600', textAlign: 'center', marginTop: space.xl },
-  pageFoot: { alignItems: 'center', paddingTop: space.sm },
+  pageFoot: { alignItems: 'center', paddingTop: space.md },
   pageFootText: { ...type.caption, fontWeight: '600', fontVariant: ['tabular-nums'] },
-  topBarBtn: { width: 46, height: 46, alignItems: 'center', justifyContent: 'center' },
+  topBarBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   plate: {
-    marginHorizontal: space.gutter, marginTop: space.sm,
-    borderWidth: 1, borderRadius: 6, padding: space.xs,
+    marginHorizontal: space.gutter, marginTop: space.md,
+    borderWidth: 1, borderRadius: radius.card, padding: space.xs,
   },
   plateInner: {
-    borderWidth: StyleSheet.hairlineWidth, borderRadius: 3,
+    borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.md,
     alignItems: 'center', paddingHorizontal: space.lg,
-    paddingTop: space.sm, paddingBottom: space.sm,
+    paddingTop: space.md, paddingBottom: space.lg,
   },
   plateArabic: {
     fontFamily: ARABIC_FONT_BOLD, fontSize: 30,
@@ -2739,9 +2734,9 @@ const s = StyleSheet.create({
   },
   plateMeta: { ...type.footnote, textAlign: 'center', fontVariant: ['tabular-nums'] },
   plateComplete: {
-    flexDirection: 'row', alignItems: 'center', gap: 6,
+    flexDirection: 'row', alignItems: 'center', gap: space.sm,
     borderRadius: radius.pill, paddingHorizontal: space.md,
-    paddingVertical: 6, marginTop: space.sm,
+    paddingVertical: space.sm, marginTop: space.md,
   },
   plateCompleteText: {
     ...type.caption, fontWeight: '700', fontVariant: ['tabular-nums'],
@@ -2751,7 +2746,7 @@ const s = StyleSheet.create({
     ...type.caption, fontWeight: '600', textAlign: 'center',
     marginTop: space.sm, fontVariant: ['tabular-nums'],
   },
-  bismillah: { textAlign: 'center', paddingHorizontal: space.gutter, paddingTop: space.sm },
+  bismillah: { textAlign: 'center', paddingHorizontal: space.gutter, paddingTop: space.md, paddingBottom: space.xs },
   loadingLabel: {
     ...type.subhead, fontWeight: '600', textAlign: 'center',
     paddingHorizontal: space.gutter, paddingTop: space.xl, paddingBottom: space.xs,
@@ -2764,11 +2759,11 @@ const s = StyleSheet.create({
   toolbarProgress: { paddingHorizontal: space.xxl, paddingTop: space.sm },
   pillRow: {
     flexDirection: 'row', alignItems: 'center', gap: space.md,
-    paddingHorizontal: space.sm, paddingVertical: space.sm,
+    paddingHorizontal: space.md, paddingVertical: space.md,
   },
   pillCentre: { flex: 1, minHeight: 44, justifyContent: 'center' },
   pillTitle: { ...type.subhead, fontWeight: '600' },
-  pillSub: { ...type.caption, fontWeight: '400', letterSpacing: 0, marginTop: 1 },
+  pillSub: { ...type.caption, fontWeight: '400', letterSpacing: 0, marginTop: 2 },
   pillIconBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   miniChrome: {
     position: 'absolute', right: space.gutter, width: 48, height: 48,
@@ -2777,15 +2772,15 @@ const s = StyleSheet.create({
     shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.12, shadowRadius: 12, elevation: 5,
   },
   playCircle: {
-    width: 44, height: 44, borderRadius: radius.pill,
+    width: 48, height: 48, borderRadius: radius.pill,
     alignItems: 'center', justifyContent: 'center',
   },
   ayah: { paddingVertical: space.xl, paddingHorizontal: space.gutter + 2 },
   playingAccent: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 3 },
-  ayahHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginBottom: space.sm },
+  ayahHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginBottom: space.md },
   // Gold-ring verse medallion, like the marker printed in a mushaf.
   verseMarker: {
-    width: 30, height: 30, borderRadius: radius.pill, borderWidth: 1,
+    width: 32, height: 32, borderRadius: radius.pill, borderWidth: 1,
     alignItems: 'center', justifyContent: 'center',
   },
   verseMarkerText: { ...type.caption, fontWeight: '700', fontVariant: ['tabular-nums'] },
@@ -2796,13 +2791,13 @@ const s = StyleSheet.create({
   ayahAction: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginRight: -10 },
   reveal: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-    gap: 6, marginTop: space.sm,
+    gap: space.sm, marginTop: space.md,
   },
   translation: { marginTop: space.lg },
   wordMeaning: {
     flexDirection: 'row', alignItems: 'baseline', gap: space.sm,
     borderRadius: radius.md, paddingHorizontal: space.md,
-    paddingVertical: space.sm, marginTop: space.sm,
+    paddingVertical: space.md, marginTop: space.md,
   },
   backdrop: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.45)' },
   sheet: {
@@ -2817,17 +2812,17 @@ const s = StyleSheet.create({
   grabber: {
     width: 42, height: 5, borderRadius: radius.pill,
   },
-  sheetHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  sheetHead: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   sheetTitle: { ...type.headline, fontWeight: '700' },
   sheetClose: {
     width: 44, height: 44, borderRadius: radius.pill,
     alignItems: 'center', justifyContent: 'center', marginRight: -space.sm,
   },
-  sheetTranslation: { ...type.callout, lineHeight: 25, marginTop: space.md },
+  sheetTranslation: { ...type.callout, lineHeight: 26, marginTop: space.lg },
   actions: { flexDirection: 'row', gap: space.sm, marginTop: space.xl },
   actionBtn: {
-    flex: 1, alignItems: 'center', gap: 6, borderRadius: radius.card,
-    paddingVertical: space.md, minHeight: 64, justifyContent: 'center',
+    flex: 1, alignItems: 'center', gap: space.sm, borderRadius: radius.card,
+    paddingVertical: space.lg, minHeight: 68, justifyContent: 'center',
     paddingHorizontal: 6,
   },
   section: {
@@ -2836,17 +2831,17 @@ const s = StyleSheet.create({
   },
   fieldLabel: { ...type.footnote, fontWeight: '600', marginTop: space.lg, marginBottom: space.sm },
   words: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: space.sm },
-  word: { borderRadius: radius.md, padding: space.sm, alignItems: 'center', minWidth: 78, gap: 2 },
+  word: { borderRadius: radius.md, padding: space.md, alignItems: 'center', minWidth: 82, gap: space.xs },
   wordArabic: { textAlign: 'center' }, // line-height from arabicText (1.95x)
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   legendRow: {
     flexDirection: 'row', alignItems: 'center', gap: space.sm,
-    paddingVertical: 5,
+    paddingVertical: space.sm,
   },
   legendDot: { width: 12, height: 12, borderRadius: 6 },
   displayPreview: {
     borderRadius: radius.card, paddingHorizontal: space.lg,
-    paddingVertical: space.md, marginTop: space.md,
+    paddingVertical: space.lg, marginTop: space.lg,
   },
   stepperRow: { flexDirection: 'row', gap: space.lg },
   stepperWrap: { flex: 1, gap: space.sm },
@@ -2858,12 +2853,12 @@ const s = StyleSheet.create({
   stepperBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   stepperValue: { ...type.headline, fontVariant: ['tabular-nums'] },
   reciterRow: {
-    flexDirection: 'row', alignItems: 'center', minHeight: 52, gap: space.md,
+    flexDirection: 'row', alignItems: 'center', minHeight: 56, gap: space.md,
     paddingHorizontal: space.sm, borderRadius: radius.md,
   },
   toggleRow: {
     flexDirection: 'row', alignItems: 'center', gap: space.lg,
-    paddingVertical: space.md, paddingHorizontal: space.xs,
+    paddingVertical: space.lg, paddingHorizontal: space.xs,
   },
   switchTrack: { width: 50, height: 30, borderRadius: radius.pill, justifyContent: 'center' },
   switchThumb: {
@@ -2873,12 +2868,12 @@ const s = StyleSheet.create({
   },
   linkRow: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    minHeight: 52, marginTop: space.sm,
+    minHeight: 52, marginTop: space.md,
   },
   finePrint: { ...type.caption, fontWeight: '400', letterSpacing: 0, lineHeight: 17, marginTop: 6 },
   noteRow: {
     flexDirection: 'row', alignItems: 'flex-start', gap: space.md,
-    borderRadius: radius.card, padding: space.lg, marginBottom: space.sm,
+    borderRadius: radius.card, padding: space.lg, marginBottom: space.md,
   },
   swatchRow: { flexDirection: 'row', gap: space.md },
   swatch: {
@@ -2887,7 +2882,7 @@ const s = StyleSheet.create({
   },
   noteInput: {
     borderRadius: radius.card, borderWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: space.lg, paddingVertical: space.md, minHeight: 96,
+    paddingHorizontal: space.lg, paddingVertical: space.md, minHeight: 104,
     fontSize: 16, lineHeight: 23, textAlignVertical: 'top',
   },
   newCollectionRow: { flexDirection: 'row', gap: space.sm, marginTop: space.md },
@@ -2901,19 +2896,13 @@ const s = StyleSheet.create({
   },
   deleteRow: { alignItems: 'center', paddingVertical: space.sm, minHeight: 44, justifyContent: 'center' },
   footer: { alignItems: 'center', paddingHorizontal: space.gutter, paddingTop: space.xxxl, paddingBottom: space.sm },
-  footerOrnament: {
-    flexDirection: 'row', alignItems: 'center', gap: space.sm,
-    alignSelf: 'stretch', marginBottom: space.xl,
-  },
-  footerLine: { flex: 1, height: StyleSheet.hairlineWidth, opacity: 0.55 },
-  footerDiamond: { width: 7, height: 7, borderRadius: 1.5, transform: [{ rotate: '45deg' }] },
   footerTitle: { fontSize: 19, lineHeight: 24, fontWeight: '700', letterSpacing: -0.3, textAlign: 'center' },
-  footerSub: { ...type.footnote, marginTop: 6, textAlign: 'center', fontVariant: ['tabular-nums'] },
+  footerSub: { ...type.footnote, lineHeight: 19, marginTop: space.sm, textAlign: 'center', fontVariant: ['tabular-nums'] },
   nextSurahBtn: {
     flexDirection: 'row', alignItems: 'center', gap: space.sm,
-    borderRadius: radius.pill, paddingHorizontal: space.xl, minHeight: 50,
+    borderRadius: radius.pill, paddingHorizontal: space.xxl, minHeight: 54,
     marginTop: space.xl,
   },
   nextSurahText: { ...type.callout, fontWeight: '700' },
-  footerListBtn: { minHeight: 48, justifyContent: 'center', paddingHorizontal: space.lg, marginTop: 6 },
+  footerListBtn: { minHeight: 48, justifyContent: 'center', paddingHorizontal: space.lg, marginTop: space.sm },
 });

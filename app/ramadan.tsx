@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import AsyncStorage from '../src/storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Circle, Defs, Mask, Path, Rect } from 'react-native-svg';
 import { useStore } from '../src/store';
 import { fetchPrayer } from '../src/api';
 import {
@@ -150,44 +149,6 @@ const CHECKLIST_EVERYDAY = [
   { id: 'kindness', label: 'Charity or kindness', sub: 'Small and sincere beats big and rare' },
   { id: 'night', label: 'Night prayer', sub: 'Even two rak’ahs before Fajr' },
 ];
-
-/** Hand-drawn crescent, stars and lanterns — no stock art. */
-function RamadanArt({ gold, soft }: { gold: string; soft: string }) {
-  const star = (cx: number, cy: number, r: number) =>
-    `M${cx} ${cy - r} L${cx + r * 0.28} ${cy - r * 0.28} L${cx + r} ${cy} `
-    + `L${cx + r * 0.28} ${cy + r * 0.28} L${cx} ${cy + r} `
-    + `L${cx - r * 0.28} ${cy + r * 0.28} L${cx - r} ${cy} `
-    + `L${cx - r * 0.28} ${cy - r * 0.28} Z`;
-  const lantern = (x: number, drop: number, scale: number) => (
-    <React.Fragment key={x}>
-      <Path d={`M${x} 0 L${x} ${drop}`} stroke={soft} strokeWidth={1} opacity={0.6} />
-      <Path
-        d={`M${x - 7 * scale} ${drop + 8 * scale} L${x} ${drop} L${x + 7 * scale} ${drop + 8 * scale} `
-          + `L${x + 5 * scale} ${drop + 24 * scale} L${x - 5 * scale} ${drop + 24 * scale} Z`}
-        fill="none" stroke={gold} strokeWidth={1.4} />
-      <Circle cx={x} cy={drop + 15 * scale} r={3.2 * scale} fill={gold} opacity={0.9} />
-    </React.Fragment>
-  );
-  return (
-    <Svg width={150} height={96} viewBox="0 0 150 96" accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants">
-      <Defs>
-        <Mask id="crescent">
-          <Rect x={0} y={0} width={150} height={96} fill="black" />
-          <Circle cx={104} cy={42} r={30} fill="white" />
-          <Circle cx={118} cy={34} r={26} fill="black" />
-        </Mask>
-      </Defs>
-      <Rect x={60} y={0} width={90} height={96} fill={gold} mask="url(#crescent)" />
-      <Path d={star(52, 26, 7)} fill={gold} />
-      <Path d={star(30, 58, 5)} fill={soft} opacity={0.85} />
-      <Path d={star(70, 76, 4.5)} fill={gold} opacity={0.8} />
-      <Path d={star(132, 80, 4)} fill={soft} opacity={0.7} />
-      {lantern(18, 10, 0.9)}
-      {lantern(44, 4, 0.65)}
-    </Svg>
-  );
-}
 
 export default function Ramadan() {
   const { colors, settings } = useStore();
@@ -366,37 +327,39 @@ export default function Ramadan() {
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: colors.bg }}
-      contentContainerStyle={{ paddingTop: 4, paddingBottom: insets.bottom + 40 }}>
+      contentContainerStyle={{ paddingTop: 4, paddingBottom: insets.bottom + 56 }}>
       <ScreenSub text={inRamadan
         ? 'Your fast, taraweeh and Quran goal — all in one place.'
         : 'Prepare now, so Ramadan finds you ready.'} />
 
-      <FadeIn delay={20} style={{ marginHorizontal: space.gutter, marginTop: space.md }}>
+      <FadeIn style={{ marginHorizontal: space.gutter, marginTop: space.md }}>
         <HeroGradient>
-          <View style={s.heroRow}>
-            <View style={{ flex: 1, minWidth: 0 }}>
+          <View style={s.heroBody}>
+            <View style={s.heroTop}>
+              <View style={s.heroTile}>
+                <Icon name="moon.stars.fill" size={24} color="#FFFFFF" weight="medium" />
+              </View>
               <Text maxFontSizeMultiplier={1.4} style={[s.heroKicker, { color: colors.heroGold }]}>
-                {inRamadan ? 'RAMADAN MUBARAK' : 'COUNTDOWN'}
+                {inRamadan ? 'Ramadan Mubarak' : 'Counting down, together'}
               </Text>
-              <Text accessibilityRole="header" maxFontSizeMultiplier={1.35}
-                style={[s.heroTitle, { color: colors.heroText }]}>{heroTitle}</Text>
-              <Text maxFontSizeMultiplier={1.5} style={[s.heroSub, { color: colors.heroMuted }]}>
-                {heroSub}
-              </Text>
-              {inRamadan && todayTimes && (
-                <View style={{ marginTop: 14 }}>
-                  <AnimatedProgress pct={fastProgress} color={colors.heroGold}
-                    label="Progress through today's fast" />
-                </View>
-              )}
             </View>
-            <RamadanArt gold={colors.heroGold} soft={colors.heroMuted} />
+            <Text accessibilityRole="header" maxFontSizeMultiplier={1.35}
+              style={[s.heroTitle, { color: colors.heroText }]}>{heroTitle}</Text>
+            <Text maxFontSizeMultiplier={1.5} style={[s.heroSub, { color: colors.heroMuted }]}>
+              {heroSub}
+            </Text>
+            {inRamadan && todayTimes && (
+              <View style={{ marginTop: 18 }}>
+                <AnimatedProgress pct={fastProgress} color={colors.heroGold} height={6}
+                  label="Progress through today's fast" />
+              </View>
+            )}
           </View>
         </HeroGradient>
       </FadeIn>
 
       {inRamadan && ramadanDay !== null && ramadanDay >= 21 && (
-        <FadeIn delay={30}>
+        <FadeIn>
           <View style={[s.banner, { backgroundColor: colors.primarySoft, borderColor: colors.border }]}>
             <Icon name="moon.stars.fill" size={20} color={colors.primary} weight="medium" />
             <View style={{ flex: 1 }}>
@@ -420,7 +383,7 @@ export default function Ramadan() {
       )}
 
       {/* Suhoor / iftar */}
-      <FadeIn delay={40}>
+      <FadeIn>
         <SectionHeader title={inRamadan ? 'Today’s fast' : 'First day preview'} />
         {todayTimes ? (
           <Group>
@@ -488,7 +451,7 @@ export default function Ramadan() {
       </FadeIn>
 
       {/* Daily checklist */}
-      <FadeIn delay={60}>
+      <FadeIn>
         <SectionHeader title={inRamadan ? 'Today in Ramadan' : 'Daily checklist'} />
         <Group>
           {checklistItems.map((item, i) => {
@@ -502,7 +465,7 @@ export default function Ramadan() {
                     borderBottomWidth: StyleSheet.hairlineWidth,
                     borderBottomColor: colors.separator,
                   }]}>
-                <Icon name={done ? 'checkmark.circle.fill' : 'circle'} size={26}
+                <Icon name={done ? 'checkmark.circle.fill' : 'circle'} size={30}
                   color={done ? colors.primary : colors.muted} weight="medium" />
                 <View style={{ flex: 1 }}>
                   <Text maxFontSizeMultiplier={1.6}
@@ -525,7 +488,7 @@ export default function Ramadan() {
       </FadeIn>
 
       {/* Taraweeh / night prayer */}
-      <FadeIn delay={80}>
+      <FadeIn>
         <SectionHeader title={inRamadan ? 'Taraweeh tonight' : 'Night prayer'} />
         <Group>
           <View style={s.stepperRow}>
@@ -573,7 +536,7 @@ export default function Ramadan() {
       </FadeIn>
 
       {/* Quran goal */}
-      <FadeIn delay={100}>
+      <FadeIn>
         <SectionHeader title="Quran goal" />
         <Group>
           <View style={s.goalBody}>
@@ -620,7 +583,7 @@ export default function Ramadan() {
       </FadeIn>
 
       {/* Iftar dua */}
-      <FadeIn delay={120}>
+      <FadeIn>
         <SectionHeader title="Dua at iftar" />
         <Group>
           <View style={s.goalBody}>
@@ -646,14 +609,19 @@ export default function Ramadan() {
 }
 
 const s = StyleSheet.create({
-  heroRow: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 20 },
-  heroKicker: { ...typeScale.caption, fontWeight: '700', letterSpacing: 1.2 },
-  heroTitle: { ...typeScale.title, fontSize: 26, lineHeight: 32, marginTop: 6 },
-  heroSub: { ...typeScale.subhead, lineHeight: 21, marginTop: 6 },
+  heroBody: { padding: 4 },
+  heroTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  heroTile: {
+    width: 46, height: 46, borderRadius: 14, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: 'rgba(255,255,255,0.16)',
+  },
+  heroKicker: { fontSize: 15, lineHeight: 20, fontWeight: '600' },
+  heroTitle: { fontSize: 32, lineHeight: 38, fontWeight: '700', letterSpacing: -0.5, marginTop: 16 },
+  heroSub: { fontSize: 16, lineHeight: 23, marginTop: 8 },
   banner: {
-    flexDirection: 'row', gap: 12, marginHorizontal: space.gutter,
-    marginTop: space.lg, borderRadius: radius.card, borderWidth: StyleSheet.hairlineWidth,
-    padding: 16,
+    flexDirection: 'row', gap: 14, marginHorizontal: space.gutter,
+    marginTop: space.lg, borderRadius: radius.xl, borderWidth: StyleSheet.hairlineWidth,
+    padding: 22,
   },
   bannerTitle: { ...typeScale.headline },
   bannerSub: { ...typeScale.subhead, lineHeight: 21, marginTop: 4 },
@@ -664,42 +632,42 @@ const s = StyleSheet.create({
   duaTranslit: { textAlign: 'center', ...typeScale.subhead, marginTop: 6 },
   duaMeaning: { textAlign: 'center', ...typeScale.subhead, lineHeight: 21, marginTop: 4 },
   timesRow: { flexDirection: 'row', alignItems: 'stretch' },
-  timeCell: { flex: 1, alignItems: 'center', paddingVertical: 18, paddingHorizontal: 10, gap: 5 },
+  timeCell: { flex: 1, alignItems: 'center', paddingVertical: 24, paddingHorizontal: 12, gap: 6 },
   timeDivider: { width: StyleSheet.hairlineWidth, marginVertical: 16 },
   timeLabel: { ...typeScale.footnote, fontWeight: '600', textAlign: 'center' },
-  timeValue: { fontSize: 30, fontWeight: '700', letterSpacing: -0.5, fontVariant: ['tabular-nums'] },
+  timeValue: { fontSize: 34, lineHeight: 40, fontWeight: '700', letterSpacing: -0.5, fontVariant: ['tabular-nums'] },
   countdown: { ...typeScale.footnote, fontWeight: '700', fontVariant: ['tabular-nums'] },
   previewRow: {
-    flexDirection: 'row', alignItems: 'center', gap: 10,
-    paddingHorizontal: 16, paddingVertical: 14, borderTopWidth: StyleSheet.hairlineWidth,
+    flexDirection: 'row', alignItems: 'center', gap: 12,
+    paddingHorizontal: 18, paddingVertical: 18, borderTopWidth: StyleSheet.hairlineWidth,
   },
   previewText: { flex: 1, ...typeScale.subhead, lineHeight: 21 },
   caption: {
-    paddingHorizontal: space.gutter, marginTop: 10,
+    paddingHorizontal: space.gutter, marginTop: 12,
     ...typeScale.footnote, lineHeight: 19,
   },
   checkRow: {
-    flexDirection: 'row', alignItems: 'center', gap: 14,
-    paddingHorizontal: 16, paddingVertical: 13, minHeight: 60,
+    flexDirection: 'row', alignItems: 'center', gap: 16,
+    paddingHorizontal: 18, paddingVertical: 16, minHeight: 72,
   },
   checkLabel: { fontSize: 16, fontWeight: '600', letterSpacing: -0.2 },
   checkSub: { fontSize: 13, lineHeight: 18, marginTop: 2 },
   stepperRow: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingHorizontal: 20, paddingVertical: 16,
+    paddingHorizontal: 22, paddingVertical: 20,
   },
   stepButton: {
-    width: 56, height: 56, borderRadius: 28,
+    width: 60, height: 60, borderRadius: 30,
     alignItems: 'center', justifyContent: 'center',
   },
   stepperCentre: { alignItems: 'center' },
-  stepperValue: { fontSize: 36, fontWeight: '700', letterSpacing: -0.5, fontVariant: ['tabular-nums'] },
+  stepperValue: { fontSize: 42, lineHeight: 48, fontWeight: '700', letterSpacing: -0.5, fontVariant: ['tabular-nums'] },
   stepperLabel: { ...typeScale.footnote, marginTop: 2 },
   chipRow: {
-    flexDirection: 'row', flexWrap: 'wrap', gap: 8,
-    paddingHorizontal: 20, paddingBottom: 18, justifyContent: 'center',
+    flexDirection: 'row', flexWrap: 'wrap', gap: 10,
+    paddingHorizontal: 22, paddingBottom: 22, justifyContent: 'center',
   },
-  goalBody: { padding: 18, gap: 12 },
+  goalBody: { padding: 22, gap: 14 },
   goalHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   goalTitle: { ...typeScale.headline, flex: 1 },
   goalSub: { ...typeScale.subhead, lineHeight: 21 },

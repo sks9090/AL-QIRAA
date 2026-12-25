@@ -173,10 +173,58 @@ export default function Tasbih() {
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: colors.bg }}
-      contentContainerStyle={{ paddingTop: 8, paddingBottom: 40 + insets.bottom }}>
-      <ScreenSub text="Digital dhikr counter — saved on this phone" />
+      contentContainerStyle={{ paddingTop: 8, paddingBottom: 56 + insets.bottom }}>
+      <ScreenSub text="Tap the circle, remember Allah — your count is saved on this phone" />
 
-      <FadeIn delay={40}>
+      <FadeIn>
+        <View style={[s.circleWrap, { width: size, height: size, opacity: loaded ? 1 : 0.45 }]}>
+          <Svg width={size} height={size} style={s.ring} pointerEvents="none">
+            <Circle cx={size / 2} cy={size / 2} r={r} stroke={colors.surface2}
+              strokeWidth={stroke} fill="none" />
+            <Circle cx={size / 2} cy={size / 2} r={r} stroke={colors.primary}
+              strokeWidth={stroke} fill="none" strokeLinecap="round"
+              strokeDasharray={circumference}
+              strokeDashoffset={circumference * (1 - Math.min(1, pct))} />
+          </Svg>
+          <Pressable onPress={() => { haptic(!complete && count + 1 >= target ? 'success' : 'light'); tap(); }}
+            accessibilityRole="button"
+            accessibilityLabel={`Count ${PHRASES[phrase].label}`}
+            accessibilityValue={{ min: 0, max: target, now: Math.min(count, target),
+              text: complete ? `Round complete, ${count} of ${target}` : `${count} of ${target}` }}
+            accessibilityHint={complete ? 'Double tap to start the next round' : 'Double tap to count one'}
+            android_ripple={{ color: colors.primarySoft, borderless: false }}
+            style={({ pressed }) => [s.circle, {
+              width: size - stroke * 2 - 8, height: size - stroke * 2 - 8,
+              borderRadius: radius.pill,
+              backgroundColor: complete ? colors.primarySoft : colors.surface,
+              borderColor: complete ? colors.primary : colors.border,
+              opacity: pressed ? 0.85 : 1,
+            }]}>
+            <Text accessibilityLanguage="ar" maxFontSizeMultiplier={1.2} numberOfLines={1}
+              style={[arabicText(32), s.arabic, { color: colors.goldLight }]}>
+              {PHRASES[phrase].arabic}
+            </Text>
+            <Text maxFontSizeMultiplier={1.15}
+              style={[s.count, { color: complete ? colors.primary : colors.text }]}>
+              {count}
+            </Text>
+            <Text style={[s.meta, { color: colors.muted }]}>
+              {complete ? 'Round complete — mashaAllah' : `of ${target}`}
+            </Text>
+            <View style={[s.roundsPill, { backgroundColor: colors.primarySoft }]}>
+              <Icon name="repeat" size={13} color={colors.primary} weight="semibold" />
+              <Text style={[s.roundsText, { color: colors.primary }]}>
+                {rounds === 1 ? '1 round' : `${rounds} rounds`}
+                {total > 0 ? ` · ${total} total` : ''}
+              </Text>
+            </View>
+            <Text style={[s.hint, { color: colors.muted }]}>
+              {complete ? 'Tap to start the next round' : 'Tap to count'}
+            </Text>
+          </Pressable>
+        </View>
+      </FadeIn>
+      <FadeIn>
         <Text style={[s.sectionLabel, { color: colors.muted }]}>Phrase</Text>
         <View style={s.phraseGrid}>
           {PHRASES.map((p, i) => {
@@ -205,7 +253,7 @@ export default function Tasbih() {
         </View>
       </FadeIn>
 
-      <FadeIn delay={110}>
+      <FadeIn>
         <Text style={[s.sectionLabel, { color: colors.muted }]}>Target</Text>
         <View style={s.targetRow}>
           {TARGETS.map(t => {
@@ -239,52 +287,6 @@ export default function Tasbih() {
         </View>
       </FadeIn>
 
-      <FadeIn delay={180}>
-        <View style={[s.circleWrap, { width: size, height: size, opacity: loaded ? 1 : 0.45 }]}>
-          <Svg width={size} height={size} style={s.ring} pointerEvents="none">
-            <Circle cx={size / 2} cy={size / 2} r={r} stroke={colors.surface2}
-              strokeWidth={stroke} fill="none" />
-            <Circle cx={size / 2} cy={size / 2} r={r} stroke={colors.primary}
-              strokeWidth={stroke} fill="none" strokeLinecap="round"
-              strokeDasharray={circumference}
-              strokeDashoffset={circumference * (1 - Math.min(1, pct))} />
-          </Svg>
-          <Pressable onPress={() => { haptic(!complete && count + 1 >= target ? 'success' : 'light'); tap(); }}
-            accessibilityRole="button"
-            accessibilityLabel={`Count ${PHRASES[phrase].label}`}
-            accessibilityValue={{ min: 0, max: target, now: Math.min(count, target),
-              text: complete ? `Round complete, ${count} of ${target}` : `${count} of ${target}` }}
-            accessibilityHint={complete ? 'Double tap to start the next round' : 'Double tap to count one'}
-            style={[s.circle, {
-              width: size - stroke * 2 - 8, height: size - stroke * 2 - 8,
-              borderRadius: radius.pill,
-              backgroundColor: complete ? colors.primarySoft : colors.surface,
-              borderColor: complete ? colors.primary : colors.border,
-            }]}>
-            <Text accessibilityLanguage="ar" maxFontSizeMultiplier={1.2} numberOfLines={1}
-              style={[arabicText(32), s.arabic, { color: colors.goldLight }]}>
-              {PHRASES[phrase].arabic}
-            </Text>
-            <Text maxFontSizeMultiplier={1.15}
-              style={[s.count, { color: complete ? colors.primary : colors.text }]}>
-              {count}
-            </Text>
-            <Text style={[s.meta, { color: colors.muted }]}>
-              {complete ? 'Round complete' : `of ${target}`}
-            </Text>
-            <View style={[s.roundsPill, { backgroundColor: colors.primarySoft }]}>
-              <Icon name="repeat" size={13} color={colors.primary} weight="semibold" />
-              <Text style={[s.roundsText, { color: colors.primary }]}>
-                {rounds === 1 ? '1 round' : `${rounds} rounds`}
-                {total > 0 ? ` · ${total} total` : ''}
-              </Text>
-            </View>
-            <Text style={[s.hint, { color: colors.muted }]}>
-              {complete ? 'Tap to start the next round' : 'Tap to count'}
-            </Text>
-          </Pressable>
-        </View>
-      </FadeIn>
     </ScrollView>
   );
 }
@@ -292,38 +294,38 @@ export default function Tasbih() {
 const s = StyleSheet.create({
   sectionLabel: {
     ...type.caption, textTransform: 'uppercase',
-    paddingHorizontal: space.gutter, marginTop: space.lg, marginBottom: space.sm,
+    paddingHorizontal: space.gutter, marginTop: space.xxxl, marginBottom: space.md,
   },
   phraseGrid: {
-    flexDirection: 'row', flexWrap: 'wrap', gap: space.sm,
+    flexDirection: 'row', flexWrap: 'wrap', gap: 10,
     paddingHorizontal: space.gutter,
   },
   phraseChip: {
     // Fixed basis, no grow: the last row keeps the same chip size
     // instead of two chips stretching across the screen.
     flexBasis: '31.5%', flexGrow: 0, alignItems: 'center', justifyContent: 'center',
-    borderRadius: radius.card, borderWidth: StyleSheet.hairlineWidth,
-    paddingVertical: 10, paddingHorizontal: 6, minHeight: 68,
+    borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth,
+    paddingVertical: 12, paddingHorizontal: 6, minHeight: 80,
   },
   phraseArabic: { textAlign: 'center', lineHeight: 32 },
   phraseLabel: { ...type.caption, letterSpacing: 0.1, textAlign: 'center' },
   targetRow: {
-    flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm,
+    flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10,
     paddingHorizontal: space.gutter,
   },
   targetChip: {
     flexGrow: 1, flexBasis: 64,
     borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: space.md, minHeight: 44,
+    paddingHorizontal: space.md, minHeight: 52,
     alignItems: 'center', justifyContent: 'center',
   },
   targetText: { ...type.subhead, fontWeight: '700', fontVariant: ['tabular-nums'] },
   reset: {
-    width: 44, height: 44, borderRadius: radius.pill,
+    width: 52, height: 52, borderRadius: radius.pill,
     alignItems: 'center', justifyContent: 'center',
   },
   resetNoMargin: { marginLeft: 0 },
-  circleWrap: { alignSelf: 'center', marginTop: space.xxxl, alignItems: 'center', justifyContent: 'center' },
+  circleWrap: { alignSelf: 'center', marginTop: space.xl, alignItems: 'center', justifyContent: 'center' },
   ring: { position: 'absolute', transform: [{ rotate: '-90deg' }] },
   circle: {
     borderWidth: StyleSheet.hairlineWidth,
@@ -331,7 +333,7 @@ const s = StyleSheet.create({
   },
   arabic: { textAlign: 'center', lineHeight: 54 },
   count: {
-    fontSize: 72, fontWeight: '300', lineHeight: 80, minWidth: 170,
+    fontSize: 80, fontWeight: '300', lineHeight: 88, minWidth: 180,
     textAlign: 'center', letterSpacing: 0, fontVariant: ['tabular-nums'],
   },
   meta: { ...type.subhead, fontVariant: ['tabular-nums'] },

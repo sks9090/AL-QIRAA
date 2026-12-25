@@ -18,20 +18,20 @@ export type Reciter = {
   bitrate: number; style?: string; photo?: string;
 };
 
-const WM = 'https://thumb.wikimedia.org/wikipedia/commons/thumb';
+const WM = 'https://upload.wikimedia.org/wikipedia/commons';
 export const RECITERS: Reciter[] = [
-  { id: 'ar.alafasy', label: 'Mishary Alafasy', arabic: 'مشاري العفاسي', bitrate: 128, photo: `${WM}/9/98/Mishary_Rashid_Alafasy_portrait_brown_background.jpg/400px-Mishary_Rashid_Alafasy_portrait_brown_background.jpg` },
+  { id: 'ar.alafasy', label: 'Mishary Alafasy', arabic: 'مشاري العفاسي', bitrate: 128, photo: `${WM}/9/98/Mishary_Rashid_Alafasy_portrait_brown_background.jpg` },
   { id: 'ea:Yasser_Ad-Dussary_128kbps', label: 'Yasser Ad-Dosari', arabic: 'ياسر الدوسري', bitrate: 128 },
   { id: 'ar.abdurrahmaansudais', label: 'Abdurrahman As-Sudais', arabic: 'عبد الرحمن السديس', bitrate: 64, photo: 'https://upload.wikimedia.org/wikipedia/commons/8/8c/Abdul_Rahman_Al-Sudais_-_Cropped.png' },
   { id: 'ar.mahermuaiqly', label: 'Maher Al-Muaiqly', arabic: 'ماهر المعيقلي', bitrate: 128 },
   { id: 'ar.saoodshuraym', label: 'Saud Ash-Shuraim', arabic: 'سعود الشريم', bitrate: 64, photo: 'https://upload.wikimedia.org/wikipedia/commons/8/8f/Saud_Shuraim.png' },
-  { id: 'ea:Abdullaah_3awwaad_Al-Juhaynee_128kbps', label: 'Abdullah Al-Juhani', arabic: 'عبد الله عواد الجهني', bitrate: 128, photo: `${WM}/2/25/Abdullah_Al_Juhany_%28Cropped%29.png/400px-Abdullah_Al_Juhany_%28Cropped%29.png` },
+  { id: 'ea:Abdullaah_3awwaad_Al-Juhaynee_128kbps', label: 'Abdullah Al-Juhani', arabic: 'عبد الله عواد الجهني', bitrate: 128, photo: `${WM}/2/25/Abdullah_Al_Juhany_%28Cropped%29.png` },
   { id: 'ea:Nasser_Alqatami_128kbps', label: 'Nasser Al-Qatami', arabic: 'ناصر القطامي', bitrate: 128 },
-  { id: 'ea:Ghamadi_40kbps', label: 'Saad Al-Ghamdi', arabic: 'سعد الغامدي', bitrate: 40, photo: `${WM}/4/43/Saad_al_Ghamdi.jpg/400px-Saad_al_Ghamdi.jpg` },
+  { id: 'ea:Ghamadi_40kbps', label: 'Saad Al-Ghamdi', arabic: 'سعد الغامدي', bitrate: 40, photo: `${WM}/4/43/Saad_al_Ghamdi.jpg` },
   { id: 'ar.husary', label: 'Mahmoud Al-Husary', arabic: 'محمود خليل الحصري', bitrate: 128, style: 'Murattal', photo: 'https://upload.wikimedia.org/wikipedia/commons/7/70/Hussary.jpg' },
   { id: 'ar.minshawi', label: 'Mohamed Al-Minshawi', arabic: 'محمد صديق المنشاوي', bitrate: 128, style: 'Murattal' },
-  { id: 'ar.abdulbasitmurattal', label: 'Abdul Basit', arabic: 'عبد الباسط عبد الصمد', bitrate: 64, style: 'Murattal', photo: `${WM}/9/9d/Abdul_Basit_Abdul_Samad_at_Centenary_Celebration_Of_Darul_Uloom_Deoband_1980.jpg/400px-Abdul_Basit_Abdul_Samad_at_Centenary_Celebration_Of_Darul_Uloom_Deoband_1980.jpg` },
-  { id: 'ea:Abdul_Basit_Mujawwad_128kbps', label: 'Abdul Basit', arabic: 'عبد الباسط عبد الصمد', bitrate: 128, style: 'Mujawwad', photo: `${WM}/9/9d/Abdul_Basit_Abdul_Samad_at_Centenary_Celebration_Of_Darul_Uloom_Deoband_1980.jpg/400px-Abdul_Basit_Abdul_Samad_at_Centenary_Celebration_Of_Darul_Uloom_Deoband_1980.jpg` },
+  { id: 'ar.abdulbasitmurattal', label: 'Abdul Basit', arabic: 'عبد الباسط عبد الصمد', bitrate: 64, style: 'Murattal', photo: `${WM}/9/9d/Abdul_Basit_Abdul_Samad_at_Centenary_Celebration_Of_Darul_Uloom_Deoband_1980.jpg` },
+  { id: 'ea:Abdul_Basit_Mujawwad_128kbps', label: 'Abdul Basit', arabic: 'عبد الباسط عبد الصمد', bitrate: 128, style: 'Mujawwad', photo: `${WM}/9/9d/Abdul_Basit_Abdul_Samad_at_Centenary_Celebration_Of_Darul_Uloom_Deoband_1980.jpg` },
   { id: 'ar.husarymujawwad', label: 'Al-Husary', arabic: 'الحصري المجود', bitrate: 128, style: 'Mujawwad', photo: 'https://upload.wikimedia.org/wikipedia/commons/7/70/Hussary.jpg' },
   { id: 'ar.minshawimujawwad', label: 'Al-Minshawi', arabic: 'المنشاوي المجود', bitrate: 64, style: 'Mujawwad' },
   { id: 'ea:Husary_Muallim_128kbps', label: 'Al-Husary', arabic: 'الحصري المعلم', bitrate: 128, style: 'Muallim (teaching)', photo: 'https://upload.wikimedia.org/wikipedia/commons/7/70/Hussary.jpg' },
@@ -45,7 +45,7 @@ export const RECITERS: Reciter[] = [
   { id: 'ar.aymanswoaid', label: 'Ayman Sowaid', arabic: 'أيمن سويد', bitrate: 64 },
   { id: 'ar.abdulsamad', label: 'Abdul Samad', arabic: 'عبد الصمد', bitrate: 64 },
   { id: 'ea:Fares_Abbad_64kbps', label: 'Fares Abbad', arabic: 'فارس عباد', bitrate: 64 },
-  { id: 'ea:Salah_Al_Budair_128kbps', label: 'Salah Al-Budair', arabic: 'صلاح البدير', bitrate: 128 },
+  { id: 'ea:Salah_Al_Budair_128kbps', label: 'Salah Al-Budair', arabic: 'صلاح البدير', bitrate: 128, photo: `${WM}/d/df/Salah_Ibn_Mohammed_Al_Budair.jpg` },
   { id: 'ea:Abdullah_Matroud_128kbps', label: 'Abdullah Al-Matrood', arabic: 'عبد الله المطرود', bitrate: 128 },
   { id: 'ea:Khaalid_Abdullaah_al-Qahtaanee_192kbps', label: 'Khaled Al-Qahtani', arabic: 'خالد القحطاني', bitrate: 192 },
   { id: 'ea:Mohammad_al_Tablaway_128kbps', label: 'Mohamed At-Tablawi', arabic: 'محمد الطبلاوي', bitrate: 128 },

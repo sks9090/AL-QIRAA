@@ -6,16 +6,20 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { COLLECTIONS, fetchSections, isCollectionId } from '../../src/hadith';
 import { useStore } from '../../src/store';
 import { arabicText, EmptyState, ErrorBox, FadeIn, Group, haptic, Icon, Medallion, SectionHeader, ScreenSub, SkeletonRows, type ThemeColors } from '../../src/ui';
-import { space, type as typeScale } from '../../src/theme';
+import { space } from '../../src/theme';
 
 
 
 type Collection = (typeof COLLECTIONS)[number];
 
+/** One warm tile colour per collection, white glyph in both themes. */
+const TILE = ['#0B6B4F', '#9A7B2D', '#14532D', '#9A3412', '#0E7490',
+  '#5B4A8A', '#9D2C4A', '#166534', '#7A5F1E'];
+
 // Colours arrive as a prop (stable DARK/LIGHT object): a useStore()
 // inside a memoised row re-renders it on every store write.
-const CollectionRow = memo(function CollectionRow({ c, last, books, colors, onPress }: {
-  c: Collection; last: boolean; books?: number; colors: ThemeColors;
+const CollectionRow = memo(function CollectionRow({ c, index, last, books, colors, onPress }: {
+  c: Collection; index: number; last: boolean; books?: number; colors: ThemeColors;
   onPress: (id: string) => void;
 }) {
   return (
@@ -27,8 +31,8 @@ const CollectionRow = memo(function CollectionRow({ c, last, books, colors, onPr
         pressed && { backgroundColor: colors.surface2 },
         !last && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.separator },
       ]}>
-      <View style={[s.tile, { backgroundColor: colors.primarySoft }]}>
-        <Icon name="book.closed.fill" size={16} color={colors.primary} weight="medium" />
+      <View style={[s.tile, { backgroundColor: TILE[index % TILE.length] }]}>
+        <Icon name="book.closed.fill" size={21} color="#FFFFFF" weight="medium" />
       </View>
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text style={[s.collectionName, { color: colors.text }]} numberOfLines={1}>{c.name}</Text>
@@ -149,11 +153,11 @@ export default function HadithHome() {
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: colors.bg }}
-      contentContainerStyle={{ paddingTop: 8, paddingBottom: insets.bottom + 40 }}>
+      contentContainerStyle={{ paddingTop: 8, paddingBottom: insets.bottom + 56 }}>
       <Stack.Screen options={{ title: collection ? collection.name : 'Hadith' }} />
       <ScreenSub text={collection
         ? `${collection.arabic} · ${collection.grade}${sections.length ? ` · ${sections.length} books` : ''}`
-        : 'The sayings of the Prophet ﷺ — free, like everything here'} />
+        : 'The words and way of the Prophet ﷺ, book by book'} />
       {!!selected && (
         <Pressable onPress={() => {
             haptic('selection');
@@ -170,18 +174,31 @@ export default function HadithHome() {
       {loading && <SkeletonRows />}
 
       {!selected ? (
-        <FadeIn delay={40}>
+        <FadeIn>
           <Group>
             {COLLECTIONS.map((c, i) => (
-              <CollectionRow key={c.id} c={c} books={bookCounts[c.id]} colors={colors}
+              <CollectionRow key={c.id} c={c} index={i} books={bookCounts[c.id]} colors={colors}
                 last={i === COLLECTIONS.length - 1} onPress={open} />
             ))}
           </Group>
           {saved.length === 0 ? (
             <>
               <SectionHeader title="Saved hadith" />
-              <EmptyState icon="bookmark" title="Nothing saved yet"
-                message="Tap the bookmark on any hadith while reading and it will be kept here." />
+              <Group>
+                <View style={s.savedEmpty}>
+                  <View style={[s.tile, { backgroundColor: '#9A7B2D' }]}>
+                    <Icon name="bookmark.fill" size={20} color="#FFFFFF" weight="medium" />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text maxFontSizeMultiplier={1.6} style={[s.rowTitle, { color: colors.text }]}>
+                      Nothing saved yet
+                    </Text>
+                    <Text maxFontSizeMultiplier={1.6} style={[s.savedText, { color: colors.muted }]}>
+                      Tap the bookmark on any hadith while reading and it will wait for you here.
+                    </Text>
+                  </View>
+                </View>
+              </Group>
             </>
           ) : (
             <>
@@ -203,8 +220,8 @@ export default function HadithHome() {
                     i < saved.length - 1 && {
                       borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.separator,
                     }]}>
-                    <View style={[s.savedTile, { backgroundColor: colors.primarySoft }]}>
-                      <Icon name="bookmark.fill" size={16} color={colors.primary} weight="medium" />
+                    <View style={[s.tile, { backgroundColor: '#9A7B2D' }]}>
+                      <Icon name="bookmark.fill" size={20} color="#FFFFFF" weight="medium" />
                     </View>
                     <View style={{ flex: 1 }}>
                       <Text style={[s.rowTitle, { color: colors.text }]} numberOfLines={1}>
@@ -220,7 +237,7 @@ export default function HadithHome() {
           )}
         </FadeIn>
       ) : !loading && sections.length > 0 ? (
-        <FadeIn delay={40}>
+        <FadeIn>
           <Group>
             {sections.map((sec, i) => (
               <SectionRow key={sec.n} n={sec.n} title={sec.title} colors={colors}
@@ -239,17 +256,17 @@ export default function HadithHome() {
 const s = StyleSheet.create({
   allCollections: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: space.gutter, minHeight: 44 },
   collectionRow: {
-    flexDirection: 'row', alignItems: 'center', gap: 13,
-    paddingHorizontal: 16, paddingVertical: 13, minHeight: 72,
+    flexDirection: 'row', alignItems: 'center', gap: 14,
+    paddingHorizontal: 18, paddingVertical: 16, minHeight: 80,
   },
-  tile: { width: 32, height: 32, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
-  collectionName: { fontSize: 16, fontWeight: '700', letterSpacing: -0.2 },
-  collectionMeta: { ...typeScale.footnote, marginTop: 3 },
+  tile: { width: 44, height: 44, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
+  collectionName: { fontSize: 17, lineHeight: 22, fontWeight: '600', letterSpacing: -0.2 },
+  collectionMeta: { fontSize: 14, lineHeight: 19, marginTop: 2 },
   collectionArabic: { textAlign: 'right', maxWidth: 104 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 13, paddingHorizontal: 16, paddingVertical: 10, minHeight: 62 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 18, paddingVertical: 14, minHeight: 68 },
   rowTitle: { fontSize: 16, fontWeight: '600', lineHeight: 21 },
-  rowSub: { fontSize: 12, marginTop: 1, fontVariant: ['tabular-nums'] },
-  savedRow: { flexDirection: 'row', alignItems: 'center', gap: 13, paddingHorizontal: 16, paddingVertical: 12, minHeight: 62 },
-  savedTile: { width: 32, height: 32, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
-  savedText: { ...typeScale.footnote, marginTop: 2 },
+  rowSub: { fontSize: 13, marginTop: 2, fontVariant: ['tabular-nums'] },
+  savedRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 18, paddingVertical: 16, minHeight: 76 },
+  savedEmpty: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 18, paddingVertical: 18 },
+  savedText: { fontSize: 14, lineHeight: 19, marginTop: 2 },
 });

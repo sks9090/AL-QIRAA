@@ -1,10 +1,9 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import AsyncStorage from '../src/storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
-import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { claimAudio, killPlayer } from '../src/playback';
 import { useStore } from '../src/store';
 import { reciterBitrate } from '../src/reciters';
@@ -159,51 +158,8 @@ const BADGES = [
 const MAX_STARS = LETTERS.length * LETTER_STARS
   + SURAHS.length * SURAH_STARS + DUAS.length * DUA_STARS;
 
-/** Hand-drawn mosque, dome, minarets, crescent and stars. */
-function KidsArt({ dome, wall, gold, sky }: {
-  dome: string; wall: string; gold: string; sky: string;
-}) {
-  const star = (cx: number, cy: number, r: number) =>
-    `M${cx} ${cy - r} L${cx + r * 0.28} ${cy - r * 0.28} L${cx + r} ${cy} `
-    + `L${cx + r * 0.28} ${cy + r * 0.28} L${cx} ${cy + r} `
-    + `L${cx - r * 0.28} ${cy + r * 0.28} L${cx - r} ${cy} `
-    + `L${cx - r * 0.28} ${cy - r * 0.28} Z`;
-  return (
-    <Svg width="100%" height={150} viewBox="0 0 340 150"
-      accessibilityRole="image" accessibilityLabel="A mosque under a crescent moon and stars">
-      <Circle cx={292} cy={34} r={17} fill={gold} />
-      <Circle cx={301} cy={29} r={14.5} fill={sky} />
-      <Path d={star(36, 26, 8)} fill={gold} />
-      <Path d={star(78, 48, 5.5)} fill={gold} opacity={0.8} />
-      <Path d={star(246, 60, 6)} fill={gold} opacity={0.9} />
-      <Path d={star(120, 20, 5)} fill={gold} opacity={0.7} />
-      {/* Minarets */}
-      {[52, 272].map(x => (
-        <React.Fragment key={x}>
-          <Rect x={x} y={58} width={14} height={78} rx={3} fill={wall} />
-          <Path d={`M${x - 3} 60 L${x + 7} 34 L${x + 17} 60 Z`} fill={dome} />
-          <Circle cx={x + 7} cy={30} r={3.4} fill={gold} />
-          <Rect x={x + 4} y={76} width={6} height={12} rx={3} fill={gold} opacity={0.85} />
-        </React.Fragment>
-      ))}
-      {/* Main hall + dome */}
-      <Rect x={96} y={92} width={148} height={44} rx={4} fill={wall} />
-      <Path d="M104 94 C104 62 136 52 170 34 C204 52 236 62 236 94 Z" fill={dome} />
-      <Path d="M170 34 L170 20" stroke={gold} strokeWidth={3} strokeLinecap="round" />
-      <Circle cx={170} cy={16} r={4.5} fill={gold} />
-      {/* Door + windows */}
-      <Path d="M156 136 L156 112 C156 102 184 102 184 112 L184 136 Z" fill={dome} />
-      {[116, 208].map(x => (
-        <Path key={x} d={`M${x} 126 L${x} 110 C${x} 103 ${x + 14} 103 ${x + 14} 110 L${x + 14} 126 Z`}
-          fill={gold} opacity={0.9} />
-      ))}
-      <Rect x={24} y={134} width={292} height={5} rx={2.5} fill={dome} opacity={0.55} />
-    </Svg>
-  );
-}
-
 export default function Kids() {
-  const { colors, settings, resolvedTheme } = useStore();
+  const { colors, settings } = useStore();
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const [data, setData] = useState<KidsData>(EMPTY);
@@ -346,18 +302,15 @@ export default function Kids() {
 
   const letter = LETTERS[selected];
   const letterColour = TILE_COLOURS[selected % TILE_COLOURS.length];
-  const sky = resolvedTheme === 'dark' ? '#10241B' : '#E7F3EA';
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: colors.bg }}
-      contentContainerStyle={{ paddingTop: 4, paddingBottom: insets.bottom + 40 }}>
-      <ScreenSub text="Letters, short surahs and duas — with stars to collect. No ads, no purchases, just learning." />
+      contentContainerStyle={{ paddingTop: 4, paddingBottom: insets.bottom + 56 }}>
+      <ScreenSub text="Letters, short surahs and duas — with stars to collect, together." />
 
       {/* Hero + stars */}
-      <FadeIn delay={20} style={{ marginHorizontal: space.gutter, marginTop: space.md }}>
-        <View style={[s.hero, { backgroundColor: sky, borderColor: colors.border }]}>
-          <KidsArt dome={colors.primary} wall={colors.surface}
-            gold={colors.gold} sky={sky} />
+      <FadeIn style={{ marginHorizontal: space.gutter, marginTop: space.md }}>
+        <View style={[s.hero, { backgroundColor: colors.surface, borderColor: colors.border }]}>
           <View style={s.starsRow}>
             <Icon name="star.fill" size={34} color={colors.gold} weight="semibold" />
             <Text accessibilityLabel={`You have ${stars} stars`}
@@ -398,7 +351,7 @@ export default function Kids() {
       </FadeIn>
 
       {/* Alphabet */}
-      <FadeIn delay={40}>
+      <FadeIn>
         <SectionHeader title="Arabic letters" />
         <Text maxFontSizeMultiplier={1.6} style={[s.caption, { color: colors.muted, marginTop: 0 }]}>
           Tap a letter, then say its name out loud together. Each new letter earns a star.
@@ -449,7 +402,7 @@ export default function Kids() {
       </FadeIn>
 
       {/* Short surahs */}
-      <FadeIn delay={60}>
+      <FadeIn>
         <SectionHeader title="Short surahs to memorise" />
         <Text maxFontSizeMultiplier={1.6} style={[s.caption, { color: colors.muted, marginTop: 0 }]}>
           Press play and listen together, a little every day. When you know one by heart,
@@ -509,21 +462,24 @@ export default function Kids() {
       </FadeIn>
 
       {/* Duas */}
-      <FadeIn delay={80}>
+      <FadeIn>
         <SectionHeader title="Little duas" />
         <Text maxFontSizeMultiplier={1.6} style={[s.caption, { color: colors.muted, marginTop: 0 }]}>
           Say one together at the right moment every day. Learned it? Tap the star
           for {DUA_STARS} stars.
         </Text>
-        <View style={{ gap: space.md, marginTop: space.md }}>
-          {DUAS.map(dua => {
+        <View style={{ gap: space.lg, marginTop: space.lg }}>
+          {DUAS.map((dua, duaIndex) => {
             const done = data.duasDone.includes(dua.id);
             return (
               <Group key={dua.id}>
                   <View style={s.duaBody}>
                     <View style={s.duaHead}>
-                      <Icon name="hands.sparkles.fill" size={20}
-                        color={colors.primary} weight="medium" />
+                      <View style={[s.duaTile,
+                        { backgroundColor: TILE_COLOURS[duaIndex % TILE_COLOURS.length] }]}>
+                        <Icon name="hands.sparkles.fill" size={20}
+                          color="#FFFFFF" weight="medium" />
+                      </View>
                       <Text maxFontSizeMultiplier={1.5}
                         style={[s.duaTitle, { color: colors.text }]}>{dua.title}</Text>
                       <PressScale onPress={() => toggleDuaDone(dua.id)}
@@ -560,28 +516,28 @@ export default function Kids() {
 
 const s = StyleSheet.create({
   caption: {
-    paddingHorizontal: space.gutter, marginTop: 10,
-    ...typeScale.footnote, lineHeight: 19,
+    paddingHorizontal: space.gutter, marginTop: 12,
+    fontSize: 14, lineHeight: 20,
   },
   hero: {
     borderRadius: radius.xl, borderWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: 18, paddingTop: 14, paddingBottom: 18, gap: 10,
+    padding: 22, gap: 14,
   },
-  starsRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  starsValue: { fontSize: 36, fontWeight: '700', letterSpacing: -0.5, fontVariant: ['tabular-nums'] },
+  starsRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  starsValue: { fontSize: 44, lineHeight: 50, fontWeight: '700', letterSpacing: -0.5, fontVariant: ['tabular-nums'] },
   starsLabel: { ...typeScale.headline },
   badgeText: { ...typeScale.subhead, fontWeight: '600' },
   badgeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   badge: {
     flexDirection: 'row', alignItems: 'center', gap: 6,
-    borderRadius: radius.pill, paddingHorizontal: 12, minHeight: 36,
+    borderRadius: radius.pill, paddingHorizontal: 14, minHeight: 40,
   },
   badgeLabel: { fontSize: 13, fontWeight: '700' },
   letterCard: {
-    flexDirection: 'row', alignItems: 'center', gap: 18,
-    marginHorizontal: space.gutter, marginTop: space.md,
-    borderRadius: radius.xl, paddingHorizontal: 22, paddingVertical: 14,
-    minHeight: 132,
+    flexDirection: 'row', alignItems: 'center', gap: 20,
+    marginHorizontal: space.gutter, marginTop: space.lg,
+    borderRadius: radius.xl, paddingHorizontal: 24, paddingVertical: 18,
+    minHeight: 148,
   },
   letterBig: {
     fontFamily: ARABIC_FONT, fontSize: 84, lineHeight: 130, color: '#FFFFFF',
@@ -594,11 +550,11 @@ const s = StyleSheet.create({
   letterMeaning: { fontSize: 16, fontWeight: '600', color: 'rgba(255,255,255,0.88)' },
   letterGrid: {
     // Arabic reads right-to-left; the alphabet grid does too.
-    flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 10,
-    paddingHorizontal: space.gutter, marginTop: space.lg,
+    flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 12,
+    paddingHorizontal: space.gutter, marginTop: space.xl,
   },
   letterTile: {
-    width: '22%', flexGrow: 1, minHeight: 76, borderRadius: radius.lg,
+    width: '22%', flexGrow: 1, minHeight: 86, borderRadius: radius.xl,
     alignItems: 'center', justifyContent: 'center',
   },
   letterTileText: {
@@ -606,8 +562,8 @@ const s = StyleSheet.create({
   },
   tileStar: { position: 'absolute', top: 6, right: 6 },
   surahRow: {
-    flexDirection: 'row', alignItems: 'center', gap: 12,
-    paddingHorizontal: 14, paddingVertical: 12, minHeight: 84,
+    flexDirection: 'row', alignItems: 'center', gap: 14,
+    paddingHorizontal: 16, paddingVertical: 16, minHeight: 96,
   },
   playButton: {
     width: 64, height: 64, borderRadius: 32,
@@ -621,11 +577,15 @@ const s = StyleSheet.create({
     width: 56, height: 56, borderRadius: 28,
     alignItems: 'center', justifyContent: 'center',
   },
-  duaBody: { padding: 18, gap: 8 },
-  duaHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  duaBody: { padding: 22, gap: 10 },
+  duaHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  duaTile: {
+    width: 44, height: 44, borderRadius: 13,
+    alignItems: 'center', justifyContent: 'center',
+  },
   duaTitle: { ...typeScale.headline, flex: 1 },
   duaArabic: {
-    fontFamily: ARABIC_FONT, fontSize: 28, lineHeight: 56,
+    fontFamily: ARABIC_FONT, fontSize: 30, lineHeight: 60,
     writingDirection: 'rtl', textAlign: 'right',
   },
   duaSound: { fontSize: 16, lineHeight: 23, fontWeight: '600' },

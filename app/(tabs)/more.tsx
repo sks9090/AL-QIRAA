@@ -793,7 +793,7 @@ const s = StyleSheet.create({
   inputRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, minHeight: 54 },
   inputLabel: { minWidth: 72 },
   input: { flex: 1, fontSize: 16, textAlign: 'right', paddingVertical: 14, minHeight: 52 },
-  themePreviews: { flexDirection: 'row', gap: 12, marginHorizontal: space.gutter },
+  themePreviews: { flexDirection: 'row', gap: 12, marginHorizontal: space.gutter, marginTop: space.lg },
   themePreview: { flex: 1, borderRadius: radius.lg, padding: 10, gap: 9, overflow: 'hidden' },
   themeHero: { height: 34, borderRadius: 10 },
   themeCard: { borderRadius: 10, padding: 10, gap: 7 },

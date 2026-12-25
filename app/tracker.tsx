@@ -274,20 +274,30 @@ export default function Tracker() {
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: colors.bg }}
-      contentContainerStyle={{ paddingTop: 8, paddingBottom: insets.bottom + 40 }}>
+      contentContainerStyle={{ paddingTop: 8, paddingBottom: insets.bottom + 56 }}>
       <ScreenSub text="A gentle record, kept only on this device" />
       {!loaded ? <SkeletonRows count={5} /> : (
-      <FadeIn delay={30}>
-        <View style={s.summary}>
-          <Text accessibilityRole="header" maxFontSizeMultiplier={1.5} style={[s.summaryText, { color: colors.text }]}>
-            {streak > 0
-              ? `${streak}-day streak — may Allah accept it`
-              : 'Every prayer counts. Log today to begin.'}
-          </Text>
-          <Text style={[s.summarySub, { color: colors.muted }]}>
-            Missed one? Mark it, make it up when you can. Nothing here is
-            lost, and paused days never break a streak.
-          </Text>
+      <FadeIn>
+        <View style={[s.summary, {
+          backgroundColor: colors.surface, borderColor: colors.border,
+        }]}>
+          <View style={[s.summaryTile, {
+            backgroundColor: streak > 0 ? '#9A3412' : colors.primarySoft,
+          }]}>
+            <Icon name="flame.fill" size={24}
+              color={streak > 0 ? '#FFFFFF' : colors.primary} weight="medium" />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text accessibilityRole="header" maxFontSizeMultiplier={1.5} style={[s.summaryText, { color: colors.text }]}>
+              {streak > 0
+                ? `${streak}-day streak — may Allah accept it`
+                : 'Every prayer counts. Log today to begin.'}
+            </Text>
+            <Text style={[s.summarySub, { color: colors.muted }]}>
+              Missed one? Mark it, make it up when you can. Nothing here is
+              lost, and paused days never break a streak.
+            </Text>
+          </View>
         </View>
 
         <SectionHeader title={weekOffset === 0 ? 'This week'
@@ -379,7 +389,7 @@ export default function Tracker() {
                 }]}>
                 <View style={s.prayerHead}>
                   <Icon name={current ? STATUSES.find(x => x.key === current)!.icon : 'circle'}
-                    size={19} color={statusColor(current)} weight="medium" />
+                    size={22} color={statusColor(current)} weight="medium" />
                   <Text maxFontSizeMultiplier={1.6} style={[s.rowTitle, { color: colors.text }]}>
                     {prayer}
                   </Text>
@@ -493,6 +503,9 @@ export default function Tracker() {
         </Group>
 
         <SectionHeader title="Milestones" />
+        <Text maxFontSizeMultiplier={1.6} style={[s.caption, { color: colors.muted }]}>
+          {badges.filter(b => b.earned).length} of {badges.length} earned — one prayer at a time.
+        </Text>
         <Group>
           {badges.map((b, i) => (
             <View key={b.label} style={[s.badgeRow,
@@ -500,7 +513,7 @@ export default function Tracker() {
                 borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.separator,
               }]}>
               <Icon name={b.earned ? 'checkmark.seal.fill' : 'seal'}
-                size={19} color={b.earned ? colors.gold : colors.muted} weight="medium" />
+                size={22} color={b.earned ? colors.gold : colors.muted} weight="medium" />
               <Text maxFontSizeMultiplier={1.6}
                 accessibilityLabel={`${b.label}: ${b.earned ? 'earned' : 'not yet earned'}`}
                 style={[s.badgeLabel, { color: b.earned ? colors.text : colors.muted }]}>
@@ -517,49 +530,61 @@ export default function Tracker() {
 }
 
 const s = StyleSheet.create({
-  summary: { paddingHorizontal: space.gutter },
-  summaryText: { ...typeScale.headline },
+  summary: {
+    flexDirection: 'row', alignItems: 'center', gap: 16,
+    marginHorizontal: space.gutter, marginTop: space.sm,
+    borderRadius: radius.xl, borderWidth: StyleSheet.hairlineWidth, padding: 20,
+  },
+  summaryTile: {
+    width: 52, height: 52, borderRadius: 16,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  summaryText: { fontSize: 19, lineHeight: 24, fontWeight: '700', letterSpacing: -0.2 },
   summarySub: { fontSize: 14, lineHeight: 20, marginTop: 4 },
+  caption: {
+    paddingHorizontal: space.gutter, marginBottom: space.md,
+    ...typeScale.footnote, lineHeight: 19,
+  },
   weekNav: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingHorizontal: 12, paddingTop: 10,
+    paddingHorizontal: 14, paddingTop: 14,
   },
   weekNavBtn: {
     width: 44, height: 44, borderRadius: 999, alignItems: 'center', justifyContent: 'center',
   },
   weekNavLabel: { fontSize: 13, fontWeight: '600' },
-  weekRow: { flexDirection: 'row', padding: 8, gap: 2 },
+  weekRow: { flexDirection: 'row', paddingHorizontal: 10, paddingTop: 6, paddingBottom: 14, gap: 2 },
   dayCell: {
-    flex: 1, alignItems: 'center', gap: 3, borderRadius: radius.lg,
-    paddingVertical: 10, minHeight: 72, justifyContent: 'center',
+    flex: 1, alignItems: 'center', gap: 4, borderRadius: radius.lg,
+    paddingVertical: 12, minHeight: 82, justifyContent: 'center',
   },
   dayName: { fontSize: 12, fontWeight: '600' },
   dayNum: { fontSize: 17, fontWeight: '700', fontVariant: ['tabular-nums'] },
   dots: { flexDirection: 'row', gap: 3, height: 12, alignItems: 'center' },
   dot: { width: 5, height: 5, borderRadius: 3 },
-  pauseRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 13 },
+  pauseRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 18, paddingVertical: 18 },
   rowTitle: { fontSize: 16, fontWeight: '600', letterSpacing: -0.1 },
   rowSub: { ...typeScale.footnote, marginTop: 2 },
-  prayerRow: { paddingHorizontal: 16, paddingVertical: 12, gap: 10 },
+  prayerRow: { paddingHorizontal: 18, paddingVertical: 16, gap: 12 },
   prayerHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   statusLabel: { marginLeft: 'auto', fontSize: 13, fontWeight: '600' },
-  statusRow: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
+  statusRow: { flexDirection: 'row', gap: 8 },
   statusChip: {
-    borderRadius: radius.pill, borderWidth: 1, paddingHorizontal: 13,
-    minHeight: 44, justifyContent: 'center',
+    flex: 1, borderRadius: radius.pill, borderWidth: 1, paddingHorizontal: 6,
+    minHeight: 48, alignItems: 'center', justifyContent: 'center',
   },
   statusChipText: { fontSize: 14 },
-  progressWrap: { paddingHorizontal: space.gutter, marginTop: 12, gap: 8 },
+  progressWrap: { paddingHorizontal: space.gutter, marginTop: 16, gap: 8 },
   progressLabel: { fontSize: 13, fontVariant: ['tabular-nums'] },
-  fastRow: { flexDirection: 'row', gap: 8, flexWrap: 'wrap', padding: 16 },
-  fastChip: { flexGrow: 1, alignItems: 'center' },
-  counterRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 13 },
-  stepBtn: { width: 44, height: 44, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  fastRow: { flexDirection: 'row', gap: 8, flexWrap: 'wrap', padding: 18 },
+  fastChip: { flexGrow: 1, flexBasis: '30%', alignItems: 'center', paddingHorizontal: 10 },
+  counterRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 18, paddingVertical: 16 },
+  stepBtn: { width: 48, height: 48, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
   counterValue: {
     fontSize: 19, fontWeight: '700', minWidth: 36, textAlign: 'center',
     fontVariant: ['tabular-nums'],
   },
-  badgeRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, minHeight: 52 },
+  badgeRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 18, minHeight: 60 },
   badgeLabel: { flex: 1, fontSize: 15, fontWeight: '500' },
   earned: { fontSize: 13, fontWeight: '600' },
 });

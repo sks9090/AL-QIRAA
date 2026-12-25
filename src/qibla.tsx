@@ -355,9 +355,9 @@ const CompassDial = memo(function CompassDial({ theme, qibla, aligned }: {
           {aligned && <Circle cx={kaabaPos.x} cy={kaabaPos.y} r={32} fill={theme.medallionRing} opacity={0.3} />}
           <Polygon points={`${kaabaTip.x},${kaabaTip.y} ${kaabaL.x},${kaabaL.y} ${kaabaR.x},${kaabaR.y}`}
             fill={theme.medallionRing} />
-          <Circle cx={kaabaPos.x} cy={kaabaPos.y} r={23}
+          <Circle cx={kaabaPos.x} cy={kaabaPos.y} r={27}
             fill={theme.medallion} stroke={theme.medallionRing} strokeWidth={aligned ? 3.5 : 2.5} />
-          <KaabaGlyph x={kaabaPos.x} y={kaabaPos.y - 1} scale={1.15} />
+          <KaabaGlyph x={kaabaPos.x} y={kaabaPos.y - 1} scale={1.35} />
         </G>
       )}
     </Svg>

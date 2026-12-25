@@ -393,7 +393,7 @@ export default function Downloads() {
           { key: 'library', label: `Library${library.notes.length ? ` · ${library.notes.length}` : ''}` },
         ]}
         value={tab} onChange={setTab} />
-      <View style={{ height: 14 }} />
+      <View style={{ height: space.lg }} />
 
       {!!job && (
         <View style={[styles.jobCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
@@ -454,7 +454,7 @@ export default function Downloads() {
           initialNumToRender={12} maxToRenderPerBatch={10} windowSize={9}
           removeClippedSubviews updateCellsBatchingPeriod={50}
           keyboardDismissMode="on-drag"
-          contentContainerStyle={{ paddingHorizontal: space.gutter, paddingBottom: insets.bottom + 40 }}
+          contentContainerStyle={{ paddingHorizontal: space.gutter, paddingBottom: insets.bottom + space.xxxl }}
           ListHeaderComponent={(
             <View>
               <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
@@ -482,11 +482,11 @@ export default function Downloads() {
                     onPress={() => setTranslation(t.id)} />
                 ))}
               </View>
-              <Text style={{ color: colors.muted, fontSize: 13, marginTop: 10 }}>
+              <Text style={{ color: colors.muted, fontSize: 13, lineHeight: 18, marginTop: space.md, fontVariant: ['tabular-nums'] }}>
                 {textMap.size} of 114 surahs downloaded for this translation
                 {textMap.size ? ` · ${formatBytes([...textMap.values()].reduce((a, b) => a + b, 0))}` : ''}
               </Text>
-              <View style={{ marginTop: 12, gap: 10 }}>
+              <View style={{ marginTop: space.lg, gap: space.sm }}>
                 <PrimaryButton icon="arrow.down.circle.fill"
                   label={textMap.size >= 114 ? 'Text complete — re-check' : 'Download all text'}
                   disabled={!!job} onPress={downloadAllTextJob} />
@@ -516,11 +516,11 @@ export default function Downloads() {
                     onPress={() => setReciter(r.id)} />
                 ))}
               </View>
-              <Text style={{ color: colors.muted, fontSize: 13, marginTop: 10 }}>
+              <Text style={{ color: colors.muted, fontSize: 13, lineHeight: 18, marginTop: space.md, fontVariant: ['tabular-nums'] }}>
                 {audioMap.size} surahs with audio for this reciter
                 {audioMap.size ? ` · ${formatBytes([...audioMap.values()].reduce((a, b) => a + b.bytes, 0))}` : ''}
               </Text>
-              <View style={{ marginTop: 12, gap: 10 }}>
+              <View style={{ marginTop: space.lg, gap: space.sm }}>
                 <PrimaryButton icon="arrow.down.circle.fill"
                   label={`Download all audio (≈${formatBytes(audioEstimate)})`}
                   disabled={!!job || surahs.length === 0} onPress={downloadAllAudioJob} />
@@ -547,7 +547,7 @@ export default function Downloads() {
             </View>
           )} />
       ) : (
-        <ScrollView contentContainerStyle={{ paddingHorizontal: space.gutter, paddingBottom: insets.bottom + 40 }}
+        <ScrollView contentContainerStyle={{ paddingHorizontal: space.gutter, paddingBottom: insets.bottom + space.xxxl }}
           keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive"
           automaticallyAdjustKeyboardInsets>
           <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
@@ -558,7 +558,7 @@ export default function Downloads() {
               Restoring merges — newer edits win, nothing is overwritten blindly.
               A backup contains your notes and highlights — share it only where you trust.
             </Text>
-            <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
+            <View style={{ flexDirection: 'row', gap: space.md, marginTop: space.lg }}>
               <View style={{ flex: 1 }}>
                 <PrimaryButton icon="square.and.arrow.up" label="Save backup" onPress={exportLibrary} />
               </View>
@@ -583,7 +583,7 @@ export default function Downloads() {
                   style={[styles.importInput, {
                     backgroundColor: colors.surface2, color: colors.text, borderColor: colors.border,
                   }]} />
-                <View style={{ marginTop: 10 }}>
+                <View style={{ marginTop: space.md }}>
                   <PrimaryButton label="Restore pasted backup"
                     disabled={!importText.trim()} onPress={() => doImport(importText)} />
                 </View>
@@ -647,22 +647,22 @@ export default function Downloads() {
                 </PressScale>
               </View>
               {!!n.arabic && (
-                <Text style={[arabicText(22), { color: colors.text, marginTop: 8 }]} numberOfLines={2}>
+                <Text style={[arabicText(22), { color: colors.text, marginTop: space.sm }]} numberOfLines={2}>
                   {n.arabic}
                 </Text>
               )}
               {!!n.translation && (
-                <Text style={{ color: colors.muted, fontSize: 14, lineHeight: 20, marginTop: 6 }} numberOfLines={3}>
+                <Text style={{ color: colors.muted, fontSize: 14, lineHeight: 21, marginTop: space.sm }} numberOfLines={3}>
                   {n.translation}
                 </Text>
               )}
               {!!n.note && (
-                <Text style={{ color: colors.text, fontSize: 15, lineHeight: 22, marginTop: 10 }}>
+                <Text style={{ color: colors.text, fontSize: 15, lineHeight: 23, marginTop: space.md }}>
                   {n.note}
                 </Text>
               )}
               {n.collectionIds.length > 0 && (
-                <Text style={{ color: colors.primary, fontSize: 12, fontWeight: '700', marginTop: 8 }}>
+                <Text style={{ color: colors.primary, fontSize: 12, fontWeight: '700', marginTop: space.sm }}>
                   {n.collectionIds
                     .map(cid => library.collections.find(c => c.id === cid)?.name)
                     .filter(Boolean).join(' · ')}
@@ -678,43 +678,43 @@ export default function Downloads() {
 
 const styles = StyleSheet.create({
   jobCard: {
-    marginHorizontal: space.gutter, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth,
-    padding: 16, marginBottom: 12,
+    marginHorizontal: space.gutter, borderRadius: radius.card, borderWidth: StyleSheet.hairlineWidth,
+    padding: space.lg, marginBottom: space.lg,
   },
   cancelBtn: { borderRadius: radius.pill, paddingHorizontal: 14, minHeight: 44, justifyContent: 'center' },
   messageCard: {
     flexDirection: 'row', alignItems: 'flex-start', gap: space.sm,
     marginHorizontal: space.gutter, borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth, padding: space.lg, marginBottom: 12,
+    borderWidth: StyleSheet.hairlineWidth, padding: space.lg, marginBottom: space.lg,
   },
-  message: { flex: 1, fontSize: 14, lineHeight: 20 },
+  message: { flex: 1, fontSize: 14, lineHeight: 21 },
   messageClose: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', margin: -10 },
   card: {
-    borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, padding: space.xl, marginBottom: 6,
+    borderRadius: radius.card, borderWidth: StyleSheet.hairlineWidth, padding: space.xl, marginBottom: space.sm,
   },
   cardTitle: { ...typeScale.headline, fontWeight: '700' },
-  help: { fontSize: 14, lineHeight: 20, marginBottom: 12 },
-  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  deleteRow: { alignItems: 'center', paddingVertical: 10, minHeight: 44, justifyContent: 'center' },
+  help: { fontSize: 14, lineHeight: 21, marginBottom: space.md },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  deleteRow: { alignItems: 'center', paddingVertical: space.sm, minHeight: 48, justifyContent: 'center' },
   surahRow: {
-    flexDirection: 'row', alignItems: 'center', gap: 8,
-    paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth,
+    flexDirection: 'row', alignItems: 'center', gap: space.md,
+    paddingVertical: space.lg, borderBottomWidth: StyleSheet.hairlineWidth,
   },
   miniBtn: {
     flexDirection: 'row', alignItems: 'center', gap: 5,
-    borderRadius: radius.pill, paddingHorizontal: 12, minHeight: 44,
+    borderRadius: radius.pill, paddingHorizontal: space.lg, minHeight: 44,
   },
-  miniBtnText: { fontSize: 13, fontWeight: '700' },
+  miniBtnText: { fontSize: 14, fontWeight: '700' },
   importInput: {
-    borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: 14, paddingVertical: 12, minHeight: 110, marginTop: 6,
+    borderRadius: radius.card, borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: space.lg, paddingVertical: space.md, minHeight: 120, marginTop: space.sm,
     fontSize: 13, lineHeight: 18, textAlignVertical: 'top',
   },
   noteCard: {
-    borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth,
-    padding: 16, marginBottom: 12,
+    borderRadius: radius.card, borderWidth: StyleSheet.hairlineWidth,
+    padding: space.lg, marginBottom: space.md,
   },
-  versePill: { borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 4 },
+  versePill: { borderRadius: radius.pill, paddingHorizontal: space.md, paddingVertical: space.xs },
   verseKey: { fontSize: 13, fontWeight: '700', fontVariant: ['tabular-nums'] },
   noteDelete: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginRight: -8 },
 });

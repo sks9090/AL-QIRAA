@@ -100,19 +100,24 @@ const DayCell = memo(function DayCell({ day, isToday, isFriday, isRamadan, selec
       accessibilityState={{ selected }}
       style={({ pressed }) => [
         s.cell,
-        selected && !isToday && { backgroundColor: colors.surface2 },
-        isToday && { backgroundColor: colors.primarySoft, borderColor: colors.primary, borderWidth: 2 },
+        selected && !isToday && { backgroundColor: colors.primarySoft, borderColor: colors.primary },
+        isToday && { backgroundColor: colors.primary, borderColor: colors.primary },
         pressed && { opacity: 0.6 },
       ]}>
       <Text maxFontSizeMultiplier={1.25} style={[s.cellHijri,
-        { color: isToday ? colors.primary : colors.text },
+        { color: isToday ? colors.onPrimary : colors.text },
         isToday && { fontWeight: '700' }]}>
         {day.hijriDay}
       </Text>
-      <Text maxFontSizeMultiplier={1.25} style={[s.cellGreg, { color: colors.muted }]}>{gregDay}</Text>
+      <Text maxFontSizeMultiplier={1.25} style={[s.cellGreg,
+        { color: isToday ? colors.onPrimary : colors.muted, opacity: isToday ? 0.85 : 1 }]}>
+        {gregDay}
+      </Text>
       <View style={s.cellDots}>
-        {isFriday && <View style={[s.dot, { backgroundColor: colors.gold }]} />}
-        {isRamadan && <Icon name="moon.fill" size={8} color={colors.gold} />}
+        {isFriday && <View style={[s.dot,
+          { backgroundColor: isToday ? colors.onPrimary : colors.gold }]} />}
+        {isRamadan && <Icon name="moon.fill" size={8}
+          color={isToday ? colors.onPrimary : colors.gold} />}
       </View>
     </Pressable>
   );
@@ -248,7 +253,7 @@ export default function Calendar() {
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: colors.bg }}
-      contentContainerStyle={{ paddingTop: 8, paddingBottom: insets.bottom + 40 }}>
+      contentContainerStyle={{ paddingTop: 8, paddingBottom: insets.bottom + 56 }}>
       <ScreenSub text={`${monthTitle} · ${settings.city}`} />
 
       <View style={s.nav}>
@@ -280,7 +285,7 @@ export default function Calendar() {
 
       {!!ramadanNote && (
         <Card style={{
-          marginHorizontal: space.gutter, marginBottom: 16, padding: 16,
+          marginHorizontal: space.gutter, marginBottom: 18, padding: 20,
           backgroundColor: isRamadan ? colors.primarySoft : colors.surface,
           borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border,
         }}>
@@ -302,7 +307,7 @@ export default function Calendar() {
       )}
       {error && days.length === 0 && <ErrorBox message={error} onRetry={load} />}
       {loading ? <SkeletonRows /> : days.length > 0 && (
-        <FadeIn key={`${hYear}-${hMonth}`} delay={30}>
+        <FadeIn key={`${hYear}-${hMonth}`}>
           <View style={[s.gridCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
             <View style={s.weekRow}>
               {WEEKDAYS.map((w, i) => (
@@ -325,7 +330,7 @@ export default function Calendar() {
             </View>
             <View style={[s.legend, { borderTopColor: colors.separator }]}>
               <View style={s.legendItem}>
-                <View style={[s.legendRing, { borderColor: colors.primary, backgroundColor: colors.primarySoft }]} />
+                <View style={[s.legendRing, { borderColor: colors.primary, backgroundColor: colors.primary }]} />
                 <Text style={[s.legendText, { color: colors.muted }]}>Today</Text>
               </View>
               <View style={s.legendItem}>
@@ -358,7 +363,9 @@ export default function Calendar() {
               </View>
               <View style={s.detailTimes}>
                 <View style={s.detailTime}>
-                  <Icon name="sunrise.fill" size={15} color={colors.gold} />
+                  <View style={[s.detailIcon, { backgroundColor: colors.primarySoft }]}>
+                    <Icon name="sunrise.fill" size={19} color={colors.primary} weight="medium" />
+                  </View>
                   <View>
                     <Text style={[s.detailTimeLabel, { color: colors.muted }]}>
                       {isRamadan ? 'Suhoor ends' : 'Fajr'}
@@ -369,7 +376,9 @@ export default function Calendar() {
                   </View>
                 </View>
                 <View style={s.detailTime}>
-                  <Icon name="sunset.fill" size={15} color={colors.gold} />
+                  <View style={[s.detailIcon, { backgroundColor: colors.primarySoft }]}>
+                    <Icon name="sunset.fill" size={19} color={colors.primary} weight="medium" />
+                  </View>
                   <View>
                     <Text style={[s.detailTimeLabel, { color: colors.muted }]}>
                       {isRamadan ? 'Iftar' : 'Maghrib'}
@@ -390,58 +399,62 @@ export default function Calendar() {
 }
 
 const s = StyleSheet.create({
-  nav: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.gutter, marginBottom: 14, gap: 12 },
+  nav: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.gutter, marginTop: space.sm, marginBottom: 18, gap: 12 },
   navButton: {
-    width: 44, height: 44, borderRadius: 999, alignItems: 'center', justifyContent: 'center',
+    width: 48, height: 48, borderRadius: 999, alignItems: 'center', justifyContent: 'center',
     borderWidth: StyleSheet.hairlineWidth,
   },
   monthTitleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 },
-  monthTitle: { textAlign: 'center', fontSize: 18, fontWeight: '700', letterSpacing: -0.2 },
-  gregRange: { textAlign: 'center', fontSize: 12, marginTop: 2, fontVariant: ['tabular-nums'] },
+  monthTitle: { textAlign: 'center', fontSize: 22, lineHeight: 28, fontWeight: '700', letterSpacing: -0.3 },
+  gregRange: { textAlign: 'center', fontSize: 13, marginTop: 3, fontVariant: ['tabular-nums'] },
   todayPill: {
     flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'center',
     borderRadius: radius.pill, paddingHorizontal: 14, minHeight: 44, marginBottom: 14,
   },
   todayPillText: { fontSize: 14, fontWeight: '700' },
   noteRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  noteIcon: { width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  noteIcon: { width: 44, height: 44, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
   note: { flex: 1, ...typeScale.subhead, lineHeight: 21 },
   fallbackNote: {
     ...typeScale.footnote, paddingHorizontal: space.gutter, marginBottom: 14,
   },
   gridCard: {
-    marginHorizontal: space.gutter, borderRadius: radius.lg, padding: 14,
+    marginHorizontal: space.gutter, borderRadius: radius.xl, padding: 18,
     borderWidth: StyleSheet.hairlineWidth,
   },
-  weekRow: { flexDirection: 'row', marginBottom: 8 },
+  weekRow: { flexDirection: 'row', marginBottom: 10 },
   weekday: {
     flex: 1, textAlign: 'center', fontSize: 12, fontWeight: '600',
   },
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
   cell: {
-    width: `${100 / 7}%`, aspectRatio: 0.88, borderRadius: 12,
-    alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: 'transparent',
+    width: `${100 / 7}%`, aspectRatio: 0.84, borderRadius: 14,
+    alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: 'transparent',
   },
-  cellBlank: { width: `${100 / 7}%`, aspectRatio: 0.88 },
-  cellHijri: { fontSize: 17, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  cellBlank: { width: `${100 / 7}%`, aspectRatio: 0.84 },
+  cellHijri: { fontSize: 18, fontWeight: '600', fontVariant: ['tabular-nums'] },
   cellGreg: { fontSize: 11, marginTop: 1, fontVariant: ['tabular-nums'] },
   cellDots: { flexDirection: 'row', alignItems: 'center', gap: 3, height: 10, marginTop: 2 },
   dot: { width: 5, height: 5, borderRadius: 3 },
   legend: {
-    flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: 12, paddingTop: 12,
+    flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: 16, paddingTop: 14,
     borderTopWidth: StyleSheet.hairlineWidth,
   },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   legendRing: { width: 14, height: 14, borderRadius: 5, borderWidth: 2 },
   legendText: { fontSize: 12, fontWeight: '600' },
   detail: {
-    marginHorizontal: space.gutter, marginTop: 14, borderRadius: radius.lg, padding: space.xl,
-    borderWidth: StyleSheet.hairlineWidth, gap: 14,
+    marginHorizontal: space.gutter, marginTop: 16, borderRadius: radius.xl, padding: 22,
+    borderWidth: StyleSheet.hairlineWidth, gap: 18,
   },
-  detailTitle: { ...typeScale.headline, fontWeight: '700' },
+  detailTitle: { fontSize: 19, lineHeight: 24, fontWeight: '700', letterSpacing: -0.2 },
   detailSub: { ...typeScale.footnote, marginTop: 3 },
   detailTimes: { flexDirection: 'row', gap: 12 },
-  detailTime: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  detailTime: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  detailIcon: {
+    width: 42, height: 42, borderRadius: 13,
+    alignItems: 'center', justifyContent: 'center',
+  },
   detailTimeLabel: { fontSize: 12, fontWeight: '600' },
-  detailTimeValue: { fontSize: 17, fontWeight: '700', marginTop: 1, fontVariant: ['tabular-nums'] },
+  detailTimeValue: { fontSize: 20, fontWeight: '700', marginTop: 1, fontVariant: ['tabular-nums'] },
 });

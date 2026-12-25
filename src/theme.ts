@@ -37,7 +37,7 @@ export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 24, xxxl: 32, 
  * small controls 10, hero 20 (the single deliberate step up),
  * pills fully round. Nothing else.
  */
-export const radius = { sm: 10, md: 12, lg: 16, card: 16, xl: 20, pill: 999 };
+export const radius = { sm: 10, md: 14, lg: 20, card: 20, xl: 24, pill: 999 };
 
 /**
  * iOS type scale. Weights stay at 400/500/600/700 — anything heavier

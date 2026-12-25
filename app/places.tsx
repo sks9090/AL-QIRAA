@@ -160,12 +160,12 @@ export default function Places() {
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: colors.bg }}
-      contentContainerStyle={{ paddingTop: 4, paddingBottom: insets.bottom + 40 }}
+      contentContainerStyle={{ paddingTop: 4, paddingBottom: insets.bottom + 56 }}
       keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive"
       automaticallyAdjustKeyboardInsets>
-      <ScreenSub text="Find a masjid for prayer, or somewhere halal to eat — free, like everything in ALQIRAA." />
+      <ScreenSub text="Find a masjid for prayer, or somewhere halal to eat, wherever you are." />
 
-      <FadeIn delay={20} style={{ marginHorizontal: space.gutter, marginTop: space.md }}>
+      <FadeIn style={{ marginTop: space.md }}>
         <Segmented
           options={[
             { key: 'mosque' as const, label: 'Mosques' },
@@ -192,15 +192,15 @@ export default function Places() {
       </FadeIn>
 
       {/* Where to search from */}
-      <FadeIn delay={40}>
-        <Group style={{ marginTop: space.lg }}>
+      <FadeIn>
+        <Group style={{ marginTop: space.xl }}>
           <Pressable onPress={useMyLocation} disabled={locating}
             accessibilityRole="button" accessibilityLabel="Use my location"
             accessibilityState={{ disabled: locating, busy: locating }}
             style={({ pressed }) => [s.actionRow, pressed && { backgroundColor: colors.pressed },
               { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.separator }]}>
-            <View style={[s.actionIcon, { backgroundColor: colors.primarySoft }]}>
-              <Icon name="location.fill" size={18} color={colors.primary} weight="medium" />
+            <View style={[s.actionIcon, { backgroundColor: '#0B6B4F' }]}>
+              <Icon name="location.fill" size={21} color="#FFFFFF" weight="medium" />
             </View>
             <View style={{ flex: 1 }}>
               <Text maxFontSizeMultiplier={1.6} style={[s.actionTitle, { color: colors.text }]}>
@@ -215,8 +215,8 @@ export default function Places() {
               : <Icon name="chevron.right" size={12} color={colors.muted} weight="semibold" />}
           </Pressable>
           <View style={s.cityRow}>
-            <View style={[s.actionIcon, { backgroundColor: colors.primarySoft }]}>
-              <Icon name="magnifyingglass" size={18} color={colors.primary} weight="medium" />
+            <View style={[s.actionIcon, { backgroundColor: '#9A7B2D' }]}>
+              <Icon name="magnifyingglass" size={21} color="#FFFFFF" weight="medium" />
             </View>
             <TextInput value={cityQuery} onChangeText={setCityQuery}
               placeholder="Or search a city…" placeholderTextColor={colors.muted}
@@ -240,7 +240,7 @@ export default function Places() {
       </FadeIn>
 
       {/* Results */}
-      <FadeIn delay={60} style={{ marginTop: space.xl }}>
+      <FadeIn style={{ marginTop: space.xxl }}>
         {!centre && !loading ? (
           <EmptyState icon="mappin.and.ellipse"
             title="Where shall we look?"
@@ -276,16 +276,17 @@ export default function Places() {
                 {loading ? ' · updating…' : ''}
               </Text>
             )}
-            <Group style={{ marginTop: space.md }}>
+            <Group style={{ marginTop: space.lg }}>
               {places.map((place, i) => (
                 <View key={place.id} style={[s.placeRow,
                   i < places.length - 1 && {
                     borderBottomWidth: StyleSheet.hairlineWidth,
                     borderBottomColor: colors.separator,
                   }]}>
-                  <View style={[s.placeIcon, { backgroundColor: colors.primarySoft }]}>
+                  <View style={[s.placeIcon,
+                    { backgroundColor: kind === 'mosque' ? '#0B6B4F' : '#9A3412' }]}>
                     <Icon name={kind === 'mosque' ? 'building.columns.fill' : 'fork.knife'}
-                      size={20} color={colors.primary} weight="medium" />
+                      size={22} color="#FFFFFF" weight="medium" />
                   </View>
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <Text maxFontSizeMultiplier={1.6} numberOfLines={2}
@@ -335,45 +336,48 @@ export default function Places() {
 
 const s = StyleSheet.create({
   caption: {
-    paddingHorizontal: space.gutter, marginTop: 10,
+    paddingHorizontal: space.gutter, marginTop: 12,
     ...typeScale.footnote, lineHeight: 19,
   },
-  radiusRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: space.md },
+  radiusRow: {
+    flexDirection: 'row', alignItems: 'center', gap: 8,
+    paddingHorizontal: space.gutter, marginTop: space.lg,
+  },
   radiusLabel: { ...typeScale.subhead, fontWeight: '600' },
   centreLabel: { flex: 1, textAlign: 'right', ...typeScale.footnote },
   actionRow: {
-    flexDirection: 'row', alignItems: 'center', gap: 12,
-    paddingHorizontal: 16, paddingVertical: 13, minHeight: 62,
+    flexDirection: 'row', alignItems: 'center', gap: 14,
+    paddingHorizontal: 18, paddingVertical: 16, minHeight: 76,
   },
   actionIcon: {
-    width: 30, height: 30, borderRadius: 8,
+    width: 44, height: 44, borderRadius: 13,
     alignItems: 'center', justifyContent: 'center',
   },
-  actionTitle: { fontSize: 16, letterSpacing: -0.2 },
-  actionSub: { fontSize: 13, lineHeight: 18, marginTop: 2 },
+  actionTitle: { fontSize: 17, lineHeight: 22, fontWeight: '600', letterSpacing: -0.2 },
+  actionSub: { fontSize: 14, lineHeight: 19, marginTop: 2 },
   cityRow: {
-    flexDirection: 'row', alignItems: 'center', gap: 12,
-    paddingHorizontal: 16, paddingVertical: 10, minHeight: 62,
+    flexDirection: 'row', alignItems: 'center', gap: 14,
+    paddingHorizontal: 18, paddingVertical: 14, minHeight: 76,
   },
   cityInput: { flex: 1, fontSize: 16, paddingVertical: 10, minHeight: 44 },
   cityButton: {
-    minHeight: 44, minWidth: 76, borderRadius: radius.md,
+    minHeight: 48, minWidth: 84, borderRadius: radius.md,
     alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16,
   },
   cityButtonLabel: { fontSize: 15, fontWeight: '600' },
   placeRow: {
-    flexDirection: 'row', gap: 12, paddingHorizontal: 16, paddingVertical: 14,
+    flexDirection: 'row', gap: 14, paddingHorizontal: 18, paddingVertical: 18,
   },
   placeIcon: {
-    width: 38, height: 38, borderRadius: 10,
+    width: 46, height: 46, borderRadius: 14,
     alignItems: 'center', justifyContent: 'center',
   },
-  placeName: { fontSize: 16, fontWeight: '600', letterSpacing: -0.2, lineHeight: 21 },
-  placeSub: { fontSize: 13, lineHeight: 18, marginTop: 2 },
-  placeActions: { flexDirection: 'row', gap: 8, marginTop: 10 },
+  placeName: { fontSize: 17, fontWeight: '600', letterSpacing: -0.2, lineHeight: 22 },
+  placeSub: { fontSize: 14, lineHeight: 19, marginTop: 3 },
+  placeActions: { flexDirection: 'row', gap: 10, marginTop: 14 },
   smallButton: {
     flexDirection: 'row', alignItems: 'center', gap: 6,
-    minHeight: 40, borderRadius: radius.pill, paddingHorizontal: 14,
+    minHeight: 44, borderRadius: radius.pill, paddingHorizontal: 18,
   },
   smallButtonLabel: { fontSize: 14, fontWeight: '600' },
 });

@@ -192,8 +192,8 @@ export default function Practice() {
       }} />
       <ScrollView
         contentContainerStyle={{
-          paddingHorizontal: space.gutter, paddingTop: space.md,
-          paddingBottom: insets.bottom + space.xxxl, gap: space.lg,
+          paddingHorizontal: space.gutter, paddingTop: space.lg,
+          paddingBottom: insets.bottom + space.xxxl, gap: space.xl,
         }}
         showsVerticalScrollIndicator={false}>
 
@@ -278,11 +278,11 @@ export default function Practice() {
               </View>
 
               {!!ayah.translation && (
-                <Text style={{ color: colors.muted, ...type.subhead, lineHeight: 22, marginTop: space.md }}>
+                <Text style={{ color: colors.muted, ...type.subhead, lineHeight: 23, marginTop: space.lg }}>
                   {ayah.translation}
                 </Text>
               )}
-              <Text style={{ color: colors.muted, ...type.footnote, marginTop: space.sm }}>
+              <Text style={{ color: colors.muted, ...type.footnote, lineHeight: 19, marginTop: space.md }}>
                 Tap a word after listening back: once for “good”, again
                 for “stumbled”, again to clear.
                 {summary.total > 0 && (summary.complete
@@ -320,7 +320,7 @@ export default function Practice() {
                     : myUri ? 'Record again' : 'Record'}
                 </Text>
               </PressScale>
-              <Text style={{ color: colors.muted, ...type.footnote, marginTop: space.sm }}>
+              <Text style={{ color: colors.muted, ...type.footnote, lineHeight: 19, marginTop: space.md }}>
                 Your recording stays on this phone and is replaced when
                 you record again or move to another ayah.
               </Text>
@@ -349,7 +349,7 @@ export default function Practice() {
                 </PressScale>
               </View>
               {!myUri && (
-                <Text style={{ color: colors.muted, ...type.footnote, marginTop: space.sm }}>
+                <Text style={{ color: colors.muted, ...type.footnote, lineHeight: 19, marginTop: space.md }}>
                   Record yourself above, then play both back and mark
                   the words you stumbled on.
                 </Text>
@@ -373,37 +373,37 @@ export default function Practice() {
 
 const s = StyleSheet.create({
   honest: {
-    flexDirection: 'row', gap: space.sm, alignItems: 'flex-start',
-    borderRadius: radius.card, padding: space.md,
+    flexDirection: 'row', gap: space.md, alignItems: 'flex-start',
+    borderRadius: radius.card, padding: space.lg,
   },
   card: {
     borderRadius: radius.card, borderWidth: StyleSheet.hairlineWidth,
-    padding: space.lg,
+    padding: space.xl,
   },
-  cardHead: { flexDirection: 'row', alignItems: 'center', marginBottom: space.md },
+  cardHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginBottom: space.lg },
   cardTitle: {
     ...type.footnote, fontWeight: '600', letterSpacing: 0.6,
     textTransform: 'uppercase',
   },
   navBtn: {
-    width: 36, height: 36, borderRadius: 18,
+    width: 44, height: 44, borderRadius: 22,
     alignItems: 'center', justifyContent: 'center',
   },
-  words: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: space.sm },
+  words: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: space.md },
   word: {
-    borderWidth: 1, borderRadius: radius.md,
-    paddingHorizontal: space.md, paddingVertical: 2,
-    alignItems: 'center', gap: 2, minHeight: 52, justifyContent: 'center',
+    borderWidth: 1, borderRadius: radius.lg,
+    paddingHorizontal: space.lg, paddingVertical: space.xs,
+    alignItems: 'center', gap: space.xs, minHeight: 56, justifyContent: 'center',
   },
   bigBtn: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-    gap: space.sm, borderRadius: radius.card, minHeight: 56,
-    paddingHorizontal: space.lg, marginTop: space.sm,
+    gap: space.sm, borderRadius: radius.card, minHeight: 60,
+    paddingHorizontal: space.lg, marginTop: space.md,
   },
-  compareRow: { flexDirection: 'row', gap: space.sm, marginTop: space.sm },
+  compareRow: { flexDirection: 'row', gap: space.md, marginTop: space.md },
   compareBtn: {
     flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-    gap: space.sm, borderRadius: radius.card, minHeight: 52,
+    gap: space.sm, borderRadius: radius.card, minHeight: 56,
     paddingHorizontal: space.md,
   },
 });

@@ -1,17 +1,29 @@
 import React, { memo, useCallback, useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import AsyncStorage from '../../src/storage';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ADHKAR_CATEGORIES, AdhkarCategory } from '../../src/adhkar';
 import { useStore } from '../../src/store';
-import { space, type } from '../../src/theme';
-import { AnimatedProgress, FadeIn, Group, Header, Icon, Row, SectionHeader } from '../../src/ui';
+import { radius, space, type } from '../../src/theme';
+import {
+  FadeIn, Group, Header, Icon, PressScale, SectionHeader,
+  type ThemeColors,
+} from '../../src/ui';
 
 const STORAGE_KEY = 'alqiraa:adhkar:v1';
 const todayKey = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+/** Warm tile per category — one recognisable colour each, white
+ *  glyph on top in both themes (the shared Row tile tints its icon
+ *  with onPrimary, which goes near-black in dark mode). */
+const TILE: Record<string, string> = {
+  morning: '#B45309', evening: '#14532D', 'after-prayer': '#0B6B4F',
+  sleep: '#24425C', waking: '#9A7B2D', home: '#9A3412',
+  masjid: '#0E7490', travel: '#5B4A8A', food: '#9D2C4A',
 };
 
 /** Stored counts are user-device data: never trust their shape. */
@@ -26,21 +38,40 @@ const sanitiseCounts = (raw: unknown): Record<string, number> => {
   return out;
 };
 
-/** Memoised so a counts refresh re-renders only rows whose done
- *  count actually changed (an inline onPress arrow per row used to
- *  defeat Row's memo on every focus). */
-const CategoryRow = memo(function CategoryRow({ cat, done, last, onOpen }: {
-  cat: AdhkarCategory; done: number; last: boolean; onOpen: (id: string) => void;
+/** Memoised, colours passed in: a counts refresh re-renders only
+ *  rows whose done count actually changed. */
+const CategoryRow = memo(function CategoryRow({ cat, done, last, colors, onOpen }: {
+  cat: AdhkarCategory; done: number; last: boolean;
+  colors: ThemeColors; onOpen: (id: string) => void;
 }) {
   const complete = done === cat.items.length;
   const onPress = useCallback(() => onOpen(cat.id), [onOpen, cat.id]);
+  const subtitle = complete
+    ? 'Done for today — may Allah accept it'
+    : done > 0
+      ? `${cat.subtitle} · ${done} of ${cat.items.length} done`
+      : cat.subtitle;
   return (
-    <Row icon={cat.icon} title={cat.title}
-      subtitle={done > 0 && !complete
-        ? `${cat.subtitle} · ${done} of ${cat.items.length} done`
-        : cat.subtitle}
-      value={complete ? 'Done' : `${cat.items.length}`}
-      last={last} onPress={onPress} />
+    <Pressable onPress={onPress} accessibilityRole="button"
+      accessibilityLabel={`${cat.title}, ${subtitle}`}
+      style={({ pressed }) => [s.row, pressed && { backgroundColor: colors.pressed },
+        !last && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.separator }]}>
+      <View style={[s.tile, { backgroundColor: TILE[cat.id] ?? colors.primary }]}>
+        <Icon name={cat.icon} size={21} color="#FFFFFF" weight="medium" />
+      </View>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text maxFontSizeMultiplier={1.6} style={[s.rowTitle, { color: colors.text }]} numberOfLines={1}>
+          {cat.title}
+        </Text>
+        <Text maxFontSizeMultiplier={1.6} style={[s.rowSub, { color: colors.muted }]} numberOfLines={2}>
+          {subtitle}
+        </Text>
+      </View>
+      {complete
+        ? <Icon name="checkmark.circle.fill" size={22} color={colors.primary} />
+        : <Text style={[s.rowValue, { color: colors.muted }]}>{cat.items.length}</Text>}
+      <Icon name="chevron.right" size={13} color={colors.muted} weight="semibold" />
+    </Pressable>
   );
 });
 
@@ -79,6 +110,7 @@ export default function Adhkar() {
   const suggested = ADHKAR_CATEGORIES.find(c => c.id === period)
     ?? ADHKAR_CATEGORIES[0];
   const suggestedDone = doneIn(suggested);
+  const suggestedComplete = suggestedDone === suggested.items.length;
   const totalDone = ADHKAR_CATEGORIES.reduce((n, c) => n + doneIn(c), 0);
   const totalItems = ADHKAR_CATEGORIES.reduce((n, c) => n + c.items.length, 0);
   // The suggested set already leads the screen; listing it again
@@ -91,70 +123,126 @@ export default function Adhkar() {
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: colors.bg }}
-      contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: 40 }}>
+      contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: 56 }}>
       <Header title="Adhkar"
         sub={totalDone > 0
-          ? `${totalDone} of ${totalItems} remembrances completed today`
-          : 'Remembrances and duas for every occasion'} />
-      <FadeIn delay={30}>
+          ? `${totalDone} of ${totalItems} remembrances done today — keep going, gently`
+          : period === 'morning'
+            ? 'Begin the day remembering Allah'
+            : period === 'evening'
+              ? 'Close the day remembering Allah'
+              : 'End the night remembering Allah'} />
+      <FadeIn>
         <SectionHeader title={period === 'morning' ? 'For this morning'
           : period === 'evening' ? 'For this evening' : 'For tonight'} />
-        <Group>
-          <Row icon={suggested.icon} title={suggested.title}
-            subtitle={suggested.subtitle}
-            value={suggestedDone === suggested.items.length
-              ? 'Done' : `${suggestedDone}/${suggested.items.length}`}
-            onPress={openSuggested} />
-          <View style={s.suggestedProgress} accessible accessibilityRole="progressbar"
-            accessibilityLabel={`${suggested.title}, ${suggestedDone} of ${suggested.items.length} completed`}
-            accessibilityValue={{ min: 0, max: suggested.items.length, now: suggestedDone }}>
-            <AnimatedProgress
-              pct={suggested.items.length ? suggestedDone / suggested.items.length : 0}
-              height={5} />
-            <Text maxFontSizeMultiplier={1.6} style={[s.suggestedCaption, { color: colors.muted }]}>
-              {suggestedDone === suggested.items.length
-                ? 'Complete for today — may Allah accept it'
-                : suggestedDone > 0
-                  ? 'Keep going — counts are saved for today'
-                  : 'Tap to begin, then tap each card to count'}
-            </Text>
+        {/* The one saturated surface on this screen: the set that
+            belongs to this part of the day, in its own colour. */}
+        <PressScale onPress={openSuggested}
+          accessibilityLabel={`${suggested.title}, ${suggestedDone} of ${suggested.items.length} completed`}
+          style={[s.hero, { backgroundColor: TILE[suggested.id] ?? colors.primary }]}>
+          <View style={s.heroTop}>
+            <View style={s.heroTile}>
+              <Icon name={suggested.icon} size={26} color="#FFFFFF" weight="medium" />
+            </View>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text maxFontSizeMultiplier={1.4} style={s.heroTitle} numberOfLines={1}>
+                {suggested.title}
+              </Text>
+              <Text maxFontSizeMultiplier={1.6} style={s.heroSub} numberOfLines={2}>
+                {suggested.subtitle}
+              </Text>
+            </View>
+            {suggestedComplete
+              ? <Icon name="checkmark.circle.fill" size={26} color="#FFFFFF" />
+              : <Text style={s.heroCount}>{suggestedDone}/{suggested.items.length}</Text>}
           </View>
-        </Group>
+          <View accessible accessibilityRole="progressbar"
+            accessibilityLabel={`${suggested.title}, ${suggestedDone} of ${suggested.items.length} completed`}
+            accessibilityValue={{ min: 0, max: suggested.items.length, now: suggestedDone }}
+            style={s.heroTrack}>
+            <View style={[s.heroFill, {
+              width: `${suggested.items.length ? (suggestedDone / suggested.items.length) * 100 : 0}%`,
+            }]} />
+          </View>
+          <Text maxFontSizeMultiplier={1.6} style={s.heroCaption}>
+            {suggestedComplete
+              ? 'Complete for today — may Allah accept it'
+              : suggestedDone > 0
+                ? 'You are on your way — counts are saved for today'
+                : 'Tap to begin, then tap each card to count'}
+          </Text>
+        </PressScale>
 
-        <SectionHeader title="Categories" />
+        <SectionHeader title="Every occasion" />
         <Group>
           {rest.map((cat, i) => (
-            <CategoryRow key={cat.id} cat={cat} done={doneIn(cat)}
+            <CategoryRow key={cat.id} cat={cat} done={doneIn(cat)} colors={colors}
               last={i === rest.length - 1} onOpen={open} />
           ))}
         </Group>
 
         <SectionHeader title="Counter" />
         <Group>
-          <Row icon="circle.dotted" title="Tasbih"
-            subtitle="Digital dhikr counter with rounds and targets" last
-            onPress={openTasbih} />
+          <Pressable onPress={openTasbih} accessibilityRole="button"
+            accessibilityLabel="Tasbih, digital dhikr counter with rounds and targets"
+            style={({ pressed }) => [s.row, pressed && { backgroundColor: colors.pressed }]}>
+            <View style={[s.tile, { backgroundColor: '#0B6B4F' }]}>
+              <Icon name="circle.dotted" size={21} color="#FFFFFF" weight="medium" />
+            </View>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text maxFontSizeMultiplier={1.6} style={[s.rowTitle, { color: colors.text }]}>
+                Tasbih
+              </Text>
+              <Text maxFontSizeMultiplier={1.6} style={[s.rowSub, { color: colors.muted }]}>
+                Count SubhanAllah, Alhamdulillah and more, round by round
+              </Text>
+            </View>
+            <Icon name="chevron.right" size={13} color={colors.muted} weight="semibold" />
+          </Pressable>
         </Group>
 
-        <View style={s.noteRow}>
-          <Icon name="book.closed.fill" size={14} color={colors.muted} />
-          <Text maxFontSizeMultiplier={1.6} style={[s.note, { color: colors.muted }]}>
-            Counts reset each day. Sources are shown with every remembrance.
-          </Text>
-        </View>
+        <Text maxFontSizeMultiplier={1.6} style={[s.note, { color: colors.muted }]}>
+          Counts reset each day, and every remembrance shows its source.
+        </Text>
       </FadeIn>
     </ScrollView>
   );
 }
 
 const s = StyleSheet.create({
-  suggestedProgress: {
-    paddingHorizontal: space.lg, paddingBottom: space.lg, paddingTop: 2, gap: space.sm,
+  hero: {
+    marginHorizontal: space.gutter, borderRadius: radius.xl,
+    padding: 22, gap: 14,
   },
-  suggestedCaption: { ...type.footnote },
-  noteRow: {
-    flexDirection: 'row', alignItems: 'flex-start', gap: space.sm,
-    paddingHorizontal: space.gutter, marginTop: space.lg,
+  heroTop: { flexDirection: 'row', alignItems: 'center', gap: space.lg },
+  heroTile: {
+    width: 52, height: 52, borderRadius: 16, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: 'rgba(255,255,255,0.18)',
   },
-  note: { ...type.footnote, flex: 1 },
+  heroTitle: { fontSize: 21, lineHeight: 26, fontWeight: '700', letterSpacing: -0.3, color: '#FFFFFF' },
+  heroSub: { fontSize: 14, lineHeight: 19, marginTop: 2, color: 'rgba(255,255,255,0.85)' },
+  heroCount: {
+    fontSize: 17, fontWeight: '700', color: '#FFFFFF', fontVariant: ['tabular-nums'],
+  },
+  heroTrack: {
+    height: 6, borderRadius: 3, overflow: 'hidden',
+    backgroundColor: 'rgba(255,255,255,0.28)',
+  },
+  heroFill: { height: 6, borderRadius: 3, backgroundColor: '#FFFFFF' },
+  heroCaption: { ...type.footnote, color: 'rgba(255,255,255,0.9)' },
+  row: {
+    flexDirection: 'row', alignItems: 'center', gap: 14,
+    paddingHorizontal: 18, paddingVertical: 16, minHeight: 76,
+  },
+  tile: {
+    width: 44, height: 44, borderRadius: 13,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  rowTitle: { fontSize: 17, lineHeight: 22, fontWeight: '600', letterSpacing: -0.2 },
+  rowSub: { fontSize: 14, lineHeight: 19, marginTop: 2 },
+  rowValue: { fontSize: 15, fontVariant: ['tabular-nums'] },
+  note: {
+    ...type.footnote, lineHeight: 19,
+    paddingHorizontal: space.gutter, marginTop: space.xl,
+  },
 });

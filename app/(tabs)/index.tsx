@@ -434,7 +434,7 @@ export default function Home() {
           onPress={() => router.push('/ask')} />
       </Group>
 
-      <SectionHeader title="Voices you love" action="All 46" onAction={() => router.push('/more')} />
+      <SectionHeader title="Voices you love" action="All 46" onAction={() => router.push('/reciters')} />
       <ScrollView horizontal showsHorizontalScrollIndicator={false}
         contentContainerStyle={s.voiceRail}>
         {[...RECITERS].sort((a, b) => Number(!!b.photo) - Number(!!a.photo)).slice(0, 12).map(r => {
@@ -445,7 +445,7 @@ export default function Home() {
               onPress={() => { update({ reciter: r.id }); router.push(`/now-playing?surah=${lastRead?.surah ?? 1}&ayah=${lastRead?.ayah ?? 1}`); }}
               style={s.voiceItem}>
               <View style={[s.voiceRing, active && { borderColor: colors.primary, borderWidth: 2.5 }]}>
-                <ReciterAvatar label={r.label} arabic={r.arabic} photo={r.photo} size={62} />
+                <ReciterAvatar label={r.label} arabic={r.arabic} photo={r.photo} size={72} />
               </View>
               <Text maxFontSizeMultiplier={1.3} numberOfLines={2}
                 style={[s.voiceName, { color: active ? colors.primary : colors.text }]}>{r.label}</Text>
@@ -608,8 +608,8 @@ const s = StyleSheet.create({
   topSub: { ...type.subhead, marginTop: 2 },
   warmth: { ...type.subhead, fontWeight: '600', marginTop: space.sm },
   voiceRail: { paddingHorizontal: space.gutter, gap: space.lg, paddingBottom: space.xs },
-  voiceItem: { width: 76, alignItems: 'center', gap: 5 },
-  voiceRing: { borderRadius: 36, borderWidth: 2, borderColor: 'transparent', padding: 2 },
+  voiceItem: { width: 86, alignItems: 'center', gap: 5 },
+  voiceRing: { borderRadius: 42, borderWidth: 2, borderColor: 'transparent', padding: 2 },
   voiceName: { ...type.caption, textAlign: 'center', fontWeight: '600', minHeight: 28 },
   voiceStyle: { ...type.caption, textAlign: 'center' },
   logoBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
