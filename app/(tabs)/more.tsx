@@ -5,7 +5,11 @@ import {
 import { useRouter } from 'expo-router';
 import Constants from 'expo-constants';
 import * as Location from 'expo-location';
-import { claimAudio, killPlayer, tunePlayer } from '../../src/playback';
+import {
+  activateLockScreen, claimAudio, deactivateLockScreen, ensurePlaybackAudioMode,
+  forgetAudioClaims, killPlayer, nextAudioOwner, RECITATION_PLAYER_OPTIONS,
+  tunePlayer,
+} from '../../src/playback';
 import { withTimeout } from '../../src/net';
 import * as StoreReview from 'expo-store-review';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -178,9 +182,12 @@ export default function More() {
   const [clearing, setClearing] = useState(false);
   const [previewingReciter, setPreviewingReciter] = useState<string | null>(null);
   const previewPlayerRef = useRef<AudioPlayer | null>(null);
+  const previewOwnerRef = useRef(nextAudioOwner('preview-more'));
   const stopPreview = useCallback(() => {
-    try { previewPlayerRef.current?.pause(); previewPlayerRef.current?.remove(); } catch { /* noop */ }
+    deactivateLockScreen(previewPlayerRef.current);
+    killPlayer(previewPlayerRef.current);
     previewPlayerRef.current = null;
+    forgetAudioClaims({ owner: previewOwnerRef.current });
     setPreviewingReciter(null);
   }, []);
   useEffect(() => stopPreview, [stopPreview]);
@@ -188,11 +195,26 @@ export default function More() {
     if (previewingReciter === id) { stopPreview(); return; }
     stopPreview();
     try {
-      const player = tunePlayer(createAudioPlayer({ uri: audioUrl(id, 1) }));
+      ensurePlaybackAudioMode(true).catch(() => {});
+      const player = tunePlayer(createAudioPlayer(
+        { uri: audioUrl(id, 1) }, RECITATION_PLAYER_OPTIONS));
       previewPlayerRef.current = player;
       setPreviewingReciter(id);
-      claimAudio(() => killPlayer(player));
+      player.addListener('playbackStatusUpdate', (status: any) => {
+        if (previewPlayerRef.current !== player) return;
+        if (status.didJustFinish || status.error) stopPreview();
+      });
+      claimAudio(() => {
+        deactivateLockScreen(player); killPlayer(player);
+        if (previewPlayerRef.current === player) stopPreview();
+      }, { owner: previewOwnerRef.current, player });
       player.play();
+      activateLockScreen(player, {
+        title: 'Al-Fatiha · Ayah 1',
+        artist: findReciter(id)?.label ?? 'ALQIRAA',
+        albumTitle: 'ALQIRAA',
+        artworkUrl: findReciter(id)?.photo,
+      });
       setTimeout(() => { if (previewPlayerRef.current === player) stopPreview(); }, 30000);
     } catch { setPreviewingReciter(null); }
   }, [previewingReciter, stopPreview]);

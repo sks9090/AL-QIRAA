@@ -9,7 +9,11 @@ import { useRouter } from 'expo-router';
 import * as Location from 'expo-location';
 import * as Notifications from 'expo-notifications';
 import { createAudioPlayer, type AudioPlayer } from 'expo-audio';
-import { claimAudio, killPlayer, tunePlayer } from './playback';
+import {
+  activateLockScreen, claimAudio, deactivateLockScreen, ensurePlaybackAudioMode,
+  forgetAudioClaims, killPlayer, nextAudioOwner, RECITATION_PLAYER_OPTIONS,
+  tunePlayer,
+} from './playback';
 import { audioUrl } from './api';
 import { withTimeout } from './net';
 import { markWhatsNewSeen, openAppSettings } from './firstrun';
@@ -200,10 +204,12 @@ export function Onboarding({ enabled = true }: { enabled?: boolean }) {
   }, [settings.useLocation, settings.latitude, settings.longitude,
     settings.city, settings.country, settings.notifications]);
 
+  const previewOwnerRef = useRef(nextAudioOwner('preview-onboarding'));
   const stopPreview = useCallback(() => {
-    try { playerRef.current?.pause(); } catch { /* already gone */ }
-    try { playerRef.current?.remove(); } catch { /* already gone */ }
+    deactivateLockScreen(playerRef.current);
+    killPlayer(playerRef.current);
     playerRef.current = null;
+    forgetAudioClaims({ owner: previewOwnerRef.current });
     setPlayingReciter(null);
   }, []);
   useEffect(() => stopPreview, [stopPreview]);
@@ -224,7 +230,9 @@ export function Onboarding({ enabled = true }: { enabled?: boolean }) {
     stopPreview();
     try {
       // Al-Fatiha, ayah 1 — a few seconds is enough to recognise a voice.
-      const player = tunePlayer(createAudioPlayer({ uri: audioUrl(reciterId, 1) }));
+      ensurePlaybackAudioMode(true).catch(() => {});
+      const player = tunePlayer(createAudioPlayer(
+        { uri: audioUrl(reciterId, 1) }, RECITATION_PLAYER_OPTIONS));
       playerRef.current = player;
       setPlayingReciter(reciterId);
       player.addListener('playbackStatusUpdate', (status: { didJustFinish?: boolean; error?: string | null }) => {
@@ -239,8 +247,17 @@ export function Onboarding({ enabled = true }: { enabled?: boolean }) {
       setTimeout(() => {
         if (playerRef.current === player) stopPreview();
       }, 30000);
-      claimAudio(() => killPlayer(player));
+      claimAudio(() => {
+        deactivateLockScreen(player); killPlayer(player);
+        if (playerRef.current === player) stopPreview();
+      }, { owner: previewOwnerRef.current, player });
       player.play();
+      activateLockScreen(player, {
+        title: 'Al-Fatiha · Ayah 1',
+        artist: findReciter(reciterId)?.label ?? 'ALQIRAA',
+        albumTitle: 'ALQIRAA',
+        artworkUrl: findReciter(reciterId)?.photo,
+      });
     } catch {
       setPlayingReciter(null);
     }

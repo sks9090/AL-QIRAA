@@ -6,7 +6,11 @@ import {
   AudioPlayer, createAudioPlayer, RecordingPresets, requestRecordingPermissionsAsync,
   setAudioModeAsync, useAudioRecorder, useAudioRecorderState,
 } from 'expo-audio';
-import { claimAudio, killPlayer, tunePlayer } from '../src/playback';
+import {
+  activateLockScreen, claimAudio, deactivateLockScreen, ensurePlaybackAudioMode,
+  forgetAudioClaims, killPlayer, nextAudioOwner, RECITATION_PLAYER_OPTIONS,
+  tunePlayer,
+} from '../src/playback';
 import { audioUrl, Ayah, fetchSurah, SurahMeta } from '../src/api';
 import {
   formatClock, normalizeArabicWord, SelfMark, selfCheckSummary, splitWords,
@@ -48,6 +52,7 @@ export default function Practice() {
 
   const reciterRef = useRef<AudioPlayer | null>(null);
   const mineRef = useRef<AudioPlayer | null>(null);
+  const ownerRef = useRef(nextAudioOwner('practice'));
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
   const recorderState = useAudioRecorderState(recorder);
   const recording = recorderState.isRecording;
@@ -87,15 +92,26 @@ export default function Practice() {
   }, [ayahNo, words.length]);
 
   useEffect(() => () => {
-    reciterRef.current?.remove();
-    mineRef.current?.remove();
+    deactivateLockScreen(reciterRef.current);
+    deactivateLockScreen(mineRef.current);
+    killPlayer(reciterRef.current);
+    killPlayer(mineRef.current);
+    forgetAudioClaims({ owner: ownerRef.current });
     if (recorder.isRecording) recorder.stop().catch(() => {});
   }, [recorder]);
 
   function stopPlayers() {
-    try { reciterRef.current?.pause(); } catch { /* noop */ }
-    try { mineRef.current?.pause(); } catch { /* noop */ }
-    setReciterPlaying(false); setMinePlaying(false);
+    // Remove, don't just pause: a paused-but-claimed player keeps
+    // the audio session (and a stale Now Playing) alive.
+    deactivateLockScreen(reciterRef.current);
+    deactivateLockScreen(mineRef.current);
+    killPlayer(reciterRef.current);
+    killPlayer(mineRef.current);
+    reciterRef.current = null;
+    mineRef.current = null;
+    forgetAudioClaims({ owner: ownerRef.current });
+    if (recorder.isRecording) recorder.stop().catch(() => {});
+    setReciterPlaying(false); setMinePlaying(false); setFollowWord(null);
   }
 
   const playReciter = useCallback(() => {
@@ -103,15 +119,14 @@ export default function Practice() {
     if (reciterPlaying) { stopPlayers(); return; }
     stopPlayers();
     setNotice(null);
-    setAudioModeAsync({ playsInSilentMode: true, allowsRecording: false })
-      .catch(() => {});
-    reciterRef.current?.remove();
-    const player = tunePlayer(createAudioPlayer({ uri: audioUrl(settings.reciter, ayah.number) }));
+    ensurePlaybackAudioMode(true).catch(() => {});
+    const player = tunePlayer(createAudioPlayer(
+      { uri: audioUrl(settings.reciter, ayah.number) }, RECITATION_PLAYER_OPTIONS));
     reciterRef.current = player;
     player.addListener('playbackStatusUpdate', (status: any) => {
       if (reciterRef.current !== player) return;
       if (status.error) {
-        setReciterPlaying(false); setFollowWord(null);
+        stopPlayers();
         setNotice('The recitation could not load — you may be offline.');
         return;
       }
@@ -122,12 +137,21 @@ export default function Practice() {
           Math.floor((status.currentTime / status.duration) * words.length));
         setFollowWord(idx);
       }
-      if (status.didJustFinish) { setReciterPlaying(false); setFollowWord(null); }
+      if (status.didJustFinish) stopPlayers();
     });
-    claimAudio(() => killPlayer(player));
+    claimAudio(() => {
+      deactivateLockScreen(player); killPlayer(player);
+      if (reciterRef.current === player) stopPlayers();
+    }, { owner: ownerRef.current, player });
     player.play();
+    activateLockScreen(player, {
+      title: `Surah ${surahNo} · Ayah ${ayahNo}`,
+      artist: findReciter(settings.reciter)?.label ?? 'ALQIRAA',
+      albumTitle: 'ALQIRAA Practice',
+      artworkUrl: findReciter(settings.reciter)?.photo,
+    });
     setReciterPlaying(true);
-  }, [ayah, reciterPlaying, settings.reciter, words.length]);
+  }, [ayah, ayahNo, reciterPlaying, settings.reciter, surahNo, words.length]);
 
   const toggleRecord = useCallback(async () => {
     setNotice(null);
@@ -152,6 +176,12 @@ export default function Practice() {
     try {
       await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: true });
       await recorder.prepareToRecordAsync();
+      // Recording is audio too: claim it so background recitation
+      // stops instead of bleeding into the take, and a later claim
+      // stops the recording rather than overlapping it.
+      claimAudio(() => {
+        if (recorder.isRecording) recorder.stop().catch(() => {});
+      }, { owner: ownerRef.current });
       recorder.record();
       haptic('light');
     } catch {
@@ -163,19 +193,25 @@ export default function Practice() {
     if (!myUri) return;
     if (minePlaying) { stopPlayers(); return; }
     stopPlayers();
-    setAudioModeAsync({ playsInSilentMode: true, allowsRecording: false })
-      .catch(() => {});
-    mineRef.current?.remove();
-    const player = tunePlayer(createAudioPlayer({ uri: myUri }));
+    ensurePlaybackAudioMode(true).catch(() => {});
+    const player = tunePlayer(createAudioPlayer({ uri: myUri }, RECITATION_PLAYER_OPTIONS));
     mineRef.current = player;
     player.addListener('playbackStatusUpdate', (status: any) => {
       if (mineRef.current !== player) return;
-      if (status.didJustFinish || status.error) setMinePlaying(false);
+      if (status.didJustFinish || status.error) stopPlayers();
     });
-    claimAudio(() => killPlayer(player));
+    claimAudio(() => {
+      deactivateLockScreen(player); killPlayer(player);
+      if (mineRef.current === player) stopPlayers();
+    }, { owner: ownerRef.current, player });
     player.play();
+    activateLockScreen(player, {
+      title: 'Your recording',
+      artist: `Surah ${surahNo} · Ayah ${ayahNo}`,
+      albumTitle: 'ALQIRAA Practice',
+    });
     setMinePlaying(true);
-  }, [myUri, minePlaying]);
+  }, [ayahNo, minePlaying, myUri, surahNo]);
 
   const cycleMark = (i: number) => {
     haptic('selection');

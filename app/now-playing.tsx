@@ -5,12 +5,14 @@ import {
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
-import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
+import { createAudioPlayer, type AudioMetadata, type AudioPlayer } from 'expo-audio';
 import Slider from '@react-native-community/slider';
 import {
-  claimAudio, EARLY_SWAP_SEC, getPlayerSession, isPlayerReady, IS_REAL_BUILD,
-  killPlayer, PRELOAD_DEPTH, RECITATION_PLAYER_OPTIONS, setMiniPlayer,
-  setPlayerSession, SWAP_ARM_SEC, TAIL_OVERLAP_MS, tunePlayer,
+  activateLockScreen, claimAudio, deactivateLockScreen, EARLY_SWAP_SEC,
+  ensurePlaybackAudioMode, forgetAudioClaims, getPlayerSession, hasAudioClaim,
+  isPlayerReady, killPlayer, nextAudioOwner, PRELOAD_DEPTH,
+  RECITATION_PLAYER_OPTIONS, setMiniPlayer, setPlayerSession, SWAP_ARM_SEC,
+  TAIL_OVERLAP_MS, tunePlayer,
 } from '../src/playback';
 import AsyncStorage from '../src/storage';
 import Svg, { Circle, Defs, LinearGradient as SvgGradient, Mask, Path, Rect, Stop } from 'react-native-svg';
@@ -212,7 +214,28 @@ function NowPlayingScreen({ params }: {
     return first && wanted >= itemFrom(first) && wanted <= itemTo(first)
       ? wanted : (first ? itemFrom(first) : 1);
   });
+  // `playing` mirrors intentRef and nothing else. Intent is the
+  // single source of truth for the play/pause icon: status callbacks
+  // report playing=false while an ayah is merely buffering/waiting
+  // (every ayah swap on iOS), so deriving the icon from them — or
+  // swapping in a spinner while buffering — flickers play/pause at
+  // every boundary. Native state only reconciles intent when it
+  // unambiguously disagrees for a sustained period (lock-screen /
+  // control-centre pause or resume, an interruption), see
+  // reconcileNative below.
   const [playing, setPlaying] = useState(false);
+  const intentRef = useRef(false);
+  const ownerRef = useRef(nextAudioOwner('now-playing'));
+  const lastIntentChangeRef = useRef(0);
+  const externalPausedSinceRef = useRef(0);
+  const lockMetadataRef = useRef<AudioMetadata | null>(null);
+  const lockLiveForRef = useRef<AudioPlayer | null>(null);
+  const lockReassertTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const tickerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const lastStartRef = useRef(0);
+  const publishMiniRef = useRef<(isPlaying: boolean) => void>(() => {});
+  const togglePlayRef = useRef<() => void>(() => {});
+  const stopPlayerRef = useRef<() => void>(() => {});
   const [buffering, setBuffering] = useState(false);
   const [finished, setFinished] = useState(false);
   const [repeat, setRepeat] = useState(false);
@@ -224,7 +247,12 @@ function NowPlayingScreen({ params }: {
   const [progress, setProgress] = useState({ current: 0, duration: 0 });
   const [scrub, setScrub] = useState<number | null>(null);
   const minimizedRef = useRef(false);
-  const durationsRef = useRef<number[]>([]);
+  const leftRef = useRef(false);
+  // One duration per ayah, keyed by queue position. This used to
+  // push on every 100ms status tick, so the average (and therefore
+  // the elapsed/total clock) drifted as ticks accumulated and the
+  // displayed time could stall or run backwards.
+  const durationsRef = useRef<Map<string, number>>(new Map());
 
   const item = queue[itemIndex];
   const totalAyahs = queue.reduce((sum, q) => sum + itemAyahCount(q), 0);
@@ -246,7 +274,10 @@ function NowPlayingScreen({ params }: {
   const retryRef = useRef<{ key: string; count: number }>({ key: '', count: 0 });
   const stateRef = useRef({ itemIndex, ayah, repeat, queue, reciterId: reciter.id });
   stateRef.current = { itemIndex, ayah, repeat, queue, reciterId: reciter.id };
-  const startAtRef = useRef<(i: number, a: number, overlap?: boolean) => void>(() => {});
+  const startAtRef = useRef<
+    (i: number, a: number, overlap?: boolean, startPaused?: boolean) => void>(() => {});
+  const continueNextRef = useRef(true);
+  continueNextRef.current = continueNext;
 
   const killRetiring = useCallback(() => {
     retiringRef.current.forEach(pl => killPlayer(pl));
@@ -256,6 +287,186 @@ function NowPlayingScreen({ params }: {
     if (swapTimerRef.current) { clearTimeout(swapTimerRef.current); swapTimerRef.current = null; }
     swapArmedForRef.current = null;
   }, []);
+  /** Lock-screen / control-centre metadata for one ayah. Title stays
+   *  the surah (stable across ayahs), ayah rides in the album line,
+   *  and the reciter portrait is the artwork. */
+  const lockMetadataFor = useCallback((
+    target: MixItem, ayahNo: number, reciterId: string,
+  ): AudioMetadata => {
+    const rec = findReciter(reciterId);
+    return {
+      title: target.name,
+      artist: rec?.label ?? 'ALQIRAA',
+      albumTitle: `${mix?.title ?? 'ALQIRAA'} · Ayah ${ayahNo}`,
+      artworkUrl: rec?.photo,
+    };
+  }, [mix?.title]);
+
+  /** The ONLY writer of playing state. Keeps the ref, the icon, the
+   *  live session and (while minimised) the mini-player in step. */
+  const setIntent = useCallback((next: boolean) => {
+    intentRef.current = next;
+    lastIntentChangeRef.current = Date.now();
+    externalPausedSinceRef.current = 0;
+    setPlaying(next);
+    const sess = getPlayerSession();
+    if (sess && sess.player === playerRef.current) sess.playing = next;
+    if (minimizedRef.current) publishMiniRef.current(next);
+  }, []);
+
+  /** Merge a progress reading without ever letting a stale tick move
+   *  the clock backwards inside one ayah. */
+  const progressKeyRef = useRef('');
+  const applyProgress = useCallback((
+    key: string, current: number, duration: number, force = false,
+  ) => {
+    if (!Number.isFinite(current)) return;
+    const sameAyah = progressKeyRef.current === key;
+    progressKeyRef.current = key;
+    setProgress(prev => {
+      const nextDuration = duration > 0 ? duration : (sameAyah ? prev.duration : 0);
+      let nextCurrent = Math.max(0, current);
+      if (!force && sameAyah && intentRef.current
+        && nextCurrent < prev.current - 0.75) {
+        nextCurrent = prev.current; // stale/out-of-order tick
+      }
+      if (nextDuration > 0) nextCurrent = Math.min(nextCurrent, nextDuration);
+      if (sameAyah && Math.abs(nextCurrent - prev.current) < 0.04
+        && nextDuration === prev.duration) return prev;
+      return { current: nextCurrent, duration: nextDuration };
+    });
+  }, []);
+
+  /**
+   * Reconcile intent with native state — but only on unambiguous,
+   * sustained disagreement. Buffering/waiting/not-loaded never count
+   * (that was the flicker); a loaded player reporting the paused
+   * time-control status for 600ms+ while intent is playing means
+   * the user paused from the lock screen/control centre or an
+   * interruption took over, and a paused intent with the player
+   * actually playing means they resumed from there. iOS emits no
+   * status event for a lock-screen pause, which is why the ticker
+   * below polls this as well as the status callback.
+   */
+  const reconcileNative = useCallback((player: AudioPlayer, status: any) => {
+    if (playerRef.current !== player || !status) return;
+    const nativePlaying = status.playing === true
+      || status.timeControlStatus === 'playing';
+    if (nativePlaying && lockLiveForRef.current !== player) {
+      // First genuinely-playing reading for this player: re-register
+      // Now Playing so its rate/elapsed are written from a playing
+      // player, not the waiting one startAt registered.
+      lockLiveForRef.current = player;
+      if (lockMetadataRef.current) activateLockScreen(player, lockMetadataRef.current);
+    }
+    if (intentRef.current) {
+      const nativePaused = status.isLoaded === true
+        && !status.isBuffering
+        && !status.didJustFinish
+        && status.timeControlStatus === 'paused';
+      if (!nativePaused) { externalPausedSinceRef.current = 0; return; }
+      const now = Date.now();
+      if (!externalPausedSinceRef.current) externalPausedSinceRef.current = now;
+      if (now - externalPausedSinceRef.current >= 600
+        && now - lastIntentChangeRef.current >= 1500) {
+        clearSwapTimer();
+        killRetiring();
+        setIntent(false);
+        setBuffering(false);
+        lockLiveForRef.current = null;
+        if (lockMetadataRef.current) activateLockScreen(player, lockMetadataRef.current);
+      }
+    } else if (nativePlaying && hasAudioClaim(player)) {
+      ensurePlaybackAudioMode(true).catch(() => {});
+      setIntent(true);
+      if (lockMetadataRef.current) activateLockScreen(player, lockMetadataRef.current);
+    }
+  }, [clearSwapTimer, killRetiring, setIntent]);
+
+  /**
+   * Progress + reconciliation ticker. Status callbacks alone left
+   * the clock frozen whenever a listener was lost across a
+   * minimise/expand or player swap while audio kept playing, so
+   * this polls the live player as a fallback. It outlives the
+   * screen while minimised (stopPlayer clears it; an adopting
+   * mount stops the previous owner's via the session).
+   */
+  const stopTicker = useCallback(() => {
+    if (tickerRef.current) { clearInterval(tickerRef.current); tickerRef.current = null; }
+  }, []);
+  const ensureTicker = useCallback(() => {
+    if (tickerRef.current) return;
+    tickerRef.current = setInterval(() => {
+      const player = playerRef.current;
+      if (!player) return;
+      try {
+        const status: any = player.currentStatus;
+        if (!status) return;
+        const { itemIndex: ii, ayah: a, reciterId } = stateRef.current;
+        if (status.isLoaded) {
+          applyProgress(`${ii}:${a}:${reciterId}`,
+            status.currentTime ?? 0, status.duration ?? 0);
+          if (status.duration > 0) {
+            durationsRef.current.set(`${ii}:${a}`, status.duration);
+          }
+        }
+        reconcileNative(player, status);
+      } catch { /* player removed underneath us */ }
+    }, 250);
+  }, [applyProgress, reconcileNative]);
+
+  /** Claim audio for a player of this engine. The kill closure shuts
+   *  the WHOLE engine down when another engine takes over (timers,
+   *  pool, tails, session, mini) so nothing here can resurrect and
+   *  overlap the new owner; during a sequential ayah advance the
+   *  ref already points at the new player, so it only silences the
+   *  old one. */
+  const registerClaim = useCallback((player: AudioPlayer, overlap = false) => {
+    claimAudio(() => {
+      deactivateLockScreen(player);
+      killPlayer(player);
+      if (playerRef.current === player) {
+        stopPlayerRef.current();
+        setMiniPlayer(null);
+      } else if (getPlayerSession()?.player === player) {
+        setPlayerSession(null);
+      }
+    }, {
+      owner: ownerRef.current,
+      player,
+      softRetirePrevious: overlap,
+      softKill: () => {
+        retiringRef.current.add(player);
+        setTimeout(() => {
+          retiringRef.current.delete(player);
+          deactivateLockScreen(player);
+          killPlayer(player);
+        }, TAIL_OVERLAP_MS);
+      },
+    });
+  }, []);
+
+  /** Mini-player for the live queue position, from refs so it stays
+   *  correct while this screen is unmounted (minimised). */
+  const publishMini = useCallback((isPlaying: boolean) => {
+    const { itemIndex: ii, ayah: a, queue: q, reciterId } = stateRef.current;
+    const it = q[ii];
+    const rec = findReciter(reciterId) ?? RECITERS[0];
+    setMiniPlayer({
+      title: it?.name ?? 'ALQIRAA',
+      subtitle: `${rec.label} · Ayah ${a}${isPlaying ? '' : ' · Paused'}`,
+      playing: isPlaying,
+      photo: rec.photo, label: rec.label, arabic: rec.arabic,
+      surahNo: it?.surah,
+      expandRoute: mix
+        ? `/now-playing?mix=${mix.id}&start=${ii}`
+        : `/now-playing?surah=${it?.surah ?? 1}&ayah=${a}`,
+      toggle: () => togglePlayRef.current(),
+      stop: () => { stopPlayerRef.current(); setMiniPlayer(null); },
+    });
+  }, [mix]);
+  publishMiniRef.current = publishMini;
+
 
   // Remembered continue-next preference (shared key with the reader).
   useEffect(() => {
@@ -307,25 +518,34 @@ function NowPlayingScreen({ params }: {
     if (watchdogRef.current) { clearTimeout(watchdogRef.current); watchdogRef.current = null; }
     clearSwapTimer();
     if (prefetchTimerRef.current) { clearTimeout(prefetchTimerRef.current); prefetchTimerRef.current = null; }
+    if (lockReassertTimerRef.current) {
+      clearTimeout(lockReassertTimerRef.current); lockReassertTimerRef.current = null;
+    }
+    stopTicker();
     killRetiring();
     const stopping = playerRef.current;
-    try {
-      playerRef.current?.pause();
-      if (IS_REAL_BUILD) {
-        playerRef.current?.clearLockScreenControls();
-      }
-    } catch { /* already gone */ }
-    playerRef.current?.remove();
+    const wasMinimized = minimizedRef.current;
+    minimizedRef.current = false;
+    // Deactivate Now Playing before killing, so this player's late
+    // native release cannot clear a successor's registration.
+    deactivateLockScreen(stopping);
+    killPlayer(stopping);
     playerRef.current = null;
+    lockLiveForRef.current = null;
     prefetchRef.current.forEach(pl => { try { pl.remove(); } catch { /* noop */ } });
     prefetchRef.current.clear();
-    setPlaying(false);
+    // This engine silenced itself: drop its claims (current + tails)
+    // so a later claim never re-kills a zombie.
+    forgetAudioClaims({ owner: ownerRef.current });
+    setIntent(false);
     setBuffering(false);
     // Compare against the player captured before nulling the ref —
     // comparing after made this always false, leaving a dead player
     // in the session for the next expand to adopt.
     if (stopping && getPlayerSession()?.player === stopping) setPlayerSession(null);
-  }, [clearSwapTimer, killRetiring]);
+    if (wasMinimized) setMiniPlayer(null);
+  }, [clearSwapTimer, killRetiring, setIntent, stopTicker]);
+  stopPlayerRef.current = stopPlayer;
 
   const failCalmly = useCallback((e: unknown) => {
     stopPlayer();
@@ -345,6 +565,7 @@ function NowPlayingScreen({ params }: {
 
 
   const handleStatus = useCallback((i: number, clampedAyah: number, player: AudioPlayer, status: any) => {
+    if (playerRef.current !== player) return;
     const target = stateRef.current.queue[i];
     if (!target) return;
     if (status.error) {
@@ -357,9 +578,13 @@ function NowPlayingScreen({ params }: {
       const count = retryRef.current.key === key ? retryRef.current.count : 0;
       if (count < 2) {
         retryRef.current = { key, count: count + 1 };
-        setBuffering(true);
+        setBuffering(intentRef.current);
         setTimeout(() => {
-          if (playerRef.current === player) startAtRef.current(i, clampedAyah);
+          // Never resurrect after an external claim or a pause.
+          if (playerRef.current === player && intentRef.current
+            && hasAudioClaim(player)) {
+            startAtRef.current(i, clampedAyah);
+          }
         }, 1200);
       } else {
         failCalmly(new Error('network request failed'));
@@ -369,9 +594,13 @@ function NowPlayingScreen({ params }: {
     if (status.isLoaded) {
       if (watchdogRef.current) { clearTimeout(watchdogRef.current); watchdogRef.current = null; }
       retryRef.current = { key: '', count: 0 };
-      setBuffering(!!status.isBuffering);
-      setProgress({ current: status.currentTime ?? 0, duration: status.duration ?? 0 });
-      if (status.duration > 0) durationsRef.current.push(status.duration);
+      // Buffering is a badge, never the icon: it must not flip the
+      // play/pause state, and a paused player is not "buffering".
+      setBuffering(!!status.isBuffering && intentRef.current);
+      applyProgress(`${i}:${clampedAyah}:${stateRef.current.reciterId}`,
+        status.currentTime ?? 0, status.duration ?? 0);
+      if (status.duration > 0) durationsRef.current.set(`${i}:${clampedAyah}`, status.duration);
+      reconcileNative(player, status);
     }
     const next = nextPosition(i, clampedAyah, stateRef.current.repeat);
     const advance = (overlap: boolean) => {
@@ -406,21 +635,49 @@ function NowPlayingScreen({ params }: {
       swapTimerRef.current = setTimeout(() => {
         swapTimerRef.current = null;
         swapArmedForRef.current = null;
-        if (playerRef.current !== player || !player.playing) return;
+        if (playerRef.current !== player || !intentRef.current || !player.playing) return;
         // Not loaded yet: let this ayah finish naturally instead of
         // truncating it into a network wait.
         if (nextReady()) advance(true);
       }, Math.max(0, (remaining - EARLY_SWAP_SEC) * 1000));
     }
-  }, [clearSwapTimer, failCalmly, nextPosition, recordAyahsRead, stopPlayer]);
+  }, [applyProgress, clearSwapTimer, failCalmly, nextPosition, recordAyahsRead, reconcileNative, stopPlayer]);
   const handleStatusRef = useRef(handleStatus);
   handleStatusRef.current = handleStatus;
 
-  const startAt = useCallback((i: number, a: number, overlap = false) => {
-    const { queue: q, reciterId } = stateRef.current;
+  const startAt = useCallback((
+    i: number, a: number, overlap = false, startPaused = false,
+  ) => {
+    const { reciterId } = stateRef.current;
+    let q = stateRef.current.queue;
     const target = q[i];
     if (!target) return;
     const clampedAyah = Math.min(itemTo(target), Math.max(itemFrom(target), a));
+    // Double-tap / autoplay+manual guard: re-starting the ayah that
+    // just started would stack a second player on the same audio.
+    const nowMs = Date.now();
+    if (!overlap && !startPaused && intentRef.current
+      && playerRef.current && hasAudioClaim(playerRef.current)
+      && stateRef.current.itemIndex === i
+      && stateRef.current.ayah === clampedAyah
+      && nowMs - lastStartRef.current < 900) return;
+    lastStartRef.current = nowMs;
+    ensurePlaybackAudioMode().catch(() => {});
+
+    // Continuous recitation while minimised: the append-next-surah
+    // effect dies with the screen, so append here too or playback
+    // would stop at the end of the surah queued at minimise time.
+    if (singleSurah && continueNextRef.current && !stateRef.current.repeat
+      && i >= q.length - 1 && target.surah < 114
+      && !q.some(x => x.surah === target.surah + 1)) {
+      const meta = BUNDLED_SURAHS.find(x => x.number === target.surah + 1);
+      q = [...q, {
+        surah: target.surah + 1,
+        name: meta?.englishName ?? `Surah ${target.surah + 1}`,
+        arabic: meta?.name ?? '',
+      }];
+      setQueue(q);
+    }
     const key = `${i}:${clampedAyah}:${reciterId}`;
     const uri = audioUrl(reciterId, globalAyah(target.surah, clampedAyah));
 
@@ -437,9 +694,21 @@ function NowPlayingScreen({ params }: {
     }
     clearSwapTimer();
     if (prefetchTimerRef.current) { clearTimeout(prefetchTimerRef.current); prefetchTimerRef.current = null; }
+    if (lockReassertTimerRef.current) {
+      clearTimeout(lockReassertTimerRef.current); lockReassertTimerRef.current = null;
+    }
+    // The previous player leaves Now Playing before it is retired
+    // (soft tail included), so its late native release cannot clear
+    // this player's registration and leave "Not Playing".
+    const previous = playerRef.current;
+    if (previous && previous !== player) deactivateLockScreen(previous);
     playerRef.current = player;
     finishedPlayerRef.current = null;
     errorPlayerRef.current = null;
+    lockLiveForRef.current = null;
+    // Refs first: while minimised there is no render to sync them,
+    // and the mini-player/session/ticker all read position from here.
+    stateRef.current = { ...stateRef.current, queue: q, itemIndex: i, ayah: clampedAyah };
 
     player.addListener('playbackStatusUpdate', (status: any) => {
       if (playerRef.current !== player) return;
@@ -447,66 +716,69 @@ function NowPlayingScreen({ params }: {
       if (sess && sess.player === player && sess.onStatus) sess.onStatus(status, i, clampedAyah, player);
       else handleStatusRef.current(i, clampedAyah, player, status);
     });
+    const metadata = lockMetadataFor(target, clampedAyah, reciterId);
+    lockMetadataRef.current = metadata;
     setPlayerSession({
       key: queueKey, player, prefetch: prefetchRef.current,
       itemIndex: i, ayah: clampedAyah,
       queueSurahs: q.map(x => x.surah),
+      playing: !startPaused,
+      lockMetadata: metadata,
+      stopTicker,
       onStatus: (status, si, sa, sp) => handleStatusRef.current(si, sa, sp, status),
     });
-    // Claiming retires the previous ayah: soft (tail decays under
-    // this ayah) on a sequential advance, hard on a jump/skip.
-    claimAudio(() => {
-      killPlayer(player);
-      // Another player claimed audio: this session/mini is dead.
-      if (getPlayerSession()?.player === player) {
-        setPlayerSession(null);
-        setMiniPlayer(null);
-      }
-    }, {
-      softRetirePrevious: overlap,
-      softKill: () => {
-        retiringRef.current.add(player);
-        setTimeout(() => {
-          retiringRef.current.delete(player);
-          killPlayer(player);
-        }, TAIL_OVERLAP_MS);
-      },
-    });
+    // Claiming hard-kills every other claimant (tails included);
+    // only a sequential advance in this engine may soft-retire the
+    // previous ayah's tail, and it stays registered while decaying.
+    registerClaim(player, overlap);
     // Play FIRST. Everything below (state, lock screen, creating
     // preload players) used to run before play(), so its cost was
     // silence between ayahs.
-    try { player.play(); } catch (e) { failCalmly(e); return; }
+    try {
+      if (startPaused) player.pause(); else player.play();
+    } catch (e) { failCalmly(e); return; }
 
     setItemIndex(i);
     setAyah(clampedAyah);
     setError(null);
     setFinished(false);
-    setPlaying(true);
-    setBuffering(!isPlayerReady(player));
-    setProgress({ current: 0, duration: 0 });
+    setIntent(!startPaused);
+    setBuffering(!startPaused && !isPlayerReady(player));
+    progressKeyRef.current = key;
+    setProgress({ current: 0, duration: player.duration || 0 });
+    ensureTicker();
+    if (minimizedRef.current) publishMini(!startPaused);
 
     if (watchdogRef.current) clearTimeout(watchdogRef.current);
-    watchdogRef.current = setTimeout(() => {
-      if (playerRef.current !== player) return;
-      const wKey = `${i}:${clampedAyah}`;
-      const count = retryRef.current.key === wKey ? retryRef.current.count : 0;
-      if (count < 2) {
-        retryRef.current = { key: wKey, count: count + 1 };
-        startAtRef.current(i, clampedAyah);
-      } else {
-        failCalmly(new Error('network request failed'));
-      }
-    }, 15000);
+    const armWatchdog = () => {
+      watchdogRef.current = setTimeout(() => {
+        if (playerRef.current !== player || !hasAudioClaim(player)) return;
+        // Paused while loading: keep waiting instead of restarting
+        // playback the user explicitly paused.
+        if (!intentRef.current) { armWatchdog(); return; }
+        const wKey = `${i}:${clampedAyah}`;
+        const count = retryRef.current.key === wKey ? retryRef.current.count : 0;
+        if (count < 2) {
+          retryRef.current = { key: wKey, count: count + 1 };
+          startAtRef.current(i, clampedAyah);
+        } else {
+          failCalmly(new Error('network request failed'));
+        }
+      }, 15000);
+    };
+    armWatchdog();
 
-    try {
-      if (IS_REAL_BUILD) {
-        player.setActiveForLockScreen(true, {
-          title: `${target.name} · Ayah ${clampedAyah}`,
-          artist: findReciter(reciterId)?.label ?? 'ALQIRAA',
-          albumTitle: mix?.title ?? 'ALQIRAA',
-        });
+    // Register Now Playing now, and re-assert it after the retiring
+    // tail is gone: the tail's native release used to be able to
+    // clear this registration, leaving the control centre at
+    // "Not Playing" while recitation continued.
+    activateLockScreen(player, metadata);
+    lockReassertTimerRef.current = setTimeout(() => {
+      lockReassertTimerRef.current = null;
+      if (playerRef.current === player && hasAudioClaim(player)) {
+        activateLockScreen(player, metadata);
       }
-    } catch { /* lock screen is a real-build surface; playback continues */ }
+    }, TAIL_OVERLAP_MS + 300);
 
     // Preload ahead so the queue flows gaplessly: the next ayah
     // immediately, the rest shortly after, so creating five native
@@ -541,29 +813,39 @@ function NowPlayingScreen({ params }: {
       prefetchTimerRef.current = null;
       if (playerRef.current === player) fillPrefetch(PRELOAD_DEPTH);
     }, 600);
-  }, [clearSwapTimer, failCalmly, mix?.title, nextPosition, queueKey]);
+  }, [clearSwapTimer, ensureTicker, failCalmly, lockMetadataFor, nextPosition,
+    publishMini, queueKey, registerClaim, setIntent, singleSurah, stopTicker]);
   startAtRef.current = startAt;
 
-  // Autoplay the tapped queue once, and set the audio session the
-  // same way the reader does (silent-mode + background in real builds).
+  // Autoplay the tapped queue once. The audio mode is awaited
+  // first: playing in the same tick it was set (unawaited) could
+  // start under whatever mode a previous screen left behind, with
+  // no background session for the control centre to show.
   const startedRef = useRef(false);
   useEffect(() => {
-    setAudioModeAsync({
-      playsInSilentMode: true,
-      shouldPlayInBackground:
-        IS_REAL_BUILD,
-      interruptionMode: 'doNotMix',
-    }).catch(() => {});
-    if (!startedRef.current && queue.length > 0) {
-      startedRef.current = true;
+    if (startedRef.current || queue.length === 0) return;
+    startedRef.current = true;
+    (async () => {
+      await Promise.race([
+        ensurePlaybackAudioMode(true),
+        new Promise(resolve => setTimeout(resolve, 800)),
+      ]);
+      // Not an effect-cleanup flag: the queue appending the next
+      // surah re-runs this effect and must not cancel autoplay.
+      // Only actually leaving the screen (leftRef) does.
+      if (leftRef.current) return;
       const sess = getPlayerSession();
-      if (sess && sess.key === queueKey && sess.player) {
+      if (sess && sess.key === queueKey && sess.player && hasAudioClaim(sess.player)) {
         // Expand from mini-player: adopt the live player exactly
-        // where it is — same ayah, same second, no restart.
+        // where it is — same ayah, same second, no restart. The
+        // previous mount's ticker stops first so two tickers never
+        // fight over intent/progress/mini.
+        sess.stopTicker?.();
         playerRef.current = sess.player;
         prefetchRef.current = sess.prefetch;
+        let adoptedQueue = stateRef.current.queue;
         if (!mix && sess.queueSurahs?.length) {
-          const rebuilt = sess.queueSurahs.map(n => {
+          adoptedQueue = sess.queueSurahs.map(n => {
             const meta = BUNDLED_SURAHS.find(x => x.number === n);
             return {
               surah: n,
@@ -571,77 +853,115 @@ function NowPlayingScreen({ params }: {
               arabic: meta?.name ?? '',
             };
           });
-          setQueue(rebuilt);
-          stateRef.current = { ...stateRef.current, queue: rebuilt };
+          setQueue(adoptedQueue);
         }
+        stateRef.current = {
+          ...stateRef.current, queue: adoptedQueue,
+          itemIndex: sess.itemIndex, ayah: sess.ayah,
+        };
         sess.onStatus = (status, si, sa, sp) => handleStatusRef.current(si, sa, sp, status);
+        sess.stopTicker = stopTicker;
+        // Intent comes from the session handoff, never from a
+        // buffering player's transient native playing flag.
+        const adoptedIntent = sess.playing
+          ?? (sess.player.currentStatus?.timeControlStatus !== 'paused');
+        const adoptedItem = adoptedQueue[sess.itemIndex];
+        lockMetadataRef.current = sess.lockMetadata
+          ?? (adoptedItem
+            ? lockMetadataFor(adoptedItem, sess.ayah, stateRef.current.reciterId)
+            : null);
+        // Re-assert the claim under this mount's owner: kills any
+        // tail/other engine, and future kills shut this mount down.
+        registerClaim(sess.player);
         setItemIndex(sess.itemIndex);
         setAyah(sess.ayah);
-        setPlaying(!!sess.player.playing);
+        setIntent(adoptedIntent);
+        setBuffering(adoptedIntent && !isPlayerReady(sess.player));
+        progressKeyRef.current =
+          `${sess.itemIndex}:${sess.ayah}:${stateRef.current.reciterId}`;
         setProgress({
           current: sess.player.currentTime ?? 0,
           duration: sess.player.duration ?? 0,
         });
+        if (lockMetadataRef.current) {
+          activateLockScreen(sess.player, lockMetadataRef.current);
+        }
+        ensureTicker();
         setMiniPlayer(null);
       } else {
-        startAtRef.current(itemIndex, ayah);
+        // A session whose player no longer holds a claim is a zombie
+        // (another engine took over): never adopt it — that froze
+        // the clock and left the control centre at "Not Playing".
+        if (sess && sess.key === queueKey) setPlayerSession(null);
+        startAtRef.current(stateRef.current.itemIndex, stateRef.current.ayah);
       }
-    }
+    })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [queue.length]);
 
   useEffect(() => () => {
     if (minimizedRef.current) return; // mini-player owns it now
-    if (watchdogRef.current) clearTimeout(watchdogRef.current);
-    clearSwapTimer();
-    if (prefetchTimerRef.current) clearTimeout(prefetchTimerRef.current);
-    killRetiring();
-    try { playerRef.current?.pause(); } catch { /* noop */ }
-    playerRef.current?.remove();
-    prefetchRef.current.forEach(pl => { try { pl.remove(); } catch { /* noop */ } });
-    prefetchRef.current.clear();
-    // Leaving without minimising (system back / gesture) must not
-    // leave a dead player in the session for the next open to adopt
-    // instead of starting playback.
-    if (getPlayerSession()?.player === playerRef.current) setPlayerSession(null);
+    leftRef.current = true;
+    stopPlayerRef.current();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const togglePlay = useCallback(() => {
-    if (finished || error || !playerRef.current) {
-      startAtRef.current(
-        finished ? 0 : itemIndex,
-        finished ? itemFrom(queue[0]) : ayah,
-      );
+    const player = playerRef.current;
+    const { itemIndex: ii, ayah: a, queue: q, reciterId } = stateRef.current;
+    if (finished || error || !player || !hasAudioClaim(player)) {
+      // Finished, failed, or killed by another engine while paused:
+      // start fresh rather than play() a removed zombie player on
+      // top of whoever owns audio now.
+      startAtRef.current(finished ? 0 : ii, finished ? itemFrom(q[0]) : a);
       return;
     }
-    if (playing) {
+    const metadata = lockMetadataRef.current
+      ?? (q[ii] ? lockMetadataFor(q[ii], a, reciterId) : null);
+    lockMetadataRef.current = metadata;
+    if (intentRef.current) {
+      // Pause means pause: no decaying tail, no pending swap.
       clearSwapTimer();
       killRetiring();
-      playerRef.current.pause();
-      setPlaying(false);
+      setIntent(false);
+      player.pause();
+      setBuffering(false);
+      lockLiveForRef.current = null;
+      // Native pause() never refreshes Now Playing; re-registering
+      // writes rate 0 + the true elapsed time to the control centre.
+      if (metadata) activateLockScreen(player, metadata);
     } else {
-      playerRef.current.play();
-      setPlaying(true);
+      ensurePlaybackAudioMode(true).catch(() => {});
+      // Re-assert the claim before resuming: anything that started
+      // while this was paused is killed, never overlapped.
+      registerClaim(player);
+      setIntent(true);
+      player.play();
+      lockLiveForRef.current = null;
+      if (metadata) activateLockScreen(player, metadata);
+      ensureTicker();
     }
-  }, [ayah, clearSwapTimer, error, finished, itemIndex, killRetiring, playing, queue]);
+  }, [clearSwapTimer, ensureTicker, error, finished, killRetiring,
+    lockMetadataFor, registerClaim, setIntent]);
+  togglePlayRef.current = togglePlay;
 
   const goNext = useCallback(() => {
     const next = nextPosition(itemIndex, ayah, repeat);
-    if (next) startAtRef.current(next.i, next.a);
+    if (next) startAtRef.current(next.i, next.a, false, !intentRef.current);
   }, [ayah, itemIndex, nextPosition, repeat]);
 
   const goPrevious = useCallback(() => {
     // Like every music player: a few seconds in, "previous" restarts
     // this ayah; at the very start it steps back one ayah.
+    const startPaused = !intentRef.current;
     if (progress.current > 3 || (itemIndex === 0 && ayah === itemFrom(queue[0]))) {
-      startAtRef.current(itemIndex, ayah);
+      startAtRef.current(itemIndex, ayah, false, startPaused);
       return;
     }
     if (ayah > itemFrom(queue[itemIndex])) {
-      startAtRef.current(itemIndex, ayah - 1);
+      startAtRef.current(itemIndex, ayah - 1, false, startPaused);
     } else if (itemIndex > 0) {
-      startAtRef.current(itemIndex - 1, itemTo(queue[itemIndex - 1]));
+      startAtRef.current(itemIndex - 1, itemTo(queue[itemIndex - 1]), false, startPaused);
     }
   }, [ayah, itemIndex, progress.current, queue]);
 
@@ -661,15 +981,23 @@ function NowPlayingScreen({ params }: {
         if (i === stateRef.current.itemIndex && targetAyah === stateRef.current.ayah
           && playerRef.current && progress.duration > 0) {
           clearSwapTimer();
-          playerRef.current.seekTo(within * progress.duration).catch(() => {});
+          const seekPlayer = playerRef.current;
+          seekPlayer.seekTo(within * progress.duration).then(() => {
+            applyProgress(
+              `${i}:${targetAyah}:${stateRef.current.reciterId}`,
+              within * progress.duration, progress.duration, true);
+            if (lockMetadataRef.current) {
+              activateLockScreen(seekPlayer, lockMetadataRef.current);
+            }
+          }).catch(() => {});
         } else {
-          startAtRef.current(i, targetAyah);
+          startAtRef.current(i, targetAyah, false, !intentRef.current);
         }
         return;
       }
       pos -= count;
     }
-  }, [clearSwapTimer, progress.duration]);
+  }, [applyProgress, clearSwapTimer, progress.duration]);
 
   const goNextSurah = useCallback(() => {
     if (itemIndex + 1 < queue.length) startAtRef.current(itemIndex + 1, itemFrom(queue[itemIndex + 1]));
@@ -683,32 +1011,24 @@ function NowPlayingScreen({ params }: {
 
   const minimize = useCallback(() => {
     minimizedRef.current = true;
+    ensurePlaybackAudioMode(true).catch(() => {});
     if (playerRef.current) {
       setPlayerSession({
         key: queueKey, player: playerRef.current, prefetch: prefetchRef.current,
-        itemIndex, ayah,
-        queueSurahs: queue.map(x => x.surah),
+        itemIndex: stateRef.current.itemIndex, ayah: stateRef.current.ayah,
+        queueSurahs: stateRef.current.queue.map(x => x.surah),
+        playing: intentRef.current,
+        lockMetadata: lockMetadataRef.current ?? undefined,
+        stopTicker,
         onStatus: getPlayerSession()?.onStatus,
       });
+      if (lockMetadataRef.current) {
+        activateLockScreen(playerRef.current, lockMetadataRef.current);
+      }
     }
-    const publish = (isPlaying: boolean) => setMiniPlayer({
-      title: item?.name ?? 'ALQIRAA',
-      subtitle: `${reciter.label} · Ayah ${ayah}`,
-      playing: isPlaying,
-      photo: reciter.photo, label: reciter.label, arabic: reciter.arabic,
-      surahNo: item?.surah,
-      expandRoute: mix ? `/now-playing?mix=${mix.id}&start=${itemIndex}` : `/now-playing?surah=${item?.surah ?? 1}&ayah=${ayah}`,
-      toggle: () => {
-        const p = playerRef.current;
-        if (!p) return;
-        if (p.playing) { clearSwapTimer(); killRetiring(); p.pause(); publish(false); }
-        else { p.play(); publish(true); }
-      },
-      stop: () => { stopPlayer(); setMiniPlayer(null); },
-    });
-    publish(playing);
+    publishMini(intentRef.current);
     if (router.canGoBack()) router.back(); else router.replace('/');
-  }, [ayah, clearSwapTimer, item, itemIndex, killRetiring, mix, playing, queue, queueKey, reciter, router, stopPlayer]);
+  }, [publishMini, queueKey, router, stopTicker]);
 
   if (!item) {
     return (
@@ -729,11 +1049,28 @@ function NowPlayingScreen({ params }: {
     ? Math.min(1, progress.current / progress.duration) : 0;
   const queueFraction = totalAyahs > 0
     ? Math.min(1, (queuePosition - 1 + ayahFraction) / totalAyahs) : 0;
-  const avgAyah = durationsRef.current.length
-    ? durationsRef.current.reduce((a, b) => a + b, 0) / durationsRef.current.length
+  // Elapsed/total from measured ayah durations where known and the
+  // measured average where not. Completed ayahs contribute their
+  // real duration, so the clock ticks with progress.current and
+  // never stalls or rewinds as the estimate improves.
+  const knownDurations = [...durationsRef.current.values()];
+  const avgAyah = knownDurations.length
+    ? knownDurations.reduce((a, b) => a + b, 0) / knownDurations.length
     : (progress.duration || 6);
-  const totalSeconds = totalAyahs * avgAyah;
-  const elapsedSeconds = scrub !== null ? scrub * totalSeconds : queueFraction * totalSeconds;
+  let knownBefore = 0; let unknownBefore = 0;
+  let knownTotal = 0; let unknownTotal = 0;
+  queue.forEach((q, qi) => {
+    for (let ayahNo = itemFrom(q); ayahNo <= itemTo(q); ayahNo++) {
+      const d = durationsRef.current.get(`${qi}:${ayahNo}`);
+      const before = qi < itemIndex || (qi === itemIndex && ayahNo < ayah);
+      if (d) { knownTotal += d; if (before) knownBefore += d; }
+      else { unknownTotal++; if (before) unknownBefore++; }
+    }
+  });
+  const totalSeconds = knownTotal + unknownTotal * avgAyah;
+  const elapsedSeconds = scrub !== null
+    ? scrub * totalSeconds
+    : knownBefore + unknownBefore * avgAyah + progress.current;
 
   return (
     <LinearGradient colors={[palette[0], palette[1]]} start={{ x: 0, y: 0 }} end={{ x: 0.3, y: 1 }}
@@ -857,13 +1194,17 @@ function NowPlayingScreen({ params }: {
           </PressScale>
           <PressScale onPress={togglePlay}
             accessibilityLabel={finished ? 'Play again' : playing ? 'Pause' : 'Play'}
-            busy={buffering}
+            busy={buffering && playing}
             style={[s.playBtn, { backgroundColor: palette[2] }]}>
-            {buffering && playing ? (
-              <ActivityIndicator color={palette[1]} size="small" />
-            ) : (
-              <Icon name={playing ? 'pause.fill' : 'play.fill'} size={34}
-                color={palette[1]} weight="bold" solid />
+            {/* The icon is intent only — buffering is a badge on top,
+                never a replacement, so it cannot flicker play/pause
+                at ayah boundaries. */}
+            <Icon name={playing ? 'pause.fill' : 'play.fill'} size={34}
+              color={palette[1]} weight="bold" solid />
+            {buffering && playing && (
+              <View pointerEvents="none" style={s.bufferingBadge}>
+                <ActivityIndicator color={palette[2]} size="small" />
+              </View>
             )}
           </PressScale>
           <PressScale onPress={goNext} accessibilityLabel="Next ayah"
@@ -982,10 +1323,17 @@ const s = StyleSheet.create({
   sideBtn: { width: 60, height: 60, alignItems: 'center', justifyContent: 'center' },
   surahBtn: { width: 44, height: 56, alignItems: 'center', justifyContent: 'center' },
   playBtn: {
+    position: 'relative',
     width: 80, height: 80, borderRadius: 40,
     alignItems: 'center', justifyContent: 'center',
     shadowColor: '#000000', shadowOpacity: 0.35, shadowRadius: 16,
     shadowOffset: { width: 0, height: 6 }, elevation: 6,
+  },
+  bufferingBadge: {
+    position: 'absolute', top: -4, right: -4,
+    width: 28, height: 28, borderRadius: 14,
+    alignItems: 'center', justifyContent: 'center',
+    backgroundColor: 'rgba(0,0,0,0.45)',
   },
   actionRow: { flexDirection: 'row', gap: space.md, marginTop: space.xl },
   actionBtn: {

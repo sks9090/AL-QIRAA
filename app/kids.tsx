@@ -3,10 +3,14 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import AsyncStorage from '../src/storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
-import { claimAudio, killPlayer, tunePlayer } from '../src/playback';
+import { createAudioPlayer, type AudioMetadata, type AudioPlayer } from 'expo-audio';
+import {
+  activateLockScreen, claimAudio, deactivateLockScreen, ensurePlaybackAudioMode,
+  forgetAudioClaims, hasAudioClaim, killPlayer, nextAudioOwner,
+  RECITATION_PLAYER_OPTIONS, tunePlayer,
+} from '../src/playback';
 import { useStore } from '../src/store';
-import { reciterBitrate } from '../src/reciters';
+import { findReciter, reciterBitrate } from '../src/reciters';
 import {
   AnimatedProgress, FadeIn, Group, haptic, Icon, PressScale, ScreenSub, SectionHeader,
 } from '../src/ui';
@@ -170,6 +174,8 @@ export default function Kids() {
   const [audioNotice, setAudioNotice] = useState<string | null>(null);
   const playerRef = useRef<AudioPlayer | null>(null);
   const watchdogRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const ownerRef = useRef(nextAudioOwner('kids'));
+  const lockMetadataRef = useRef<AudioMetadata | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -181,13 +187,14 @@ export default function Kids() {
         setData(parsed);
       })
       .catch(() => {});
-    setAudioModeAsync({ playsInSilentMode: true, interruptionMode: 'doNotMix' })
-      .catch(() => {});
+    ensurePlaybackAudioMode(true).catch(() => {});
     return () => {
       alive = false;
       if (watchdogRef.current) clearTimeout(watchdogRef.current);
-      try { playerRef.current?.pause(); playerRef.current?.remove(); } catch { /* noop */ }
+      deactivateLockScreen(playerRef.current);
+      killPlayer(playerRef.current);
       playerRef.current = null;
+      forgetAudioClaims({ owner: ownerRef.current });
     };
   }, []);
 
@@ -218,17 +225,32 @@ export default function Kids() {
 
   const stopAudio = useCallback(() => {
     if (watchdogRef.current) clearTimeout(watchdogRef.current);
-    try { playerRef.current?.pause(); playerRef.current?.remove(); } catch { /* noop */ }
+    deactivateLockScreen(playerRef.current);
+    killPlayer(playerRef.current);
     playerRef.current = null;
+    forgetAudioClaims({ owner: ownerRef.current });
     setPlaying(null);
     setPaused(false);
   }, []);
 
   const playSurah = useCallback((surah: number, fallback = false) => {
     // Same tap again: pause / resume.
-    if (!fallback && playing === surah && playerRef.current) {
-      if (paused) { playerRef.current.play(); setPaused(false); }
-      else { playerRef.current.pause(); setPaused(true); }
+    if (!fallback && playing === surah && playerRef.current
+      && hasAudioClaim(playerRef.current)) {
+      const player = playerRef.current;
+      if (paused) {
+        // Re-assert the claim: kill anything started meanwhile,
+        // never resume on top of it.
+        ensurePlaybackAudioMode(true).catch(() => {});
+        claimAudio(() => {
+          deactivateLockScreen(player); killPlayer(player);
+          if (playerRef.current === player) stopAudio();
+        }, { owner: ownerRef.current, player });
+        player.play(); setPaused(false);
+      } else {
+        player.pause(); setPaused(true);
+      }
+      if (lockMetadataRef.current) activateLockScreen(player, lockMetadataRef.current);
       haptic('selection');
       return;
     }
@@ -241,7 +263,8 @@ export default function Kids() {
     const uri = `https://cdn.islamic.network/quran/audio-surah/${reciterBitrate(reciter)}/${reciter}/${surah}.mp3`;
     let player: AudioPlayer;
     try {
-      player = tunePlayer(createAudioPlayer({ uri }));
+      ensurePlaybackAudioMode().catch(() => {});
+      player = tunePlayer(createAudioPlayer({ uri }, RECITATION_PLAYER_OPTIONS));
     } catch {
       setAudioNotice('The recitation could not start. Try again in a moment.');
       return;
@@ -252,7 +275,7 @@ export default function Kids() {
     haptic('light');
     if (watchdogRef.current) clearTimeout(watchdogRef.current);
     watchdogRef.current = setTimeout(() => {
-      if (playerRef.current !== player) return;
+      if (playerRef.current !== player || !hasAudioClaim(player)) return;
       if (!fallback && settings.reciter !== 'ar.alafasy') playSurah(surah, true);
       else {
         stopAudio();
@@ -277,8 +300,22 @@ export default function Kids() {
       }
       if (status.didJustFinish) stopAudio();
     });
-    claimAudio(() => killPlayer(player));
+    const meta = SURAHS.find(x => x.n === surah);
+    const rec = findReciter(reciter);
+    lockMetadataRef.current = {
+      title: meta?.name ?? `Surah ${surah}`,
+      artist: rec?.label ?? 'ALQIRAA',
+      albumTitle: 'ALQIRAA Kids',
+      artworkUrl: rec?.photo,
+    };
+    // External claim shuts this screen's audio state down too, so a
+    // later tap starts fresh instead of resuming a zombie.
+    claimAudio(() => {
+      deactivateLockScreen(player); killPlayer(player);
+      if (playerRef.current === player) stopAudio();
+    }, { owner: ownerRef.current, player });
     player.play();
+    activateLockScreen(player, lockMetadataRef.current);
   }, [playing, paused, settings.reciter, stopAudio]);
 
   const toggleSurahDone = (n: number) => {

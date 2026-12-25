@@ -6,12 +6,13 @@ import {
 import AsyncStorage from '../../src/storage';
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { createAudioPlayer, setAudioModeAsync, AudioPlayer } from 'expo-audio';
+import { createAudioPlayer, AudioPlayer, type AudioMetadata } from 'expo-audio';
 import {
-  claimAudio, EARLY_SWAP_SEC, getReaderSession, isPlayerReady, IS_REAL_BUILD,
-  killPlayer, PRELOAD_DEPTH, RECITATION_PLAYER_OPTIONS, setMiniPlayer,
-  setReaderSession, subscribeMiniPlayer, SWAP_ARM_SEC, TAIL_OVERLAP_MS, tunePlayer,
-  type ReaderSession,
+  activateLockScreen, claimAudio, deactivateLockScreen, EARLY_SWAP_SEC,
+  ensurePlaybackAudioMode, forgetAudioClaims, getReaderSession, hasAudioClaim,
+  isPlayerReady, killPlayer, PRELOAD_DEPTH, RECITATION_PLAYER_OPTIONS,
+  setMiniPlayer, setReaderSession, subscribeMiniPlayer, SWAP_ARM_SEC,
+  TAIL_OVERLAP_MS, tunePlayer, type ReaderSession,
 } from '../../src/playback';
 import { SymbolView } from 'expo-symbols';
 import androidMedium from 'expo-symbols/androidWeights/medium';
@@ -640,6 +641,12 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
   const swapArmedForRef = useRef<AudioPlayer | null>(null);
   const prefetchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const retiringRef = useRef<Set<AudioPlayer>>(new Set());
+  const lockMetadataRef = useRef<AudioMetadata | null>(null);
+  const lockLiveForRef = useRef<AudioPlayer | null>(null);
+  const lockReassertTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastIntentChangeRef = useRef(0);
+  const externalPausedSinceRef = useRef(0);
+  const tickerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const errorPlayerRef = useRef<AudioPlayer | null>(null);
   const retryRef = useRef<{ key: string; count: number }>({ key: '', count: 0 });
   // The surah the ENGINE is playing, which can move past this
@@ -792,13 +799,7 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
     // accepted but the OS surfaces (lock screen, sustained background)
     // only exist in a dev/production build with the expo-audio config
     // plugin's enableBackgroundPlayback — see report to parent.
-    setAudioModeAsync({
-      playsInSilentMode: true,
-      // Background service cannot start in Expo Go on Android and
-      // surfaces a native error toast; real builds only.
-      shouldPlayInBackground: IS_REAL_BUILD,
-      interruptionMode: 'doNotMix',
-    }).catch(() => {});
+    ensurePlaybackAudioMode(true).catch(() => {});
     return () => {
       mountedRef.current = false;
       // Leaving the reader (mushaf or scroll) must NOT stop the
@@ -819,8 +820,12 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
       if (prefetchTimerRef.current) clearTimeout(prefetchTimerRef.current);
       retiringRef.current.forEach(pl => killPlayer(pl));
       retiringRef.current.clear();
+      if (lockReassertTimerRef.current) clearTimeout(lockReassertTimerRef.current);
+      if (tickerRef.current) clearInterval(tickerRef.current);
+      deactivateLockScreen(playerRef.current);
       try { playerRef.current?.pause(); } catch { /* noop */ }
       playerRef.current?.remove();
+      forgetAudioClaims({ owner: `reader:${engineIdRef.current}` });
       prefetchRef.current.forEach(pl => { try { pl.remove(); } catch { /* noop */ } });
       prefetchRef.current.clear();
     };
@@ -1050,16 +1055,23 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
     if (loadWatchdogRef.current) { clearTimeout(loadWatchdogRef.current); loadWatchdogRef.current = null; }
     clearSwapTimer();
     if (prefetchTimerRef.current) { clearTimeout(prefetchTimerRef.current); prefetchTimerRef.current = null; }
+    if (lockReassertTimerRef.current) {
+      clearTimeout(lockReassertTimerRef.current); lockReassertTimerRef.current = null;
+    }
+    if (tickerRef.current) { clearInterval(tickerRef.current); tickerRef.current = null; }
     killRetiring();
     setBuffering(false);
     queueRef.current = null;
     const stopping = playerRef.current;
-    try {
-      stopping?.pause();
-      if (IS_REAL_BUILD) stopping?.clearLockScreenControls();
-    } catch { /* noop */ }
-    stopping?.remove();
+    // Deactivate Now Playing before killing so this player's late
+    // native release cannot clear a successor's registration.
+    deactivateLockScreen(stopping);
+    killPlayer(stopping);
     playerRef.current = null;
+    lockLiveForRef.current = null;
+    playingRef.current = null; pausedRef.current = false;
+    lastIntentChangeRef.current = Date.now();
+    forgetAudioClaims({ owner: `reader:${engineIdRef.current}` });
     setPlaying(null); setPaused(false); setWaiting(false); setCurrentWord(null); setPlayback(null);
     clearPrefetch();
     // The X / queue end / sleep timer: session and mini go away.
@@ -1074,6 +1086,86 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
       setMiniPlayer(null);
     }
   }, [clearPrefetch, clearSwapTimer, killRetiring]);
+
+  /** Claim audio for a player of this engine. An external claim
+   *  shuts the whole engine down (timers, pool, tails, session,
+   *  mini) via stopAudio so nothing can resurrect and overlap the
+   *  new owner; a sequential advance only silences the old ayah. */
+  const registerClaim = useCallback((player: AudioPlayer, overlap = false) => {
+    claimAudio(() => {
+      deactivateLockScreen(player);
+      killPlayer(player);
+      if (playerRef.current === player) stopAudio();
+    }, {
+      owner: `reader:${engineIdRef.current}`,
+      player,
+      softRetirePrevious: overlap,
+      softKill: () => {
+        retiringRef.current.add(player);
+        setTimeout(() => {
+          retiringRef.current.delete(player);
+          deactivateLockScreen(player);
+          killPlayer(player);
+        }, TAIL_OVERLAP_MS);
+      },
+    });
+  }, [stopAudio]);
+
+  /** Reconcile intent (pausedRef) with native state only on
+   *  unambiguous, sustained disagreement: a loaded player in the
+   *  paused time-control status while intent is playing means a
+   *  lock-screen/control-centre pause or an interruption; native
+   *  playing while intent is paused means a lock-screen resume.
+   *  Buffering/waiting never flips the icon. iOS emits no status
+   *  event for a lock-screen pause, hence the polling ticker. */
+  const reconcileNative = useCallback((
+    player: AudioPlayer, ayahNo: number, lockMetadata: AudioMetadata, status: any,
+  ) => {
+    if (playerRef.current !== player || !status || waitingRef.current) return;
+    if (status.playing && lockLiveForRef.current !== player) {
+      lockLiveForRef.current = player;
+      activateLockScreen(player, lockMetadata);
+    }
+    if (!pausedRef.current && status.isLoaded && !status.isBuffering
+      && !status.didJustFinish && status.timeControlStatus === 'paused') {
+      const now = Date.now();
+      if (!externalPausedSinceRef.current) externalPausedSinceRef.current = now;
+      if (now - externalPausedSinceRef.current >= 600
+        && now - lastIntentChangeRef.current >= 1500) {
+        clearSwapTimer();
+        killRetiring();
+        pausedRef.current = true;
+        lastIntentChangeRef.current = now;
+        setPaused(true); setBuffering(false);
+        lockLiveForRef.current = null;
+        publishSession(ayahNo, true);
+        notifyUi(ayahNo);
+        activateLockScreen(player, lockMetadata);
+      }
+    } else if (pausedRef.current && status.playing && hasAudioClaim(player)) {
+      pausedRef.current = false;
+      lastIntentChangeRef.current = Date.now();
+      externalPausedSinceRef.current = 0;
+      setPaused(false);
+      publishSession(ayahNo, false);
+      notifyUi(ayahNo);
+      activateLockScreen(player, lockMetadata);
+    } else if (status.timeControlStatus !== 'paused') {
+      externalPausedSinceRef.current = 0;
+    }
+  }, [clearSwapTimer, killRetiring, notifyUi, publishSession]);
+
+  const ensureTicker = useCallback(() => {
+    if (tickerRef.current) return;
+    tickerRef.current = setInterval(() => {
+      const player = playerRef.current;
+      const ayahNo = playingRef.current;
+      if (!player || ayahNo === null || !lockMetadataRef.current) return;
+      try {
+        reconcileNative(player, ayahNo, lockMetadataRef.current, player.currentStatus);
+      } catch { /* player removed underneath us */ }
+    }, 500);
+  }, [reconcileNative]);
 
   const wordIndexAt = useCallback((seconds: number, duration: number): number | null => {
     const { segments, words: w } = segmentsRef.current;
@@ -1122,6 +1214,7 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
     if (playingRef.current === ayahNo && queueRef.current?.mode === queue.mode
       && engineSurahRef.current === surahNo && nowMs - lastStartRef.current < 900) return;
     lastStartRef.current = nowMs;
+    ensurePlaybackAudioMode().catch(() => {});
     const ayah = ayahsRef.current.find(a => a.numberInSurah === ayahNo);
     if (!ayah) { stopAudio(); return; }
     const reciter = reciterRef.current;
@@ -1142,9 +1235,27 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
     }
     clearSwapTimer();
     if (prefetchTimerRef.current) { clearTimeout(prefetchTimerRef.current); prefetchTimerRef.current = null; }
+    if (lockReassertTimerRef.current) {
+      clearTimeout(lockReassertTimerRef.current); lockReassertTimerRef.current = null;
+    }
+    // Previous ayah leaves Now Playing before retiring (tail
+    // included), so its late native release cannot clear this
+    // player's registration and leave "Not Playing".
+    const previousPlayer = playerRef.current;
+    if (previousPlayer && previousPlayer !== player) deactivateLockScreen(previousPlayer);
     playerRef.current = player;
     finishedPlayerRef.current = null;
     errorPlayerRef.current = null;
+    lockLiveForRef.current = null;
+    lastIntentChangeRef.current = Date.now();
+    externalPausedSinceRef.current = 0;
+    const lockMetadata: AudioMetadata = {
+      title: metaRef.current?.englishName ?? `Surah ${engineSurah}`,
+      artist: findReciter(reciter)?.label ?? 'ALQIRAA',
+      albumTitle: `ALQIRAA · Ayah ${ayahNo}`,
+      artworkUrl: findReciter(reciter)?.photo,
+    };
+    lockMetadataRef.current = lockMetadata;
     queueRef.current = queue;
     // Refs are set directly, not only via state: after the reader
     // unmounts (mini-player handoff) there is no render to sync them.
@@ -1165,7 +1276,9 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
           retryRef.current = { key, count: count + 1 };
           setBuffering(true);
           setTimeout(() => {
-            if (playerRef.current === player) startAyahRef.current(queue, pausedRef.current);
+            if (playerRef.current === player && hasAudioClaim(player)) {
+              startAyahRef.current(queue, pausedRef.current);
+            }
           }, 1200);
         } else {
           stopAudio();
@@ -1177,6 +1290,7 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
         if (loadWatchdogRef.current) { clearTimeout(loadWatchdogRef.current); loadWatchdogRef.current = null; }
         retryRef.current = { key: '', count: 0 };
         setBuffering(!!status.isBuffering && !pausedRef.current);
+        reconcileNative(player, ayahNo, lockMetadata, status);
       }
       // Sleep timer expiry mid-ayah, including while exited to the
       // mini-player (the label interval dies with the screen).
@@ -1328,23 +1442,7 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
     // session still points at it (an external claim), not when we
     // have already moved on to this ayah.
     publishSession(ayahNo, startPaused);
-    claimAudio(() => {
-      killPlayer(player);
-      const sess = getReaderSession();
-      if (sess?.player === player) {
-        setReaderSession(null);
-        setMiniPlayer(null);
-      }
-    }, {
-      softRetirePrevious: overlap,
-      softKill: () => {
-        retiringRef.current.add(player);
-        setTimeout(() => {
-          retiringRef.current.delete(player);
-          killPlayer(player);
-        }, TAIL_OVERLAP_MS);
-      },
-    });
+    registerClaim(player, overlap);
     // Play FIRST. State, lock screen, word timings and creating
     // preload players all used to run before play(), so their cost
     // was silence between ayahs.
@@ -1369,7 +1467,7 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
       // While paused, keep waiting instead.
       const armWatchdog = () => {
         loadWatchdogRef.current = setTimeout(() => {
-          if (playerRef.current !== player) return;
+          if (playerRef.current !== player || !hasAudioClaim(player)) return;
           if (pausedRef.current) { armWatchdog(); return; }
           const key = `${engineSurah}:${ayahNo}`;
           const count = retryRef.current.key === key ? retryRef.current.count : 0;
@@ -1384,18 +1482,17 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
       };
       armWatchdog();
     }
-    try {
-      // In Expo Go on Android this native call fails with a system
-      // toast ("Failed to activate lock screen controls") that JS
-      // cannot catch — only activate in a real build.
-      if (IS_REAL_BUILD) {
-        player.setActiveForLockScreen(true, {
-          title: `${metaRef.current?.englishName ?? 'Surah'} · Ayah ${ayahNo}`,
-          artist: findReciter(reciter)?.label ?? 'ALQIRAA',
-          albumTitle: 'ALQIRAA',
-        });
+    // Register Now Playing now (real builds only — activateLockScreen
+    // guards Expo Go, where the native call toasts), and re-assert
+    // after the retiring tail is gone so its release cannot clear it.
+    activateLockScreen(player, lockMetadata);
+    ensureTicker();
+    lockReassertTimerRef.current = setTimeout(() => {
+      lockReassertTimerRef.current = null;
+      if (playerRef.current === player && hasAudioClaim(player)) {
+        activateLockScreen(player, lockMetadata);
       }
-    } catch { /* lock screen is a real-build surface; playback continues */ }
+    }, TAIL_OVERLAP_MS + 300);
 
     // Word follow-along data for this ayah (only when enabled).
     const segState = segmentsRef.current;
@@ -1473,7 +1570,7 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
         listRef.current?.scrollToIndex({ index: ayahNo - 1, viewPosition: 0.25, animated: true });
       } catch { /* row not laid out yet */ }
     }
-  }, [surahNo, clearSwapTimer, notifyUi, publishSession, router, stopAudio, wordIndexAt, recordAyahsRead]);
+  }, [surahNo, clearSwapTimer, ensureTicker, killRetiring, notifyUi, publishSession, reconcileNative, registerClaim, router, stopAudio, wordIndexAt, recordAyahsRead]);
   startAyahRef.current = startAyah;
 
   const playSingle = useCallback((ayah: Ayah) => {
@@ -1512,7 +1609,7 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
     // autoplay must never restart it.
     if (adoptedRef.current) return;
     const sess = getReaderSession();
-    if (sess?.surahNo === surahNo && sess.player) return;
+    if (sess?.surahNo === surahNo && sess.player && hasAudioClaim(sess.player)) return;
     playWholeSurah();
   }, [autoplay, ayahs, meta, playWholeSurah, surahNo]);
 
@@ -1537,7 +1634,18 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
     if (waitingRef.current && pendingNextRef.current) {
       if (pausedRef.current) {
         const next = pendingNextRef.current;
+        // Another engine claimed during the gap: start the pending
+        // ayah fresh (claiming) instead of re-arming a dead timer.
+        if (!playerRef.current || !hasAudioClaim(playerRef.current)) {
+          pendingNextRef.current = null; waitingRef.current = false;
+          setWaiting(false);
+          startAyahRef.current(next);
+          return;
+        }
+        ensurePlaybackAudioMode(true).catch(() => {});
+        registerClaim(playerRef.current);
         pausedRef.current = false;
+        lastIntentChangeRef.current = Date.now();
         setPaused(false);
         if (playingRef.current !== null) publishSession(playingRef.current, false);
         notifyUi(playingRef.current);
@@ -1548,6 +1656,7 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
       } else {
         if (delayTimerRef.current) { clearTimeout(delayTimerRef.current); delayTimerRef.current = null; }
         pausedRef.current = true;
+        lastIntentChangeRef.current = Date.now();
         setPaused(true);
         if (playingRef.current !== null) publishSession(playingRef.current, true);
         notifyUi(playingRef.current);
@@ -1555,22 +1664,39 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
       return;
     }
     const p = playerRef.current;
-    if (!p) return;
+    if (!p || !hasAudioClaim(p)) {
+      // Killed by another engine while paused: restart the queue
+      // position fresh (claiming) instead of play()ing a removed
+      // zombie on top of whoever owns audio now.
+      const q = queueRef.current;
+      if (q) startAyahRef.current({ ...q }, false);
+      return;
+    }
+    lastIntentChangeRef.current = Date.now();
+    externalPausedSinceRef.current = 0;
     if (pausedRef.current) {
+      ensurePlaybackAudioMode(true).catch(() => {});
+      registerClaim(p); // kill anything that started meanwhile
       pausedRef.current = false;
       p.play(); setPaused(false);
+      lockLiveForRef.current = null;
+      if (lockMetadataRef.current) activateLockScreen(p, lockMetadataRef.current);
     } else {
       // Pause means pause: no decaying tail, no pending swap.
       clearSwapTimer();
       killRetiring();
       pausedRef.current = true;
       p.pause(); setPaused(true); setBuffering(false);
+      lockLiveForRef.current = null;
+      // Native pause() never refreshes Now Playing; re-registering
+      // writes rate 0 + true elapsed to the control centre.
+      if (lockMetadataRef.current) activateLockScreen(p, lockMetadataRef.current);
     }
     if (playingRef.current !== null) {
       publishSession(playingRef.current, pausedRef.current);
       notifyUi(playingRef.current);
     }
-  }, [clearSwapTimer, killRetiring, notifyUi, publishSession]);
+  }, [clearSwapTimer, killRetiring, notifyUi, publishSession, registerClaim]);
 
   const changeSpeed = useCallback((rate: number) => {
     setSpeed(rate); savePrefs({ speed: rate });
@@ -1658,6 +1784,12 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
     if (adoptedRef.current) return;
     const sess = getReaderSession();
     if (!sess || sess.surahNo !== surahNo || !sess.player || !sess.queue) return;
+    if (!hasAudioClaim(sess.player)) {
+      // Zombie session: another engine took over. Never adopt it.
+      setReaderSession(null);
+      setMiniPlayer(null);
+      return;
+    }
     adoptedRef.current = true;
     setPlaying(sess.playingAyah);
     setPaused(sess.paused);
