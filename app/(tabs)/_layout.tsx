@@ -52,19 +52,33 @@ function AndroidTabBar({ state, navigation }: any) {
   const { settings } = useSettings();
   const insets = useSafeAreaInsets();
   const dark = resolvedTheme === 'dark';
+  // IN FLOW, never absolute: bottom-tabs gives the custom tabBar a
+  // container whose height is the bar's own height. An absolutely
+  // positioned pill overflows that collapsed container, and Android
+  // does not deliver touches outside a parent's bounds — the pill
+  // rendered beautifully and ignored every tap (v46 bug). Padding
+  // here creates the floating look inside real, tappable bounds.
   return (
-    <View pointerEvents="box-none" style={[styles.androidWrap, { bottom: Math.max(insets.bottom, 12) }]}>
+    <View style={[styles.androidWrap, {
+      paddingBottom: Math.max(insets.bottom, 12), backgroundColor: colors.bg,
+    }]}>
       <View style={[styles.androidBar, {
         backgroundColor: dark ? 'rgba(28,36,31,0.94)' : 'rgba(255,255,255,0.94)',
         borderColor: colors.border,
       }]}>
-        {ANDROID_TABS.map((tab, i) => {
-          const selected = state.index === i;
+        {ANDROID_TABS.map(tab => {
+          const route = state.routes.find((r: any) => r.name === tab.name);
+          const selected = state.routes[state.index]?.name === tab.name;
           const label = t(settings.uiLanguage, tab.label);
           return (
             <Pressable key={tab.name} accessibilityRole="tab" accessibilityLabel={label}
               accessibilityState={{ selected }}
-              onPress={() => { if (!selected) { haptic('selection'); navigation.navigate(tab.name); } }}
+              onPress={() => {
+                // No navigation.emit: expo-router's Tabs navigation
+                // prop has no emit (device log: emit is not a
+                // function) — navigate directly.
+                if (!selected) { haptic('selection'); navigation.navigate(tab.name, route?.params); }
+              }}
               style={styles.androidTab}>
               <View style={[styles.androidCapsule, selected && { backgroundColor: colors.primarySoft }]}>
                 <Icon name={tab.icon} size={23} color={selected ? colors.primary : colors.muted} weight="bold" solid />
@@ -82,7 +96,7 @@ function AndroidTabBar({ state, navigation }: any) {
 }
 
 const styles = StyleSheet.create({
-  androidWrap: { position: 'absolute', left: 14, right: 14, zIndex: 40 },
+  androidWrap: { paddingHorizontal: 14, paddingTop: 6 },
   androidBar: {
     height: ANDROID_TAB_BAR_HEIGHT, flexDirection: 'row', alignItems: 'stretch',
     borderRadius: 32, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 6,

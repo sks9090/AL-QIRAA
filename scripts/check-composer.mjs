@@ -27,8 +27,8 @@ let fail = 0;
 const check = (cond, msg) => { if (!cond) { console.error(msg); fail++; } };
 
 // The exact three-state formula, nothing else.
-check(/paddingBottom: IS_ANDROID\s*\n?\s*\? keyboardUp \? space\.md : androidTabClearance\(insets\.bottom\) \+ space\.sm\s*\n?\s*: keyboardUp \? space\.md : insets\.bottom \+ space\.sm,/.test(ask),
-  'ask: composer paddingBottom must be Android keyboard space.md / Android closed androidTabClearance+space.sm / iOS keyboard space.md / iOS closed insets.bottom + space.sm');
+check(/paddingBottom: IS_ANDROID\s*\n?\s*\? keyboardUp \? space\.md : space\.sm\s*\n?\s*: keyboardUp \? space\.md : insets\.bottom \+ space\.sm,/.test(ask),
+  'ask: composer paddingBottom must be Android keyboard space.md / Android closed space.sm (in-flow pill) / iOS keyboard space.md / iOS closed insets.bottom + space.sm');
 // The regression itself: a numeric tab-bar-sized pad on the inset.
 check(!/insets\.bottom \+ \d/.test(ask),
   'ask: insets.bottom + <number> double-counts the tab bar (the composer gap) — use space.sm/space.md');

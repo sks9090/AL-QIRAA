@@ -9,7 +9,7 @@ import AsyncStorage from '../../src/storage';
 import { askAlqiraa, ASK_TOPICS, SUGGESTED_QUESTIONS, AskAnswer, AskSource } from '../../src/ask';
 import { useColors, useSettings } from '../../src/store';
 import { arabicText, Card, Chip, FadeIn, Header, Icon, PressScale, SectionHeader, type ThemeColors } from '../../src/ui';
-import { androidTabClearance, radius, space } from '../../src/theme';
+import { radius, space } from '../../src/theme';
 
 type Turn = { question: string; answer?: AskAnswer; failed?: boolean };
 
@@ -377,9 +377,10 @@ export default function Ask() {
 
       {/*
         Composer placement, no gap on either platform:
-        - Android (v46): custom floating iPhone-style tab pill
-          overlays the scene, so closed pad = androidTabClearance
-          + 8 (flush above the pill); keyboard hides the pill and
+        - Android (v46.1): custom floating iPhone-style tab pill is
+          IN FLOW below the scene (absolute pill = untappable on
+          Android), so closed pad = space.sm flush above the pill;
+          keyboard hides the pill and
           adjustResize makes window bottom the keyboard top, so
           space.md sits it right above the keyboard.
           The old insets.bottom + 72 pad double-counted the tab bar
@@ -400,7 +401,7 @@ export default function Ask() {
       <View style={{
         paddingHorizontal: space.gutter, paddingTop: space.md,
         paddingBottom: IS_ANDROID
-          ? keyboardUp ? space.md : androidTabClearance(insets.bottom) + space.sm
+          ? keyboardUp ? space.md : space.sm
           : keyboardUp ? space.md : insets.bottom + space.sm,
         backgroundColor: colors.bg,
       }}>

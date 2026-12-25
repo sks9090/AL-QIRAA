@@ -32,7 +32,10 @@ export const I = {
     "No premade playlists": "لا قوائم جاهزة",
     "Ready-made playlists are gone. Your Playlists holds only playlists you create yourself — your surahs, your order, your picture.": "اختفت القوائم الجاهزة. قوائمك تحتوي فقط على ما تنشئه بنفسك — سورك، ترتيبك، صورتك.",
     "More real faces": "المزيد من الوجوه الحقيقية",
-    "Seven more reciters now show their real face, found with a free licence and credited. Where no freely-shareable portrait exists, we keep unique artwork rather than use a photo we have no right to share.": "سبعة قرّاء آخرون يظهرون وجههم الحقيقي، بترخيص حر مع ذكر المصدر. وحيث لا توجد صورة حرة، نبقي عملًا فنيًا فريدًا بدل صورة لا حق لنا في مشاركتها."
+    "Seven more reciters now show their real face, found with a free licence and credited. Where no freely-shareable portrait exists, we keep unique artwork rather than use a photo we have no right to share.": "سبعة قرّاء آخرون يظهرون وجههم الحقيقي، بترخيص حر مع ذكر المصدر. وحيث لا توجد صورة حرة، نبقي عملًا فنيًا فريدًا بدل صورة لا حق لنا في مشاركتها.",
+    "Android tabs fixed.": "تم إصلاح تبويبات أندرويد.",
+    "Tabs tap again": "التبويبات تعمل باللمس مجددًا",
+    "On Android the floating tab pill now responds to every tap — Home, Quran, Ask, Prayer and More all navigate as they should.": "على أندرويد تستجيب حبة التبويبات العائمة الآن لكل لمسة — الرئيسية والقرآن واسأل والصلاة والمزيد كلها تنتقل كما يجب."
   },
   "ur": {
     "See all": "سب دیکھیں",
@@ -67,7 +70,10 @@ export const I = {
     "No premade playlists": "کوئی تیار پلے لسٹ نہیں",
     "Ready-made playlists are gone. Your Playlists holds only playlists you create yourself — your surahs, your order, your picture.": "تیار پلے لسٹس ختم۔ آپ کی پلے لسٹس میں صرف وہی ہیں جو آپ بنائیں — آپ کی سورتیں، ترتیب، تصویر۔",
     "More real faces": "مزید اصل چہرے",
-    "Seven more reciters now show their real face, found with a free licence and credited. Where no freely-shareable portrait exists, we keep unique artwork rather than use a photo we have no right to share.": "سات مزید قاری اصل چہرہ دکھاتے ہیں، مفت لائسنس اور حوالے کے ساتھ۔ جہاں آزاد تصویر نہیں، وہاں منفرد آرٹ ورک رکھتے ہیں۔"
+    "Seven more reciters now show their real face, found with a free licence and credited. Where no freely-shareable portrait exists, we keep unique artwork rather than use a photo we have no right to share.": "سات مزید قاری اصل چہرہ دکھاتے ہیں، مفت لائسنس اور حوالے کے ساتھ۔ جہاں آزاد تصویر نہیں، وہاں منفرد آرٹ ورک رکھتے ہیں۔",
+    "Android tabs fixed.": "Android ٹیبز ٹھیک ہو گئے۔",
+    "Tabs tap again": "ٹیبز پھر ٹیپ ہوتے ہیں",
+    "On Android the floating tab pill now responds to every tap — Home, Quran, Ask, Prayer and More all navigate as they should.": "Android پر تیرتی ٹیب گولی اب ہر ٹیپ پر جواب دیتی ہے — ہوم، قرآن، پوچھیں، نماز اور مزید سب درست منتقل ہوتے ہیں۔"
   },
   "fr": {
     "See all": "Tout voir",
@@ -102,7 +108,10 @@ export const I = {
     "No premade playlists": "Aucune playlist préfabriquée",
     "Ready-made playlists are gone. Your Playlists holds only playlists you create yourself — your surahs, your order, your picture.": "Les playlists toutes faites ont disparu. Vos playlists ne contient que celles que vous créez — vos sourates, votre ordre, votre image.",
     "More real faces": "Plus de vrais visages",
-    "Seven more reciters now show their real face, found with a free licence and credited. Where no freely-shareable portrait exists, we keep unique artwork rather than use a photo we have no right to share.": "Sept récitateurs de plus montrent leur vrai visage, sous licence libre et crédité. Sans portrait librement partageable, nous gardons une illustration unique."
+    "Seven more reciters now show their real face, found with a free licence and credited. Where no freely-shareable portrait exists, we keep unique artwork rather than use a photo we have no right to share.": "Sept récitateurs de plus montrent leur vrai visage, sous licence libre et crédité. Sans portrait librement partageable, nous gardons une illustration unique.",
+    "Android tabs fixed.": "Onglets Android réparés.",
+    "Tabs tap again": "Les onglets répondent à nouveau",
+    "On Android the floating tab pill now responds to every tap — Home, Quran, Ask, Prayer and More all navigate as they should.": "Sur Android, la pilule d'onglets flottante répond désormais à chaque toucher — Accueil, Coran, Demander, Prière et Plus naviguent comme il faut."
   },
   "es": {
     "See all": "Ver todo",
@@ -137,7 +146,10 @@ export const I = {
     "No premade playlists": "Sin listas prefabricadas",
     "Ready-made playlists are gone. Your Playlists holds only playlists you create yourself — your surahs, your order, your picture.": "Las listas prefabricadas desaparecieron. Tus listas solo contiene las que creas tú: tus suras, tu orden, tu imagen.",
     "More real faces": "Más rostros reales",
-    "Seven more reciters now show their real face, found with a free licence and credited. Where no freely-shareable portrait exists, we keep unique artwork rather than use a photo we have no right to share.": "Siete recitadores más muestran su rostro real, con licencia libre y crédito. Sin retrato libremente compartible, mantenemos una ilustración única."
+    "Seven more reciters now show their real face, found with a free licence and credited. Where no freely-shareable portrait exists, we keep unique artwork rather than use a photo we have no right to share.": "Siete recitadores más muestran su rostro real, con licencia libre y crédito. Sin retrato libremente compartible, mantenemos una ilustración única.",
+    "Android tabs fixed.": "Pestañas de Android reparadas.",
+    "Tabs tap again": "Las pestañas responden otra vez",
+    "On Android the floating tab pill now responds to every tap — Home, Quran, Ask, Prayer and More all navigate as they should.": "En Android la píldora flotante de pestañas ahora responde a cada toque: Inicio, Corán, Preguntar, Oración y Más navegan como deben."
   },
   "tr": {
     "See all": "Tümünü gör",
@@ -172,7 +184,10 @@ export const I = {
     "No premade playlists": "Hazır liste yok",
     "Ready-made playlists are gone. Your Playlists holds only playlists you create yourself — your surahs, your order, your picture.": "Hazır listeler kaldırıldı. Listeleriniz yalnızca kendinizin oluşturduklarını içerir — sureleriniz, sıranız, resminiz.",
     "More real faces": "Daha fazla gerçek yüz",
-    "Seven more reciters now show their real face, found with a free licence and credited. Where no freely-shareable portrait exists, we keep unique artwork rather than use a photo we have no right to share.": "Yedi okuyucu daha gerçek yüzünü gösteriyor; ücretsiz lisans ve kaynak belirtildi. Özgürce paylaşılabilen portre yoksa benzersiz çizimi koruyoruz."
+    "Seven more reciters now show their real face, found with a free licence and credited. Where no freely-shareable portrait exists, we keep unique artwork rather than use a photo we have no right to share.": "Yedi okuyucu daha gerçek yüzünü gösteriyor; ücretsiz lisans ve kaynak belirtildi. Özgürce paylaşılabilen portre yoksa benzersiz çizimi koruyoruz.",
+    "Android tabs fixed.": "Android sekmeleri düzeltildi.",
+    "Tabs tap again": "Sekmeler yine dokunulabilir",
+    "On Android the floating tab pill now responds to every tap — Home, Quran, Ask, Prayer and More all navigate as they should.": "Android'de yüzen sekme hapı artık her dokunuşa yanıt veriyor — Ana Sayfa, Kur'an, Sor, Namaz ve Daha Fazla gerektiği gibi gidiyor."
   },
   "id": {
     "See all": "Lihat semua",
@@ -207,7 +222,10 @@ export const I = {
     "No premade playlists": "Tidak ada playlist bawaan",
     "Ready-made playlists are gone. Your Playlists holds only playlists you create yourself — your surahs, your order, your picture.": "Playlist bawaan sudah dihapus. Playlist Anda hanya berisi yang Anda buat sendiri — surah, urutan, gambar Anda.",
     "More real faces": "Lebih banyak wajah asli",
-    "Seven more reciters now show their real face, found with a free licence and credited. Where no freely-shareable portrait exists, we keep unique artwork rather than use a photo we have no right to share.": "Tujuh qari lagi menampilkan wajah aslinya, lisensi bebas dan dicantumkan sumbernya. Tanpa potret bebas, kami mempertahankan karya unik."
+    "Seven more reciters now show their real face, found with a free licence and credited. Where no freely-shareable portrait exists, we keep unique artwork rather than use a photo we have no right to share.": "Tujuh qari lagi menampilkan wajah aslinya, lisensi bebas dan dicantumkan sumbernya. Tanpa potret bebas, kami mempertahankan karya unik.",
+    "Android tabs fixed.": "Tab Android diperbaiki.",
+    "Tabs tap again": "Tab bisa diketuk lagi",
+    "On Android the floating tab pill now responds to every tap — Home, Quran, Ask, Prayer and More all navigate as they should.": "Di Android pil tab melayang kini merespons setiap ketukan — Beranda, Quran, Tanya, Salat, dan Lainnya semua bernavigasi sebagaimana mestinya."
   },
   "ms": {
     "See all": "Lihat semua",
@@ -242,7 +260,10 @@ export const I = {
     "No premade playlists": "Tiada senarai main siap",
     "Ready-made playlists are gone. Your Playlists holds only playlists you create yourself — your surahs, your order, your picture.": "Senarai main siap telah dibuang. Senarai anda hanya yang anda cipta sendiri — surah, susunan, gambar anda.",
     "More real faces": "Lebih banyak wajah sebenar",
-    "Seven more reciters now show their real face, found with a free licence and credited. Where no freely-shareable portrait exists, we keep unique artwork rather than use a photo we have no right to share.": "Tujuh qari lagi menunjukkan wajah sebenar, lesen bebas dan dikreditkan. Tanpa potret bebas dikongsi, kami kekalkan karya unik."
+    "Seven more reciters now show their real face, found with a free licence and credited. Where no freely-shareable portrait exists, we keep unique artwork rather than use a photo we have no right to share.": "Tujuh qari lagi menunjukkan wajah sebenar, lesen bebas dan dikreditkan. Tanpa potret bebas dikongsi, kami kekalkan karya unik.",
+    "Android tabs fixed.": "Tab Android dibaiki.",
+    "Tabs tap again": "Tab boleh diketuk semula",
+    "On Android the floating tab pill now responds to every tap — Home, Quran, Ask, Prayer and More all navigate as they should.": "Di Android pil tab terapung kini bertindak balas pada setiap ketukan — Laman Utama, Quran, Tanya, Solat dan Lagi semuanya bernavigasi sebagaimana sepatutnya."
   },
   "so": {
     "See all": "Dhammaan arag",
@@ -277,6 +298,9 @@ export const I = {
     "No premade playlists": "Playlist diyaarsan ma jiraan",
     "Ready-made playlists are gone. Your Playlists holds only playlists you create yourself — your surahs, your order, your picture.": "Playlist-yadii diyaarsanaa waa tageen. Kuwaagu waa oo keliya kuwa aad samaysato — suuradahaaga, nidaamkaaga, sawirkaaga.",
     "More real faces": "Wajiyo dhab ah oo dheeraad ah",
-    "Seven more reciters now show their real face, found with a free licence and credited. Where no freely-shareable portrait exists, we keep unique artwork rather than use a photo we have no right to share.": "Toddoba qari oo kale ayaa muujinaya wajigooda dhabta ah, ruqsad xor ah lana sheegay isha. Sawir xor ah la'aan, farshaxan gaar ah ayaan haynaa."
+    "Seven more reciters now show their real face, found with a free licence and credited. Where no freely-shareable portrait exists, we keep unique artwork rather than use a photo we have no right to share.": "Toddoba qari oo kale ayaa muujinaya wajigooda dhabta ah, ruqsad xor ah lana sheegay isha. Sawir xor ah la'aan, farshaxan gaar ah ayaan haynaa.",
+    "Android tabs fixed.": "Tab-yada Android waa la hagaajiyay.",
+    "Tabs tap again": "Tab-yadu mar kale waa la taaban karaa",
+    "On Android the floating tab pill now responds to every tap — Home, Quran, Ask, Prayer and More all navigate as they should.": "Android, kiniinka tab-yada sabbaynaya hadda wuu ka jawaabaa taabasho kasta — Hoyga, Qur'aanka, Weydii, Salaadda iyo Wax kale dhammaan si sax ah ayay u socdaan."
   }
 };

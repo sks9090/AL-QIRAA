@@ -281,6 +281,14 @@ export type WhatsNewRelease = {
  */
 export const WHATS_NEW_RELEASES: WhatsNewRelease[] = [
   {
+    version: '2.32.1',
+    title: "What's New",
+    intro: 'Android tabs fixed.',
+    items: [
+      { icon: 'checkmark.circle.fill', title: 'Tabs tap again', body: 'On Android the floating tab pill now responds to every tap — Home, Quran, Ask, Prayer and More all navigate as they should.' },
+    ],
+  },
+  {
     version: '2.32.0',
     title: "What's New",
     intro: 'Android, beautiful like iPhone.',

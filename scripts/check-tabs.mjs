@@ -19,3 +19,17 @@ for (const needle of ['AndroidTabBar','tabBarHideOnKeyboard: true',"Platform.OS 
 if (/android_ripple|rippleColor=\{colors\.primarySoft\}[\s\S]*AndroidTabBar/.test(src) && src.indexOf('AndroidTabBar') < src.indexOf('rippleColor')) { console.error('android ripple'); fail++; }
 if (fail) process.exit(1);
 console.log('check-tabs: Android custom floating iPhone-style pill, iOS native ✓');
+
+// v46.1: Android pill must be IN FLOW. Absolute pill inside the
+// collapsed bottom-tabs container renders but Android never
+// delivers touches outside parent bounds — tabs looked fine and
+// did nothing. Route-based selection + canonical tabPress emit.
+if (/androidWrap:\s*\{[^}]*position:\s*'absolute'/.test(src)) { console.error('android tab pill must not be absolute (untappable on Android)'); fail++; }
+if (src.includes('pointerEvents="box-none"')) { console.error('android tab pill pointerEvents box-none banned'); fail++; }
+for (const needle of ['paddingHorizontal: 14, paddingTop: 6', 'state.routes[state.index]?.name', 'navigation.navigate(tab.name, route?.params)']) {
+  if (!src.includes(needle)) { console.error('android tabs missing', needle); fail++; }
+}
+if (fail) process.exit(1);
+console.log('check-tabs: Android pill in-flow + route-based navigation (tappable) ✓');
+if (src.includes('navigation.emit({')) { console.error('expo-router Tabs navigation has no emit'); fail++; }
+if (fail) process.exit(1);
