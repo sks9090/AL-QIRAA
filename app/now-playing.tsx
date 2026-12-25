@@ -120,6 +120,7 @@ function NowPlayingScreen({ params }: {
   // forever). Track the last moment playback time actually moved.
   const lastAdvanceRef = useRef({ key: '', time: 0, at: 0 });
   const lastStartRef = useRef(0);
+  const playingReciterRef = useRef<string | null>(null);
   const publishMiniRef = useRef<(isPlaying: boolean) => void>(() => {});
   const togglePlayRef = useRef<() => void>(() => {});
   const stopPlayerRef = useRef<() => void>(() => {});
@@ -163,7 +164,7 @@ function NowPlayingScreen({ params }: {
   stateRef.current = { itemIndex, ayah, repeat, queue, reciterId: reciter.id };
   const failCalmlyRef = useRef<(e: unknown) => void>(() => {});
   const startAtRef = useRef<
-    (i: number, a: number, overlap?: boolean, startPaused?: boolean) => void>(() => {});
+    (i: number, a: number, overlap?: boolean, startPaused?: boolean, force?: boolean) => void>(() => {});
   const continueNextRef = useRef(true);
   continueNextRef.current = continueNext;
 
@@ -219,7 +220,7 @@ function NowPlayingScreen({ params }: {
         nextCurrent = prev.current; // stale/out-of-order tick
       }
       if (nextDuration > 0) nextCurrent = Math.min(nextCurrent, nextDuration);
-      if (sameAyah && Math.abs(nextCurrent - prev.current) < 0.04
+      if (sameAyah && Math.abs(nextCurrent - prev.current) < 0.2
         && nextDuration === prev.duration) return prev;
       return { current: nextCurrent, duration: nextDuration };
     });
@@ -256,7 +257,8 @@ function NowPlayingScreen({ params }: {
       const now = Date.now();
       if (!externalPausedSinceRef.current) externalPausedSinceRef.current = now;
       if (now - externalPausedSinceRef.current >= 600
-        && now - lastIntentChangeRef.current >= 1500) {
+        && now - lastIntentChangeRef.current >= 1500
+        && now - lastStartRef.current >= 2500) {
         clearSwapTimer();
         killRetiring();
         setIntent(false);
@@ -562,7 +564,7 @@ function NowPlayingScreen({ params }: {
   handleStatusRef.current = handleStatus;
 
   const startAt = useCallback((
-    i: number, a: number, overlap = false, startPaused = false,
+    i: number, a: number, overlap = false, startPaused = false, force = false,
   ) => {
     const { reciterId } = stateRef.current;
     let q = stateRef.current.queue;
@@ -572,12 +574,13 @@ function NowPlayingScreen({ params }: {
     // Double-tap / autoplay+manual guard: re-starting the ayah that
     // just started would stack a second player on the same audio.
     const nowMs = Date.now();
-    if (!overlap && !startPaused && intentRef.current
+    if (!force && !overlap && !startPaused && intentRef.current
       && playerRef.current && hasAudioClaim(playerRef.current)
       && stateRef.current.itemIndex === i
       && stateRef.current.ayah === clampedAyah
       && nowMs - lastStartRef.current < 900) return;
     lastStartRef.current = nowMs;
+    playingReciterRef.current = reciterId;
     ensurePlaybackAudioMode().catch(() => {});
 
     // Continuous recitation while minimised: the append-next-surah
@@ -789,6 +792,7 @@ function NowPlayingScreen({ params }: {
         // Re-assert the claim under this mount's owner: kills any
         // tail/other engine, and future kills shut this mount down.
         registerClaim(sess.player);
+        playingReciterRef.current = stateRef.current.reciterId;
         setItemIndex(sess.itemIndex);
         setAyah(sess.ayah);
         setIntent(adoptedIntent);
@@ -814,6 +818,23 @@ function NowPlayingScreen({ params }: {
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [queue.length]);
+
+  // Reciter switch mid-playback: restart the CURRENT ayah with the
+  // new voice immediately. Without this the old voice finished the
+  // ayah, the preload pool (keyed by reciter) was empty for the new
+  // voice, and the next ayah cold-started into a long
+  // "Loading recitation…" stall with flickering labels.
+  useEffect(() => {
+    if (!playingReciterRef.current || playingReciterRef.current === reciter.id) return;
+    if (!playerRef.current || finished) return;
+    prefetchRef.current.forEach(pl => { try { pl.remove(); } catch { /* noop */ } });
+    prefetchRef.current.clear();
+    durationsRef.current.clear();
+    retryRef.current = { key: '', count: 0 };
+    const { itemIndex: ii, ayah: a } = stateRef.current;
+    startAtRef.current(ii, a, false, !intentRef.current, true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reciter.id]);
 
   useEffect(() => () => {
     if (minimizedRef.current) return; // mini-player owns it now
@@ -1091,13 +1112,13 @@ function NowPlayingScreen({ params }: {
             style={{ height: 36 }}
           />
           <View style={s.timeRow}>
-            <Text maxFontSizeMultiplier={1.3} style={s.timeText}>{fmtTime(elapsedSeconds)}</Text>
-            <Text maxFontSizeMultiplier={1.3} style={s.timeText}>
+            <Text maxFontSizeMultiplier={1.3} numberOfLines={1} style={[s.timeText, s.timeSide]}>{fmtTime(elapsedSeconds)}</Text>
+            <Text maxFontSizeMultiplier={1.3} numberOfLines={1} style={[s.timeText, s.timeCenter]}>
               Ayah {ayah}{progress.duration > 0
                 ? ` · ${fmtTime(progress.current)} / ${fmtTime(progress.duration)}`
                 : buffering && playing ? ' · loading' : ''}
             </Text>
-            <Text maxFontSizeMultiplier={1.3} style={s.timeText}>
+            <Text maxFontSizeMultiplier={1.3} numberOfLines={1} style={[s.timeText, s.timeSide, s.timeRight]}>
               -{fmtTime(Math.max(0, totalSeconds - elapsedSeconds))}
             </Text>
           </View>
@@ -1230,6 +1251,9 @@ const s = StyleSheet.create({
   progressBlock: { marginTop: space.xl },
   timeRow: { flexDirection: 'row', justifyContent: 'space-between', gap: space.md, marginTop: space.xs },
   timeText: { ...type.footnote, color: 'rgba(255,255,255,0.65)', fontVariant: ['tabular-nums'] },
+  timeSide: { minWidth: 52, flexShrink: 0 },
+  timeCenter: { flex: 1, textAlign: 'center' },
+  timeRight: { textAlign: 'right' },
   controls: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
     gap: space.lg, marginTop: space.lg,

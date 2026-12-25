@@ -16,6 +16,8 @@ if (!np.includes('lastAdvanceRef') || !np.includes('9000')) errors.push('stall w
 if (!np.includes('setBuffering(intentRef.current')) errors.push('ticker must update buffering from live status');
 if (np.includes('fmtTime(progress.current)} / {fmtTime(progress.duration)}') && !np.includes('progress.duration > 0'))
   errors.push('ayah clock can read 0:00 / 0:00');
+if (!np.includes('playingReciterRef')) errors.push('reciter switch must restart current ayah');
+if (!np.includes('timeCenter') || !np.includes('timeSide')) errors.push('time labels need fixed columns');
 const dl = readFileSync(join(root, 'app/downloads.tsx'), 'utf8');
 const save = dl.match(/<PrimaryButton[^>]*label="Save backup"[^>]*\/>/s)?.[0] ?? '';
 const restore = dl.match(/<PrimaryButton[^>]*label="Restore backup"[^>]*\/>/s)?.[0] ?? '';
