@@ -13,7 +13,7 @@ import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
-import Svg, { Circle, Defs, LinearGradient as SvgLinearGradient, Path, Pattern, RadialGradient, Rect, Stop } from 'react-native-svg';
+import Svg, { Defs, Path, Pattern, Rect } from 'react-native-svg';
 import { useStore } from './store';
 import { useOnline } from './net';
 import { ARABIC_FONT, ARABIC_LINE_HEIGHT, motion, radius, shadow, space } from './theme';
@@ -255,547 +255,123 @@ export const HeroGradient = memo(function HeroGradient({ children, style }: { ch
 });
 
 /**
- * Living sun arc. One dome of sky, read left-to-right in time:
- * by day a glowing sun travels Sunrise → Maghrib (glow and sky
- * brightness swell to midday, then warm and dim as it sets);
- * through Maghrib → Isha it sinks while a crescent moon rises
- * from the opposite horizon, stars fade in, and the moon crosses
- * the night dome Maghrib → Fajr; at dawn both share the sky
- * briefly before the sun takes over. Endpoint labels swap with
- * the body in charge, so the arc explains itself at a glance.
- *
- * Performance contract: the SVG sky/track/paths are memoised and
- * rebuild at most once a minute (when "now" ticks). All motion —
- * sun/moon travel along the arc, glow, sky crossfades, stars,
- * labels — is Animated transform/opacity on overlay views on the
- * native driver, interpolated from a single 0..1 arc fraction per
- * body. Nothing re-renders per frame. Reduce Motion settles every
- * value instantly with no entrance travel or twinkle.
+ * Prayer hero sky. No illustration — just light. The card itself is
+ * the sky: a deep gradient that shifts with the time of day (dawn
+ * plum, emerald day, dusk amber, night navy) with a soft glow pooled
+ * at the horizon, brightest near sunrise and sunset. Colours are
+ * interpolated continuously between keyframes anchored to the real
+ * prayer times, so the hero at 15:00 never looks like the hero at
+ * 19:00, and there is nothing cartoonish to read or misread.
+ * Text inside uses colors.heroText / heroMuted / heroGold — every
+ * palette stays deep enough for white type.
  */
-type SunArcPhase = 'dawn' | 'day' | 'dusk' | 'night';
+type SkyPalette = { stops: [string, string, string]; glow: string };
 
-type SunArcTargets = {
-  phase: SunArcPhase;
-  sunFrac: number; sunOpacity: number;
-  moonFrac: number; moonOpacity: number;
-  stars: number;
-  skyDawn: number; skyDay: number; skyDusk: number;
-  /** 1 = Sunrise/Maghrib labels, 0 = Maghrib/Fajr labels. */
-  dayLabels: number;
-  elapsedFrac: number;
-  /** Small prayer markers on the arc for the current phase. */
-  dotFracs: number[];
-  sunriseLabel: string; maghribLabel: string; fajrLabel: string;
-  centreLabel: string;
-  a11yLabel: string;
+const SKY: Record<'dawn' | 'day' | 'dusk' | 'night', SkyPalette> = {
+  dawn: { stops: ['#1C2342', '#4B3358', '#7E5346'], glow: 'rgba(255,178,112,0.38)' },
+  day: { stops: ['#07332F', '#0A4F3E', '#11604A'], glow: 'rgba(255,214,140,0.16)' },
+  dusk: { stops: ['#151C3E', '#4A2C4E', '#8A4A38'], glow: 'rgba(255,138,76,0.42)' },
+  night: { stops: ['#040C18', '#08182A', '#0C2733'], glow: 'rgba(148,184,255,0.12)' },
 };
 
-const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
-
-function sunArcMinutes(t?: string): number | null {
+function skyMinutes(t?: string): number | null {
   const m = (t ?? '').match(/(\d{1,2}):(\d{2})/);
   return m ? Number(m[1]) * 60 + Number(m[2]) : null;
 }
 
-function sunArcClock(t?: string): string {
-  const m = (t ?? '').match(/(\d{1,2}):(\d{2})/);
-  return m ? `${m[1].padStart(2, '0')}:${m[2]}` : '';
+function lerpColor(a: string, b: string, k: number): string {
+  const pa = [1, 3, 5].map(i => parseInt(a.slice(i, i + 2), 16));
+  const pb = [1, 3, 5].map(i => parseInt(b.slice(i, i + 2), 16));
+  return `#${pa.map((v, i) => Math.round(v + (pb[i] - v) * k).toString(16).padStart(2, '0')).join('')}`;
 }
 
-/**
- * Where the sun/moon/sky should be at `nowMin`. The timeline is
- * anchored at Fajr (t=0) and wraps at 1440, so an Isha after
- * midnight and the pre-Fajr night both fall out naturally.
- * Arc fractions run 0 (left horizon) → 1 (right horizon); a hair
- * outside that range is a body half-sunk below the horizon.
- */
-function sunArcTargets(
-  timings: Record<string, string>, nowMin: number,
-): SunArcTargets | null {
-  const fajr = sunArcMinutes(timings.Fajr);
-  const sunrise = sunArcMinutes(timings.Sunrise) ?? fajr;
-  const maghrib = sunArcMinutes(timings.Maghrib) ?? sunArcMinutes(timings.Isha);
-  if (fajr === null || sunrise === null || maghrib === null) return null;
+function lerpGlow(a: string, b: string, k: number): string {
+  const parse = (s: string) => s.match(/[\d.]+/g)!.map(Number);
+  const pa = parse(a); const pb = parse(b);
+  const c = pa.map((v, i) => v + (pb[i] - v) * k);
+  return `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${c[3].toFixed(3)})`;
+}
+
+/** Palette for right now, blended between prayer-anchored keyframes. */
+function skyPalette(timings: Record<string, string>, nowMin: number): SkyPalette {
+  const fajr = skyMinutes(timings.Fajr);
+  const sunrise = skyMinutes(timings.Sunrise) ?? fajr;
+  const maghrib = skyMinutes(timings.Maghrib) ?? skyMinutes(timings.Isha);
+  if (fajr === null || sunrise === null || maghrib === null) return SKY.day;
   const srT = sunrise - fajr;
   const mgT = maghrib - fajr;
-  if (srT < 0 || mgT <= srT) return null;
-  const isha = sunArcMinutes(timings.Isha);
+  if (srT < 0 || mgT <= srT) return SKY.day;
+  const isha = skyMinutes(timings.Isha);
   let ishT = isha === null ? mgT + 75 : (isha - fajr + 1440) % 1440;
   if (ishT <= mgT) ishT = Math.min(1439, mgT + 75);
   const t = (nowMin - fajr + 1440) % 1440;
-  const nightLen = 1440 - mgT;
-  const fmtLen = (mins: number) => `${Math.floor(mins / 60)}h ${String(Math.round(mins % 60)).padStart(2, '0')}m`;
-  const labels = {
-    sunriseLabel: sunArcClock(timings.Sunrise),
-    maghribLabel: sunArcClock(timings.Maghrib),
-    fajrLabel: sunArcClock(timings.Fajr),
-    centreLabel: '',
-  };
-  const dayLabel = `Daylight ${fmtLen(mgT - srT)}`;
-  const nightLabel = `Night ${fmtLen(nightLen)}`;
-  const dayDot = (name: string) => {
-    const min = sunArcMinutes(timings[name]);
-    if (min === null) return [];
-    const f = (min - sunrise) / (maghrib - sunrise);
-    return f > 0.02 && f < 0.98 ? [f] : [];
-  };
-  const ishaDotFrac = (ishT - mgT) / nightLen;
-
-  if (t < srT) {
-    // Dawn, Fajr → Sunrise: moon sets right, sun rises left.
-    const k = srT === 0 ? 1 : t / srT;
-    const moonFrac = (t + nightLen) / nightLen;
-    return {
-      ...labels, phase: 'dawn',
-      sunFrac: -0.035 + 0.035 * k, sunOpacity: 0.3 + 0.7 * k,
-      moonFrac, moonOpacity: 1 - k,
-      stars: 1 - k, skyDawn: 0.35 + 0.65 * k, skyDay: 0, skyDusk: 0,
-      dayLabels: 1, elapsedFrac: moonFrac, centreLabel: dayLabel,
-      dotFracs: [...dayDot('Dhuhr'), ...dayDot('Asr')],
-      a11yLabel: `Dawn. Sunrise at ${labels.sunriseLabel}, Maghrib at ${labels.maghribLabel}.`,
-    };
+  // Keyframes on the Fajr-anchored day; wraps back to dawn.
+  const keys: [number, SkyPalette][] = [
+    [0, SKY.dawn],
+    [srT + 50, SKY.day],
+    [Math.max(srT + 50, mgT - 70), SKY.day],
+    [mgT, SKY.dusk],
+    [ishT, SKY.night],
+    [1420, SKY.night],
+    [1440, SKY.dawn],
+  ];
+  for (let i = 0; i < keys.length - 1; i++) {
+    const [t0, p0] = keys[i];
+    const [t1, p1] = keys[i + 1];
+    if (t >= t0 && t <= t1) {
+      const k = t1 === t0 ? 0 : (t - t0) / (t1 - t0);
+      // Ease so the sky lingers, then turns — never a hard switch.
+      const e = k * k * (3 - 2 * k);
+      return {
+        stops: [0, 1, 2].map(j => lerpColor(p0.stops[j], p1.stops[j], e)) as [string, string, string],
+        glow: lerpGlow(p0.glow, p1.glow, e),
+      };
+    }
   }
-  if (t < mgT) {
-    // Day, Sunrise → Maghrib: glow/sky follow the sun's altitude.
-    const f = (t - srT) / (mgT - srT);
-    const altitude = Math.sin(Math.PI * f);
-    return {
-      ...labels, phase: 'day',
-      sunFrac: f, sunOpacity: 1,
-      moonFrac: 0, moonOpacity: 0,
-      stars: 0,
-      skyDawn: clamp01(1 - f / 0.16),
-      skyDay: clamp01(altitude * 1.7),
-      skyDusk: clamp01(1 - (1 - f) / 0.16),
-      dayLabels: 1, elapsedFrac: f, centreLabel: dayLabel,
-      dotFracs: [...dayDot('Dhuhr'), ...dayDot('Asr')],
-      a11yLabel: `Daytime, the sun is ${f < 0.4 ? 'rising' : f < 0.6 ? 'high in the sky' : 'setting'}. Sunrise at ${labels.sunriseLabel}, Maghrib at ${labels.maghribLabel}.`,
-    };
-  }
-  if (t < ishT) {
-    // Dusk, Maghrib → Isha: sun sinks right, crescent rises left.
-    const k = (t - mgT) / Math.max(1, ishT - mgT);
-    const moonFrac = (t - mgT) / nightLen;
-    return {
-      ...labels, phase: 'dusk',
-      sunFrac: 1 + 0.035 * k, sunOpacity: 1 - k,
-      moonFrac, moonOpacity: k,
-      stars: k, skyDawn: 0, skyDay: 0, skyDusk: 1 - 0.75 * k,
-      dayLabels: 1, elapsedFrac: moonFrac, centreLabel: nightLabel,
-      dotFracs: [ishaDotFrac],
-      a11yLabel: `Sunset. Maghrib at ${labels.maghribLabel}, Fajr at ${labels.fajrLabel}.`,
-    };
-  }
-  // Night, Isha → Fajr: crescent crosses Maghrib → Fajr.
-  const moonFrac = (t - mgT) / nightLen;
-  const preDawn = clamp01(1 - (1440 - t) / 30);
-  return {
-    ...labels, phase: 'night',
-    sunFrac: 0, sunOpacity: 0,
-    moonFrac, moonOpacity: 1,
-    stars: 1 - preDawn * 0.5,
-    skyDawn: preDawn * 0.35, skyDay: 0, skyDusk: 0,
-    dayLabels: 0, elapsedFrac: moonFrac, centreLabel: nightLabel,
-    dotFracs: [ishaDotFrac],
-    a11yLabel: `Night. Maghrib at ${labels.maghribLabel}, Fajr at ${labels.fajrLabel}.`,
-  };
+  return SKY.night;
 }
 
-/** Deterministic star field (fractions of the dome), so stars
- *  never reshuffle between renders. */
-const SUN_ARC_STARS = Array.from({ length: 28 }, (_, i) => ({
-  fx: 0.05 + ((i * 0.61803) % 1) * 0.9,
-  fy: 0.18 + ((i * 0.38197 + 0.13) % 1) * 0.78,
-  r: i % 5 === 0 ? 2.4 : 1.5,
-  gold: i % 4 === 0,
-}));
-
-const SUN_BOX = 84;
-const MOON_BOX = 56;
-const ARC_PAD_X = 18;
-
-export const SunArc = memo(function SunArc({ timings, color, mutedColor, accentColor, height = 64 }: {
-  timings: Record<string, string>; color: string; mutedColor: string;
-  accentColor: string; height?: number;
+export const SkyHero = memo(function SkyHero({ timings, children, style }: {
+  timings: Record<string, string>; children: React.ReactNode; style?: StyleProp<ViewStyle>;
 }) {
-  const reduced = useReduceMotion();
-  const rawId = useId().replace(/[^a-zA-Z0-9]/g, '');
-  const [width, setWidth] = useState(312);
-  // "Now" ticks twice a minute on its own, so parents never need
-  // to re-render to keep the sun true; foregrounding refreshes it
-  // immediately instead of leaving the sun where the app slept.
+  const { colors, resolvedTheme } = useStore();
+  // Recompute once a minute (and on foreground) so the sky stays true
+  // without parents re-rendering; the blend makes each step invisible.
   const [nowMin, setNowMin] = useState(() => {
     const n = new Date();
-    return n.getHours() * 60 + n.getMinutes() + n.getSeconds() / 60;
+    return n.getHours() * 60 + n.getMinutes();
   });
   useEffect(() => {
     const tick = () => {
       const n = new Date();
-      setNowMin(n.getHours() * 60 + n.getMinutes() + n.getSeconds() / 60);
+      setNowMin(n.getHours() * 60 + n.getMinutes());
     };
-    const id = setInterval(tick, 30_000);
+    const id = setInterval(tick, 60_000);
     const sub = AppState.addEventListener('change', state => {
       if (state === 'active') tick();
     });
     return () => { clearInterval(id); sub.remove(); };
   }, []);
-
-  const { Fajr, Sunrise, Dhuhr, Asr, Maghrib, Isha } = timings;
-  const targets = useMemo(
-    () => sunArcTargets({ Fajr, Sunrise, Dhuhr, Asr, Maghrib, Isha }, nowMin),
-    [Fajr, Sunrise, Dhuhr, Asr, Maghrib, Isha, nowMin],
+  const { Fajr, Sunrise, Maghrib, Isha } = timings;
+  const palette = useMemo(
+    () => skyPalette({ Fajr, Sunrise, Maghrib, Isha }, nowMin),
+    [Fajr, Sunrise, Maghrib, Isha, nowMin],
   );
-
-  const v = useRef({
-    sunFrac: new Animated.Value(0),
-    sunOpacity: new Animated.Value(0),
-    moonFrac: new Animated.Value(0),
-    moonOpacity: new Animated.Value(0),
-    stars: new Animated.Value(0),
-    skyDawn: new Animated.Value(0),
-    skyDay: new Animated.Value(0),
-    skyDusk: new Animated.Value(0),
-    dayLabels: new Animated.Value(1),
-    twinkle: new Animated.Value(1),
-    rays: new Animated.Value(0),
-  }).current;
-  const running = useRef<Animated.CompositeAnimation | null>(null);
-
-  // Glide every value to its target. On mount the bodies start at
-  // the horizon, so the sun/moon visibly rises into place; after
-  // that each minute is a tiny, smooth step along the arc.
-  useEffect(() => {
-    if (!targets) return;
-    running.current?.stop();
-    // A fully hidden body teleports to its next horizon instead of
-    // sweeping across the sky while invisible.
-    if (targets.sunOpacity === 0) v.sunFrac.setValue(targets.sunFrac);
-    if (targets.moonOpacity === 0) v.moonFrac.setValue(targets.moonFrac);
-    const entries: [Animated.Value, number][] = [
-      [v.sunFrac, targets.sunFrac],
-      [v.sunOpacity, targets.sunOpacity],
-      [v.moonFrac, targets.moonFrac],
-      [v.moonOpacity, targets.moonOpacity],
-      [v.stars, targets.stars],
-      [v.skyDawn, targets.skyDawn],
-      [v.skyDay, targets.skyDay],
-      [v.skyDusk, targets.skyDusk],
-      [v.dayLabels, targets.dayLabels],
-    ];
-    if (reduced) {
-      entries.forEach(([value, to]) => value.setValue(to));
-      return;
-    }
-    running.current = Animated.parallel(entries.map(([value, to]) =>
-      Animated.timing(value, {
-        toValue: to,
-        duration: value === v.sunFrac || value === v.moonFrac ? 1200 : 900,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      })));
-    running.current.start();
-    return () => running.current?.stop();
-  }, [targets, reduced, v]);
-
-  // Gentle star twinkle, only while stars are actually out.
-  const starsOut = (targets?.stars ?? 0) > 0.05;
-  useEffect(() => {
-    if (!starsOut || reduced) { v.twinkle.setValue(1); return; }
-    const loop = Animated.loop(Animated.sequence([
-      Animated.timing(v.twinkle, { toValue: 0.72, duration: 2600, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
-      Animated.timing(v.twinkle, { toValue: 1, duration: 2600, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
-    ]));
-    loop.start();
-    return () => loop.stop();
-  }, [starsOut, reduced, v]);
-
-  // Slow ray rotation — transform only, native driver, off with Reduce Motion.
-  useEffect(() => {
-    if (reduced) { v.rays.setValue(0); return; }
-    const loop = Animated.loop(Animated.timing(v.rays, {
-      toValue: 1, duration: 60_000, easing: Easing.linear, useNativeDriver: true,
-    }));
-    loop.start();
-    return () => loop.stop();
-  }, [reduced, v]);
-
-  // Dome geometry: a semi-ellipse over the horizon line. The sun
-  // and moon ride the same ellipse the sky is filled with.
-  const geo = useMemo(() => {
-    const horizonY = height - 6;
-    const cx = width / 2;
-    const rx = Math.max(10, cx - ARC_PAD_X);
-    const ry = Math.max(10, horizonY - 13);
-    const point = (f: number) => ({
-      x: cx - rx * Math.cos(Math.PI * f),
-      y: horizonY - ry * Math.sin(Math.PI * f),
-    });
-    const arcPath = (from: number, to: number) => {
-      const pts: string[] = [];
-      for (let i = 0; i <= 48; i++) {
-        const p = point(from + ((to - from) * i) / 48);
-        pts.push(`${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${p.y.toFixed(1)}`);
-      }
-      return pts.join(' ');
-    };
-    return {
-      horizonY, cx, rx, ry, point,
-      domePath: `M${(cx - rx).toFixed(1)},${horizonY} A${rx.toFixed(1)},${ry.toFixed(1)} 0 0 1 ${(cx + rx).toFixed(1)},${horizonY} Z`,
-      trackPath: arcPath(0, 1),
-      elapsedPath: targets && targets.elapsedFrac > 0.004
-        ? arcPath(0, Math.min(1, targets.elapsedFrac)) : null,
-      dots: (targets?.dotFracs ?? []).map(point),
-    };
-  }, [width, height, targets]);
-
-  // Body travel + glow, all interpolated from the arc fraction on
-  // the native driver — rebuilt only when the size changes.
-  const motionStyles = useMemo(() => {
-    const stops = [-0.06, -0.03, 0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 1, 1.03, 1.06];
-    const xs = (box: number) => stops.map(f => geo.point(f).x - box / 2);
-    const ys = (box: number) => stops.map(f => geo.point(f).y - box / 2);
-    const altitude = {
-      inputRange: [0, 0.18, 0.5, 0.82, 1],
-      extrapolate: 'clamp' as const,
-    };
-    return {
-      sunX: v.sunFrac.interpolate({ inputRange: stops, outputRange: xs(SUN_BOX) }),
-      sunY: v.sunFrac.interpolate({ inputRange: stops, outputRange: ys(SUN_BOX) }),
-      moonX: v.moonFrac.interpolate({ inputRange: stops, outputRange: xs(MOON_BOX) }),
-      moonY: v.moonFrac.interpolate({ inputRange: stops, outputRange: ys(MOON_BOX) }),
-      // Glow swells to midday and shrinks back at the horizons…
-      glowOpacity: v.sunFrac.interpolate({ ...altitude, outputRange: [0.5, 0.85, 1, 0.85, 0.5] }),
-      glowScale: v.sunFrac.interpolate({ ...altitude, outputRange: [0.78, 1.05, 1.28, 1.05, 0.78] }),
-      // …while the core warms orange at sunrise/sunset, pale gold at noon.
-      warmOpacity: v.sunFrac.interpolate({ ...altitude, outputRange: [0.85, 0.25, 0.05, 0.25, 0.85] }),
-      // Ambient light wash over the whole dome, brightest at noon.
-      ambientOpacity: v.sunFrac.interpolate({ ...altitude, outputRange: [0, 0.1, 0.2, 0.1, 0] }),
-      nightLabels: v.dayLabels.interpolate({ inputRange: [0, 1], outputRange: [1, 0] as number[] }),
-    };
-  }, [geo, v]);
-
-  if (!targets) return null;
-
-  const skyLayer = (
-    key: string,
-    opacity: Animated.Value | number,
-    stops: [string, string, string],
-    from: { x: number; y: number },
-    to: { x: number; y: number },
-  ) => (
-    <Animated.View key={key} pointerEvents="none"
-      style={{ position: 'absolute', left: 0, top: 0, width, height, opacity }}>
-      <Svg width={width} height={height}>
-        <Defs>
-          <SvgLinearGradient id={`sky${key}${rawId}`} x1={from.x} y1={from.y} x2={to.x} y2={to.y}>
-            <Stop offset="0" stopColor={stops[0]} />
-            <Stop offset="0.55" stopColor={stops[1]} />
-            <Stop offset="1" stopColor={stops[2]} />
-          </SvgLinearGradient>
-        </Defs>
-        <Path d={geo.domePath} fill={`url(#sky${key}${rawId})`} />
-      </Svg>
-    </Animated.View>
-  );
-
-  const labelPair = (
-    opacity: Animated.Value | Animated.AnimatedInterpolation<number>,
-    leftIcon: string, leftText: string,
-    rightText: string, rightIcon: string,
-  ) => (
-    <Animated.View pointerEvents="none" accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
-      style={{
-        position: 'absolute', left: 0, right: 0, top: 0, height: 18, opacity,
-        flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-        paddingHorizontal: ARC_PAD_X - 8,
-      }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-        <Icon name={leftIcon} size={12} color={accentColor} weight="semibold" />
-        <Text maxFontSizeMultiplier={1.3} style={{
-          color, opacity: 0.92, fontSize: 11.5, fontWeight: '600',
-          letterSpacing: 0.1, fontVariant: ['tabular-nums'],
-        }}>{leftText}</Text>
-      </View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-        <Text maxFontSizeMultiplier={1.3} style={{
-          color, opacity: 0.92, fontSize: 11.5, fontWeight: '600',
-          letterSpacing: 0.1, fontVariant: ['tabular-nums'],
-        }}>{rightText}</Text>
-        <Icon name={rightIcon} size={12} color={accentColor} weight="semibold" />
-      </View>
-    </Animated.View>
-  );
-
   return (
-    <View pointerEvents="none" accessible accessibilityRole="image"
-      accessibilityLabel={targets.a11yLabel}
-      onLayout={e => {
-        const w = Math.round(e.nativeEvent.layout.width);
-        if (w > 0 && Math.abs(w - width) > 1) setWidth(w);
-      }}
-      style={{ height: height + 23 }}>
-      {/* Sky: night base, then dusk/dawn/day crossfading over it. */}
-      {skyLayer('night', 1, ['#081A2E', '#12314E', '#1D4A5E'], { x: 0, y: 0 }, { x: 0, y: 1 })}
-      {skyLayer('dusk', v.skyDusk, ['#FF9E57', '#C65D4E', '#2B2A5E'], { x: 1, y: 1 }, { x: 0.55, y: 0 })}
-      {skyLayer('dawn', v.skyDawn, ['#FFC98A', '#D97B6C', '#33477E'], { x: 0, y: 1 }, { x: 0.45, y: 0 })}
-      {skyLayer('day', v.skyDay, ['#2E7FA8', '#7FC4C9', '#F2E3B3'], { x: 0, y: 0 }, { x: 0, y: 1 })}
-      {/* Midday light wash. */}
-      <Animated.View pointerEvents="none" style={{
-        position: 'absolute', left: 0, top: 0, width, height,
-        opacity: motionStyles.ambientOpacity,
-      }}>
-        <Svg width={width} height={height}>
-          <Path d={geo.domePath} fill="#FFF7E0" />
-        </Svg>
-      </Animated.View>
-
-      {/* Stars, fading in with the night. */}
-      <Animated.View pointerEvents="none" style={{
-        position: 'absolute', left: 0, top: 0, width, height, opacity: v.stars,
-      }}>
-        <Animated.View style={{ flex: 1, opacity: v.twinkle }}>
-          {SUN_ARC_STARS.map((star, i) => (
-            <View key={i} style={{
-              position: 'absolute',
-              left: geo.cx - geo.rx + star.fx * geo.rx * 2 - star.r / 2,
-              top: geo.horizonY - star.fy * geo.ry * Math.sin(Math.PI * star.fx) - star.r / 2,
-              width: star.r, height: star.r, borderRadius: star.r / 2,
-              backgroundColor: star.gold ? accentColor : '#FFFFFF',
-              opacity: star.gold ? 0.9 : 0.8,
-            }} />
-          ))}
-        </Animated.View>
-      </Animated.View>
-
-      {/* Arc track, elapsed portion, prayer markers, horizon. */}
-      <Svg width={width} height={height} style={{ position: 'absolute', left: 0, top: 0 }}>
-        <Path d={geo.trackPath} fill="none" stroke={color} strokeWidth={2}
-          strokeLinecap="round" strokeDasharray="1 6" opacity={0.55} />
-        {geo.elapsedPath !== null && (
-          <Path d={geo.elapsedPath} fill="none" stroke={accentColor} strokeWidth={3.5}
-            strokeLinecap="round" opacity={0.9} />
-        )}
-        {geo.dots.map((d, i) => (
-          <Circle key={i} cx={d.x} cy={d.y} r={3.4} fill={color} stroke="rgba(0,0,0,0.25)" strokeWidth={1} opacity={0.95} />
-        ))}
-        <Path d={`M2,${geo.horizonY} L${width - 2},${geo.horizonY}`}
-          stroke={color} strokeWidth={1.5} strokeLinecap="round" opacity={0.45} />
-        <Path d={`M${ARC_PAD_X},${geo.horizonY - 4} L${ARC_PAD_X},${geo.horizonY + 1} M${width - ARC_PAD_X},${geo.horizonY - 4} L${width - ARC_PAD_X},${geo.horizonY + 1}`}
-          stroke={mutedColor} strokeWidth={1.5} strokeLinecap="round" opacity={0.8} />
-      </Svg>
-
-      {/* Crescent moon. */}
-      <Animated.View pointerEvents="none" style={{
-        position: 'absolute', left: 0, top: 0, width: MOON_BOX, height: MOON_BOX,
-        opacity: v.moonOpacity,
-        transform: [{ translateX: motionStyles.moonX }, { translateY: motionStyles.moonY }],
-      }}>
-        <Svg width={MOON_BOX} height={MOON_BOX} style={{ position: 'absolute', left: 0, top: 0 }}>
-          <Defs>
-            <RadialGradient id={`moonGlow${rawId}`} cx="50%" cy="50%" r="50%">
-              <Stop offset="0" stopColor="#DCE9FF" stopOpacity={0.5} />
-              <Stop offset="1" stopColor="#DCE9FF" stopOpacity={0} />
-            </RadialGradient>
-          </Defs>
-          <Circle cx={MOON_BOX / 2} cy={MOON_BOX / 2} r={MOON_BOX / 2} fill={`url(#moonGlow${rawId})`} />
-        </Svg>
-        <View style={{
-          position: 'absolute', left: MOON_BOX / 2 - 14, top: MOON_BOX / 2 - 14,
-          transform: [{ rotate: '-18deg' }],
-        }}>
-          <Svg width={28} height={28} viewBox="0 0 24 24">
-            <Path fill="#F6EBC4"
-              d="M20.2 14.6A8.6 8.6 0 1 1 9.4 3.8a7 7 0 0 0 10.8 10.8Z" />
-          </Svg>
-        </View>
-      </Animated.View>
-
-      {/* Living sun: radial glow + warm-tinting core. */}
-      <Animated.View pointerEvents="none" style={{
-        position: 'absolute', left: 0, top: 0, width: SUN_BOX, height: SUN_BOX,
-        opacity: v.sunOpacity,
-        transform: [{ translateX: motionStyles.sunX }, { translateY: motionStyles.sunY }],
-      }}>
-        <Animated.View style={{
-          position: 'absolute', left: 0, top: 0, width: SUN_BOX, height: SUN_BOX,
-          opacity: motionStyles.glowOpacity,
-          transform: [{ scale: motionStyles.glowScale }],
-        }}>
-          <Svg width={SUN_BOX} height={SUN_BOX}>
-            <Defs>
-              <RadialGradient id={`sunGlow${rawId}`} cx="50%" cy="50%" r="50%">
-                <Stop offset="0" stopColor="#FFD968" stopOpacity={0.75} />
-                <Stop offset="0.45" stopColor="#FFBE4A" stopOpacity={0.35} />
-                <Stop offset="1" stopColor="#FFBE4A" stopOpacity={0} />
-              </RadialGradient>
-            </Defs>
-            <Circle cx={SUN_BOX / 2} cy={SUN_BOX / 2} r={SUN_BOX / 2} fill={`url(#sunGlow${rawId})`} />
-          </Svg>
-        </Animated.View>
-        {/* Rays: eight tapered spokes, slowly turning, swelling with altitude. */}
-        <Animated.View style={{
-          position: 'absolute', left: 0, top: 0, width: SUN_BOX, height: SUN_BOX,
-          opacity: motionStyles.glowOpacity,
-          transform: [
-            { scale: motionStyles.glowScale },
-            { rotate: v.rays.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '45deg'] }) },
-          ],
-        }}>
-          <Svg width={SUN_BOX} height={SUN_BOX}>
-            {Array.from({ length: 8 }, (_, i) => {
-              const a = (i * Math.PI) / 4;
-              const c = SUN_BOX / 2;
-              return (
-                <Path key={i}
-                  d={`M${c + Math.cos(a) * 19},${c + Math.sin(a) * 19} L${c + Math.cos(a) * 30},${c + Math.sin(a) * 30}`}
-                  stroke="#FFC94D" strokeWidth={i % 2 === 0 ? 3.4 : 2.4}
-                  strokeLinecap="round" opacity={i % 2 === 0 ? 0.95 : 0.7} />
-              );
-            })}
-            <Circle cx={SUN_BOX / 2} cy={SUN_BOX / 2} r={17.5} fill="none"
-              stroke="rgba(255,201,77,0.55)" strokeWidth={2} />
-          </Svg>
-        </Animated.View>
-        <View style={{
-          position: 'absolute', left: SUN_BOX / 2 - 13, top: SUN_BOX / 2 - 13,
-          width: 26, height: 26, borderRadius: 13,
-          backgroundColor: '#FFD65C',
-          borderWidth: 2, borderColor: 'rgba(255,255,255,0.95)',
-          shadowColor: '#FFBE4A', shadowOpacity: 0.8, shadowRadius: 10,
-          shadowOffset: { width: 0, height: 0 }, elevation: 4,
-        }} />
-        <Animated.View style={{
-          position: 'absolute', left: SUN_BOX / 2 - 13, top: SUN_BOX / 2 - 13,
-          width: 26, height: 26, borderRadius: 13,
-          backgroundColor: '#FF7A2F', opacity: motionStyles.warmOpacity,
-        }} />
-        <View style={{
-          position: 'absolute', left: SUN_BOX / 2 - 7, top: SUN_BOX / 2 - 8,
-          width: 8, height: 8, borderRadius: 4,
-          backgroundColor: 'rgba(255,255,255,0.9)',
-        }} />
-      </Animated.View>
-
-      {/* Centre caption: length of day/night, like weather sun modules. */}
-      <View pointerEvents="none" accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
-        style={{ position: 'absolute', left: 0, right: 0, top: 4, alignItems: 'center' }}>
-        <Text maxFontSizeMultiplier={1.3} style={{
-          color, opacity: 0.85, fontSize: 11, fontWeight: '700',
-          letterSpacing: 1.1, textTransform: 'uppercase',
-        }}>{targets.centreLabel}</Text>
-      </View>
-
-      {/* Endpoint labels under the horizon, swapping with the phase. */}
-      <View style={{ position: 'absolute', left: 0, right: 0, top: height + 5, height: 18 }}>
-        {labelPair(v.dayLabels,
-          'sunrise.fill', `Sunrise ${targets.sunriseLabel}`,
-          `Maghrib ${targets.maghribLabel}`, 'sunset.fill')}
-        {labelPair(motionStyles.nightLabels,
-          'sunset.fill', `Maghrib ${targets.maghribLabel}`,
-          `Fajr ${targets.fajrLabel}`, 'sunrise.fill')}
-      </View>
+    <View style={[s.heroOuter, {
+      shadowColor: palette.stops[2],
+      shadowOpacity: resolvedTheme === 'dark' ? 0.35 : 0.18,
+    }, style]}>
+      <LinearGradient colors={palette.stops} locations={[0, 0.55, 1]}
+        start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={s.heroInner}>
+        {/* Horizon glow: light pooled along the bottom edge. */}
+        <LinearGradient pointerEvents="none"
+          colors={['rgba(0,0,0,0)', palette.glow]} locations={[0.45, 1]}
+          start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }}
+          style={StyleSheet.absoluteFill} />
+        <PatternWatermark color={colors.heroGold} opacity={0.03} size={72} />
+        <View>{children}</View>
+      </LinearGradient>
     </View>
   );
 });

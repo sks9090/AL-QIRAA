@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { fetchAyah, fetchSurahs, nextPrayer, PrayerData } from '../../src/api';
 import { useStore } from '../../src/store';
 import { useAuth } from '../../src/auth';
-import { AnimatedProgress, arabicText, Card, ErrorBox, FadeIn, HeroGradient, Icon, PatternWatermark, PressScale, ReciterAvatar, SectionHeader, SkeletonRows, SunArc } from '../../src/ui';
+import { AnimatedProgress, arabicText, Card, ErrorBox, FadeIn, Icon, PatternWatermark, PressScale, ReciterAvatar, SectionHeader, SkeletonRows, SkyHero } from '../../src/ui';
 import { LinearGradient } from 'expo-linear-gradient';
 import { MIXES, mixAyahCount, type Mix } from '../../src/mixes';
 import { RECITERS } from '../../src/reciters';
@@ -322,7 +322,7 @@ export default function Home() {
           <PressScale onPress={() => router.push('/prayer')}
             accessibilityLabel={`Next prayer ${displayName(nextName)} at ${formatTiming(next ? prayer.timings[nextName] : tomorrow?.timings.Fajr, settings.timeFormat)}. ${PRAYERS.map(n => `${displayName(n)} ${formatTiming(prayer.timings[n], settings.timeFormat)}`).join(', ')}. Open prayer times.`}
             haptic="light" style={s.heroWrap}>
-            <HeroGradient>
+            <SkyHero timings={cleanTimings ?? prayer.timings}>
               <View style={s.heroTopRow}>
                 <View style={s.locationLine}
                   accessibilityLabel={synced ? `Location synced to ${place.city}, ${place.country}` : `${place.city}, ${place.country}`}>
@@ -352,10 +352,6 @@ export default function Home() {
               <View style={s.heroCountdownRow}>
                 <CountdownPill at={next?.at ?? tomorrowFajrAt} fallback="Tomorrow" />
               </View>
-              <View style={s.arcWrap}>
-                <SunArc timings={cleanTimings ?? prayer.timings} color={colors.heroText}
-                  mutedColor={colors.heroMuted} accentColor={colors.heroGold} height={92} />
-              </View>
 
               <View style={s.prayerStrip} accessibilityElementsHidden
                 importantForAccessibility="no-hide-descendants">
@@ -366,7 +362,7 @@ export default function Home() {
                     colors={colors} />
                 ))}
               </View>
-            </HeroGradient>
+            </SkyHero>
           </PressScale>
         </FadeIn>
       )}
@@ -607,7 +603,6 @@ const s = StyleSheet.create({
   },
   avatarInitials: { alignItems: 'center', justifyContent: 'center' },
   avatarInitialsText: { color: '#FFFFFF', fontSize: 16, fontWeight: '700' },
-  arcWrap: { marginTop: space.sm, marginHorizontal: -space.xs },
   heroTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md },
   heroArabic: { lineHeight: 34, opacity: 0.9 },
   locationLine: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 30, flexShrink: 1 },
@@ -626,7 +621,8 @@ const s = StyleSheet.create({
   prayerStrip: {
     // No drawn line through the Salah strip — spacing alone, like a
     // native iOS summary row.
-    flexDirection: 'row', marginTop: space.lg,
+    flexDirection: 'row', marginTop: space.xl, paddingTop: space.lg,
+    borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(255,255,255,0.16)',
   },
   prayerCell: { flex: 1, alignItems: 'center', gap: space.xs, paddingVertical: space.xs },
   prayerCellName: { ...type.caption, letterSpacing: 0.1 },

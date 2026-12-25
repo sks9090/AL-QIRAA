@@ -281,11 +281,11 @@ export type WhatsNewRelease = {
  */
 export const WHATS_NEW_RELEASES: WhatsNewRelease[] = [
   {
-    version: '2.0.1',
+    version: '2.0.2',
     title: "What's New",
-    intro: 'The sun, properly.',
+    intro: 'Calmer, cleaner.',
     items: [
-      { icon: 'sun.max.fill', title: 'A sun you can read', body: 'A bigger glowing sun with rays crosses a sky that shifts from dawn to day to dusk, then hands over to the moon and stars.' },
+      { icon: 'moon.stars.fill', title: 'A quieter prayer card', body: 'No more cartoon sun. The prayer card is now simply the sky itself — dawn, day, dusk and night light that shifts with the time, with the next prayer front and centre.' },
     ],
   },
   {
@@ -294,7 +294,7 @@ export const WHATS_NEW_RELEASES: WhatsNewRelease[] = [
     intro: 'A more beautiful ALQIRAA, made for you.',
     items: [
       { icon: 'sparkles', title: 'Made For You mixes', body: 'Sleep, For Study, Morning and more — curated listening with a beautiful full-screen player.' },
-      { icon: 'sun.max.fill', title: 'The living sun', body: 'Watch the sun cross the sky and give way to the moon, so prayer times read at a glance.' },
+      { icon: 'moon.stars.fill', title: 'Sky that tells the time', body: 'The prayer card shifts from dawn to day to dusk to night, so the time of day reads at a glance.' },
       { icon: 'book.pages.fill', title: 'Tajweed colours', body: 'Coloured letters in the reader to help your pronunciation, with a clear legend.' },
       { icon: 'waveform', title: 'Practise your recitation', body: 'Listen, record yourself, and compare side by side, word by word.' },
       { icon: 'moon.stars.fill', title: 'Ramadan, kids, and nearby places', body: 'Suhoor and iftar countdowns, a joyful kids corner, and mosques and halal food near you.' },

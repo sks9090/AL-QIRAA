@@ -17,7 +17,7 @@ import { withTimeout } from '../../src/net';
 import { DEFAULT_SETTINGS, METHODS, PrayerAlertMode, Settings, useStore } from '../../src/store';
 import { QiblaCompass } from '../../src/qibla';
 import { radius, space, type } from '../../src/theme';
-import { arabicText, Chip, ErrorBox, FadeIn, Group, haptic, Header, Icon, Row, SectionHeader, Segmented, SkeletonRows, SunArc, useReduceMotion } from '../../src/ui';
+import { arabicText, Chip, ErrorBox, FadeIn, Group, haptic, Header, Icon, Row, SectionHeader, Segmented, SkeletonRows, SkyHero, useReduceMotion } from '../../src/ui';
 
 /**
  * Back-compat wrapper for onboarding's dynamic import. Scheduling itself
@@ -279,10 +279,6 @@ const PRAYER_ARABIC: Record<string, string> = {
 /* ------------------------------------------------------------------ */
 
 type Colors = ReturnType<typeof useStore>['colors'];
-/** SunArc rebuilds its SVG paths per render; memoising at the usage
- *  site (timings identity is stable between loads) keeps parent
- *  re-renders from touching it. Proper fix belongs in src/ui.tsx. */
-const MemoSunArc = memo(SunArc);
 const ARABIC_ROW = arabicText(21);
 const ARABIC_HERO = arabicText(24);
 
@@ -734,56 +730,52 @@ export default function Prayer() {
       {today && (
         <>
           <FadeIn delay={40}>
-            <View style={s.wash}>
+            <SkyHero timings={today.timings} style={s.skyHero}>
               <View style={s.heroTopRow}>
-                <View style={[s.locationPill, { backgroundColor: colors.surface2 }]}
+                <View style={[s.locationPill, { backgroundColor: 'rgba(255,255,255,0.14)' }]}
                   accessibilityLabel={synced ? `Location synced to ${placeLabel}` : placeLabel}>
-                  <Icon name="location.fill" size={12} color={colors.primary} />
+                  <Icon name="location.fill" size={12} color={colors.heroGold} />
                   <Text maxFontSizeMultiplier={1.4} numberOfLines={1}
-                    style={[s.locationPillText, { color: colors.text }]}>
+                    style={[s.locationPillText, { color: colors.heroText }]}>
                     {placeLabel}
                   </Text>
-                  {synced && <Icon name="checkmark.circle.fill" size={14} color={colors.primary} />}
+                  {synced && <Icon name="checkmark.circle.fill" size={14} color={colors.heroGold} />}
                 </View>
                 <Text accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
-                  style={[ARABIC_HERO, s.heroArabic, { color: colors.primary }]}>
+                  style={[ARABIC_HERO, s.heroArabic, { color: colors.heroText }]}>
                   {PRAYER_ARABIC[nextName]}
                 </Text>
               </View>
 
-              <Text maxFontSizeMultiplier={1.4} style={[s.heroDate, { color: colors.text }]}>
+              <Text maxFontSizeMultiplier={1.4} style={[s.heroDate, { color: colors.heroText }]}>
                 {hijriLabel ?? today.readable}
                 {!!hijriLabel && (
-                  <Text style={[s.heroDateSub, { color: colors.muted }]}>  ·  {today.readable}</Text>
+                  <Text style={[s.heroDateSub, { color: colors.heroMuted }]}>  ·  {today.readable}</Text>
                 )}
               </Text>
 
-              <Text maxFontSizeMultiplier={1.4} style={[s.heroKicker, { color: colors.muted }]}>
+              <Text maxFontSizeMultiplier={1.4} style={[s.heroKicker, { color: colors.heroMuted }]}>
                 {next ? 'Next prayer' : 'Tomorrow'}
               </Text>
               <View style={s.heroRow}>
                 <Text maxFontSizeMultiplier={1.25} numberOfLines={1} adjustsFontSizeToFit
                   minimumFontScale={0.75}
-                  style={[s.heroName, { color: colors.text }]}>{displayName(nextName)}</Text>
+                  style={[s.heroName, { color: colors.heroText }]}>{displayName(nextName)}</Text>
                 <Text maxFontSizeMultiplier={1.25} numberOfLines={1} adjustsFontSizeToFit
-                  minimumFontScale={0.75} style={[s.heroTime, { color: colors.text }]}>
+                  minimumFontScale={0.75} style={[s.heroTime, { color: colors.heroText }]}>
                   {heroTimeParts?.[1] ?? heroTime}
                   {!!heroTimeParts?.[2] && (
-                    <Text style={[s.heroTimeSuffix, { color: colors.muted }]}>{heroTimeParts[2]}</Text>
+                    <Text style={[s.heroTimeSuffix, { color: colors.heroMuted }]}>{heroTimeParts[2]}</Text>
                   )}
                 </Text>
               </View>
               <View style={s.heroCountdownRow}>
                 <CountdownPill at={next?.at ?? tomorrowFajrAt} fallback="Tomorrow morning" />
                 {isFriday && nextName === 'Dhuhr' && (
-                  <Text style={[s.heroNote, { color: colors.muted }]}>Friday congregational prayer</Text>
+                  <Text style={[s.heroNote, { color: colors.heroMuted }]}>Friday congregational prayer</Text>
                 )}
               </View>
-              <View style={s.sunArcWrap}>
-                <MemoSunArc timings={today.timings} color={colors.primary}
-                  mutedColor={colors.separator} accentColor={colors.gold} height={108} />
-              </View>
-            </View>
+            </SkyHero>
             <Text maxFontSizeMultiplier={1.6} style={[s.provenance, { color: colors.muted }]}>
               {[methodLabel, `${settings.madhab === 'hanafi' ? 'Hanafi' : 'Standard'} Asr`,
                 today.source === 'device'
@@ -987,7 +979,7 @@ const s = StyleSheet.create({
     borderRadius: radius.pill, paddingHorizontal: space.lg, paddingVertical: 10, minHeight: 44,
   },
   staleBannerText: { ...type.footnote, fontWeight: '600', flex: 1 },
-  wash: { paddingHorizontal: space.gutter, paddingTop: space.xs },
+  skyHero: { marginHorizontal: space.gutter },
   heroTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md },
   locationPill: {
     flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 32,
@@ -1012,7 +1004,6 @@ const s = StyleSheet.create({
   },
   countdownDot: { width: 8, height: 8, borderRadius: 4 },
   countdownText: { ...type.callout, fontWeight: '600', fontVariant: ['tabular-nums'] },
-  sunArcWrap: { marginTop: space.sm, marginHorizontal: -4 },
   prayerRow: {
     flexDirection: 'row', alignItems: 'center', gap: space.md,
     paddingHorizontal: space.lg, paddingVertical: 10, minHeight: 64,
