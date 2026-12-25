@@ -47,7 +47,7 @@ const ANDROID_TABS = [
 /** v46: Android-only custom tab bar modelled on iPhone: floating
  * glass pill, filled glyphs, tiny semibold labels, selected capsule.
  * No Material bar, no pill indicator, no ripple. iOS unchanged. */
-function AndroidTabBar({ state, navigation }: any) {
+function AndroidTabBar({ state, emitter, navigateToTab }: any) {
   const { colors, resolvedTheme } = useTheme();
   const { settings } = useSettings();
   const insets = useSafeAreaInsets();
@@ -74,10 +74,16 @@ function AndroidTabBar({ state, navigation }: any) {
             <Pressable key={tab.name} accessibilityRole="tab" accessibilityLabel={label}
               accessibilityState={{ selected }}
               onPress={() => {
-                // No navigation.emit: expo-router's Tabs navigation
-                // prop has no emit (device log: emit is not a
-                // function) — navigate directly.
-                if (!selected) { haptic('selection'); navigation.navigate(tab.name, route?.params); }
+                // expo-router SDK 58 custom tabBar props are
+                // { state, descriptors, emitter, navigateToTab,
+                // insets } — there is NO navigation prop (device
+                // log: "navigate of undefined", v46 bug). Mirror
+                // the default BottomTabBar exactly.
+                const event = emitter.emit({ type: 'tabPress', target: route?.key, canPreventDefault: true });
+                if (!selected && !event.defaultPrevented && route) {
+                  haptic('selection');
+                  navigateToTab(route.key);
+                }
               }}
               style={styles.androidTab}>
               <View style={[styles.androidCapsule, selected && { backgroundColor: colors.primarySoft }]}>

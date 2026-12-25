@@ -26,10 +26,10 @@ console.log('check-tabs: Android custom floating iPhone-style pill, iOS native �
 // did nothing. Route-based selection + canonical tabPress emit.
 if (/androidWrap:\s*\{[^}]*position:\s*'absolute'/.test(src)) { console.error('android tab pill must not be absolute (untappable on Android)'); fail++; }
 if (src.includes('pointerEvents="box-none"')) { console.error('android tab pill pointerEvents box-none banned'); fail++; }
-for (const needle of ['paddingHorizontal: 14, paddingTop: 6', 'state.routes[state.index]?.name', 'navigation.navigate(tab.name, route?.params)']) {
+for (const needle of ['paddingHorizontal: 14, paddingTop: 6', 'state.routes[state.index]?.name', 'navigateToTab(route.key)']) {
   if (!src.includes(needle)) { console.error('android tabs missing', needle); fail++; }
 }
 if (fail) process.exit(1);
 console.log('check-tabs: Android pill in-flow + route-based navigation (tappable) ✓');
-if (src.includes('navigation.emit({')) { console.error('expo-router Tabs navigation has no emit'); fail++; }
+if (/navigation\.(navigate|emit)\(/.test(src)) { console.error('expo-router custom tabBar has no navigation prop — use navigateToTab/emitter'); fail++; }
 if (fail) process.exit(1);
