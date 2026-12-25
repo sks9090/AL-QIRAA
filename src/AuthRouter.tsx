@@ -19,7 +19,7 @@ import {
 } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useStore } from './store';
+import { useColors, useSettings } from './store';
 import { useAuth, type OAuthProvider } from './auth';
 import { Card, FadeIn, haptic, Icon, PressScale, PrimaryButton } from './ui';
 import { radius, space, type as typeScale } from './theme';
@@ -58,7 +58,7 @@ function AuthField({ label, value, onChangeText, inputProps, trailing, fieldErro
   inputProps: Partial<React.ComponentProps<typeof TextInput>>;
   trailing?: React.ReactNode; fieldError?: string;
 }) {
-  const { colors } = useStore();
+  const colors = useColors();
   const [focused, setFocused] = useState(false);
   return (
     <View style={{ marginBottom: space.lg }}>
@@ -93,7 +93,8 @@ export function AuthRouter({ onDone, firstLaunch = false }: {
   onDone: (choice: 'account' | 'guest') => void;
   firstLaunch?: boolean;
 }) {
-  const { colors, settings } = useStore();
+  const colors = useColors();
+  const { settings } = useSettings();
   const auth = useAuth();
   const insets = useSafeAreaInsets();
   const dark = settings.theme === 'dark';

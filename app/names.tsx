@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { fetchNames, Name99 } from '../src/api';
-import { useStore } from '../src/store';
+import { useColors, useSettings } from '../src/store';
 import { arabicText, EmptyState, ErrorBox, PrimaryButton, ScreenSub, SearchField, SkeletonRows, type ThemeColors } from '../src/ui';
 import { ARABIC_FONT_BOLD, radius, space } from '../src/theme';
 import { fuzzyRank } from '../src/fuzzy';
@@ -67,7 +67,8 @@ const NameCell = memo(function NameCell({ item, showTransliteration, colors }: {
 });
 
 export default function Names() {
-  const { colors, settings } = useStore();
+  const colors = useColors();
+  const { settings } = useSettings();
   const insets = useSafeAreaInsets();
   const [names, setNames] = useState<Name99[]>([]);
   const [query, setQuery] = useState('');
@@ -124,7 +125,7 @@ export default function Names() {
       )}
       {error && names.length === 0 && <ErrorBox message={error} onRetry={load} />}
       {!loaded && !error ? <SkeletonRows count={8} /> : (
-        <FlashList data={visible} keyExtractor={n => String(n.number)} numColumns={2}
+        <FlashList drawDistance={600} data={visible} keyExtractor={n => String(n.number)} numColumns={2}
           renderItem={renderItem}
           contentContainerStyle={{ paddingHorizontal: space.gutter - GAP / 2, paddingBottom: insets.bottom + 56 }}
           ListEmptyComponent={!error ? (

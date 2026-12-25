@@ -16,7 +16,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Reanimated, { useAnimatedStyle, useSharedValue, withSpring, withTiming, withDelay, Easing as REasing, cancelAnimation } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
 import Svg, { Defs, Path, Pattern, Rect } from 'react-native-svg';
-import { useStore } from './store';
+import { useStore, useColors, useTheme } from './store';
 import { useOnline } from './net';
 import { ARABIC_FONT, ARABIC_LINE_HEIGHT, motion, radius, shadow, space } from './theme';
 
@@ -175,7 +175,7 @@ export const PressScale = memo(function PressScale({ onPress, style, children, a
 export const PatternWatermark = memo(function PatternWatermark({
   color, opacity = 0.06, size = 56,
 }: { color?: string; opacity?: number; size?: number }) {
-  const { colors } = useStore();
+  const colors = useColors();
   const rawId = useId().replace(/[^a-zA-Z0-9]/g, '');
   const id = `arch${rawId}`;
   const stroke = color ?? colors.gold;
@@ -208,7 +208,7 @@ export const PatternWatermark = memo(function PatternWatermark({
  * heroGold. Radius 24, padding 20 by default.
  */
 export const HeroGradient = memo(function HeroGradient({ children, style }: { children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
-  const { colors, resolvedTheme } = useStore();
+  const { colors, resolvedTheme } = useTheme();
   // Flat deep emerald derived from the logo green — a diagonal
   // gradient + visible pattern is the generated-UI tell. The star
   // pattern stays at a whisper (0.035) in one corner-weighted wash.
@@ -312,7 +312,7 @@ function skyPalette(timings: Record<string, string>, nowMin: number): SkyPalette
 export const SkyHero = memo(function SkyHero({ timings, children, style }: {
   timings: Record<string, string>; children: React.ReactNode; style?: StyleProp<ViewStyle>;
 }) {
-  const { colors, resolvedTheme } = useStore();
+  const { colors, resolvedTheme } = useTheme();
   // Recompute once a minute (and on foreground) so the sky stays true
   // without parents re-rendering; the blend makes each step invisible.
   const [nowMin, setNowMin] = useState(() => {
@@ -359,7 +359,7 @@ export const AnimatedProgress = memo(function AnimatedProgress({ pct, color, hei
   /** Spoken name, e.g. "Khatmah progress". Omit when adjacent text already says it. */
   label?: string;
 }) {
-  const { colors } = useStore();
+  const colors = useColors();
   const reduced = useReduceMotion();
   const clamped = Number.isFinite(pct) ? Math.min(1, Math.max(0, pct)) : 0;
   const anim = useRef(new Animated.Value(clamped)).current;
@@ -440,7 +440,7 @@ function Symbol({ name, size = 20, color, weight = 'semibold', solid = false }: 
 }
 
 function ThemedIcon(props: IconProps) {
-  const { colors } = useStore();
+  const colors = useColors();
   return <Symbol {...props} color={props.color ?? colors.muted} />;
 }
 
@@ -485,7 +485,7 @@ export const AnimatedCount = memo(function AnimatedCount({ value, style }: {
 
 /** iOS large-title header, like Quran.com / Pillars. */
 export const Header = memo(function Header({ title, sub, right }: { title: string; sub?: string; right?: React.ReactNode }) {
-  const { colors } = useStore();
+  const colors = useColors();
   return (
     <View style={s.header}>
       <View style={{ flex: 1 }}>
@@ -500,7 +500,7 @@ export const Header = memo(function Header({ title, sub, right }: { title: strin
 /** Subtitle line under a native stack header (pushed screens get
  *  their title + back chevron from UINavigationBar, not JS). */
 export const ScreenSub = memo(function ScreenSub({ text }: { text?: string }) {
-  const { colors } = useStore();
+  const colors = useColors();
   if (!text) return null;
   return (
     <Text maxFontSizeMultiplier={1.6}
@@ -511,7 +511,7 @@ export const ScreenSub = memo(function ScreenSub({ text }: { text?: string }) {
 });
 
 export function BackButton({ label = 'Back', onPress }: { label?: string; onPress?: () => void }) {
-  const { colors } = useStore();
+  const colors = useColors();
   const router = useRouter();
   return (
     <Pressable
@@ -541,7 +541,7 @@ export function BackButton({ label = 'Back', onPress }: { label?: string; onPres
  *    `footnote` prop). Settings-like screens (More, Profile) use it.
  */
 export const SectionHeader = memo(function SectionHeader({ title, action, onAction, grouped }: { title: string; action?: string; onAction?: () => void; grouped?: boolean }) {
-  const { colors } = useStore();
+  const colors = useColors();
   return (
     <View style={grouped ? s.groupedHeader : s.sectionHeader}>
       <Text accessibilityRole="header" maxFontSizeMultiplier={1.5}
@@ -721,7 +721,7 @@ export const IconTile = memo(function IconTile({ icon, color, size = 38, danger 
  * group in 13pt muted type, not crammed into a row subtitle.
  */
 export const GroupFootnote = memo(function GroupFootnote({ children }: { children: React.ReactNode }) {
-  const { colors } = useStore();
+  const colors = useColors();
   return (
     <Text maxFontSizeMultiplier={1.6} style={[s.groupFootnote, { color: colors.muted }]}>
       {children}
@@ -739,7 +739,7 @@ export const GroupFootnote = memo(function GroupFootnote({ children }: { childre
 export const Group = memo(function Group({ children, style, footnote }: {
   children: React.ReactNode; style?: StyleProp<ViewStyle>; footnote?: string;
 }) {
-  const { colors, resolvedTheme } = useStore();
+  const { colors, resolvedTheme } = useTheme();
   return (
     <>
       <View style={[s.group, surfaceStyle(colors, resolvedTheme), style]}>
@@ -760,7 +760,7 @@ export const Row = memo(function Row({ icon, iconBg, title, subtitle, value, ara
   icon?: string; iconBg?: string; title: string; subtitle?: string; value?: string;
   arabic?: string; onPress?: () => void; last?: boolean; danger?: boolean; right?: React.ReactNode;
 }) {
-  const { colors } = useStore();
+  const colors = useColors();
   const inner = (
     <View style={s.row}>
       {!!icon && <IconTile icon={icon} color={iconBg} danger={danger} />}
@@ -799,7 +799,7 @@ export const Row = memo(function Row({ icon, iconBg, title, subtitle, value, ara
 export function Segmented<T extends string>({ options, value, onChange }: {
   options: { key: T; label: string }[]; value: T; onChange: (k: T) => void;
 }) {
-  const { colors, resolvedTheme } = useStore();
+  const { colors, resolvedTheme } = useTheme();
   const reduced = useReduceMotion();
   const [width, setWidth] = useState(0);
   const index = Math.max(0, options.findIndex(o => o.key === value));
@@ -862,7 +862,7 @@ export function Segmented<T extends string>({ options, value, onChange }: {
 export const SearchField = memo(function SearchField({ value, onChangeText, placeholder }: {
   value: string; onChangeText: (t: string) => void; placeholder: string;
 }) {
-  const { colors } = useStore();
+  const colors = useColors();
   const [focused, setFocused] = useState(false);
   // Static colours, swapped on focus like UISearchBar. The old
   // version animated backgroundColor on the JS driver — a layout/
@@ -899,7 +899,7 @@ export const SearchField = memo(function SearchField({ value, onChangeText, plac
  * or surface2 fill for sub-sections instead.
  */
 export const Card = memo(function Card({ children, style }: { children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
-  const { colors, resolvedTheme } = useStore();
+  const { colors, resolvedTheme } = useTheme();
   return <View style={[s.card, surfaceStyle(colors, resolvedTheme), style]}>{children}</View>;
 });
 
@@ -909,7 +909,7 @@ export const Chip = memo(function Chip({ label, active, onPress, accessibilityLa
    *  screen readers pronounce badly or not at all. */
   accessibilityLabel?: string;
 }) {
-  const { colors } = useStore();
+  const colors = useColors();
   return (
     <PressScale onPress={onPress} haptic="selection"
       accessibilityLabel={accessibilityLabel ?? label} selected={!!active}
@@ -927,7 +927,7 @@ export const Chip = memo(function Chip({ label, active, onPress, accessibilityLa
 export const PrimaryButton = memo(function PrimaryButton({ label, onPress, icon, disabled, loading, style }: {
   label: string; onPress: () => void; icon?: string; disabled?: boolean; loading?: boolean; style?: StyleProp<ViewStyle>;
 }) {
-  const { colors } = useStore();
+  const colors = useColors();
   return (
     <PressScale onPress={onPress} haptic="light" busy={!!loading}
       accessibilityLabel={loading ? `${label}, loading` : label} disabled={disabled || loading}
@@ -946,7 +946,7 @@ export const PrimaryButton = memo(function PrimaryButton({ label, onPress, icon,
 export const SecondaryButton = memo(function SecondaryButton({ label, onPress, icon, disabled, style }: {
   label: string; onPress: () => void; icon?: string; disabled?: boolean; style?: StyleProp<ViewStyle>;
 }) {
-  const { colors } = useStore();
+  const colors = useColors();
   return (
     <PressScale onPress={onPress} haptic="light" accessibilityLabel={label} disabled={disabled}
       style={[s.secondaryBtn, { backgroundColor: colors.primarySoft, borderColor: colors.border }, style]}>
@@ -972,7 +972,7 @@ const RECITER_GRADIENTS: [string, string][] = [
 export const ReciterAvatar = memo(function ReciterAvatar({ id, label, arabic, size = 40, photo }: {
   id?: string; label: string; arabic?: string; size?: number; photo?: string;
 }) {
-  const { colors } = useStore();
+  const colors = useColors();
   const [broken, setBroken] = useState(false);
   const seedStr = id ?? `${label}|${arabic ?? ''}`;
   let hash = 2166136261;
@@ -1059,7 +1059,7 @@ export const ReciterAvatar = memo(function ReciterAvatar({ id, label, arabic, si
 
 /** Hairline divider, optionally inset to align with row titles. */
 export const Divider = memo(function Divider({ inset = 0 }: { inset?: number }) {
-  const { colors } = useStore();
+  const colors = useColors();
   return <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: colors.separator, marginLeft: inset }} />;
 });
 
@@ -1073,7 +1073,7 @@ export function ProgressBar({ pct, color }: { pct: number; color?: string }) {
 /* ------------------------------------------------------------------ */
 
 export function SkeletonRows({ count = 6 }: { count?: number }) {
-  const { colors } = useStore();
+  const colors = useColors();
   const reduced = useReduceMotion();
   const pulse = useRef(new Animated.Value(0.55)).current;
   useEffect(() => {
@@ -1105,7 +1105,7 @@ export function SkeletonRows({ count = 6 }: { count?: number }) {
 }
 
 export function Loading({ label }: { label?: string }) {
-  const { colors } = useStore();
+  const colors = useColors();
   return (
     <View style={s.center} accessibilityLiveRegion="polite"
       accessibilityLabel={label ?? 'Loading'} accessibilityState={{ busy: true }}>
@@ -1118,7 +1118,7 @@ export function Loading({ label }: { label?: string }) {
 export function EmptyState({ icon, title, message, actionLabel, onAction }: {
   icon: string; title: string; message: string; actionLabel?: string; onAction?: () => void;
 }) {
-  const { colors } = useStore();
+  const colors = useColors();
   return (
     <FadeIn style={s.center}>
       <IconTile icon={icon} size={76} />
@@ -1135,7 +1135,7 @@ export function EmptyState({ icon, title, message, actionLabel, onAction }: {
  *  Cached/downloaded content keeps working; this just explains why
  *  anything new is not loading. Rendered above the tab bar. */
 export function OfflineBanner() {
-  const { colors } = useStore();
+  const colors = useColors();
   const online = useOnline();
   const insets = useSafeAreaInsets();
   if (online) return null;
@@ -1161,7 +1161,7 @@ export function OfflineBanner() {
 export const ErrorBox = memo(function ErrorBox({ message, onRetry, title = 'Couldn’t load this', icon = 'wifi.slash' }: {
   message: string; onRetry?: () => void; title?: string; icon?: string;
 }) {
-  const { colors, resolvedTheme } = useStore();
+  const { colors, resolvedTheme } = useTheme();
   return (
     <View accessibilityRole="alert" style={[s.card, surfaceStyle(colors, resolvedTheme),
       { marginHorizontal: space.gutter, alignItems: 'center' }]}>
@@ -1180,7 +1180,7 @@ export const ErrorBox = memo(function ErrorBox({ message, onRetry, title = 'Coul
 
 /** Diamond number medallion, Quran.com style, with a fine inner ring. */
 export const Medallion = memo(function Medallion({ n, active }: { n: number | string; active?: boolean }) {
-  const { colors } = useStore();
+  const colors = useColors();
   return (
     <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
       style={[s.medallion, {

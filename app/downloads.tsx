@@ -15,7 +15,7 @@ import {
   deleteCollection, deleteNote, exportLibraryJSON, highlightTint, importLibraryJSON,
   Library, loadLibrary, subscribeLibrary,
 } from '../src/notes';
-import { RECITERS, TRANSLATIONS, useStore, findReciter } from '../src/store';
+import { RECITERS, TRANSLATIONS, findReciter, useTheme, useSettings } from '../src/store';
 import {
   AnimatedProgress, arabicText, Chip, EmptyState, haptic, Icon,
   PressScale, PrimaryButton, ScreenSub, SearchField, SectionHeader,
@@ -103,7 +103,8 @@ const SurahDownloadRow = memo(function SurahDownloadRow({
 });
 
 export default function Downloads() {
-  const { colors, settings, resolvedTheme } = useStore();
+  const { colors, resolvedTheme } = useTheme();
+  const { settings } = useSettings();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   // More links Notes & collections straight to the library tab:

@@ -4,13 +4,13 @@ import { usePathname, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getMiniPlayer, subscribeMiniPlayer } from './playback';
 import { shouldShowMiniPlayer } from './playerBar';
-import { useStore } from './store';
+import { useColors } from './store';
 import { Icon, PressScale, ReciterAvatar } from './ui';
 import { radius, space } from './theme';
 
 /** Apple Music-style mini-player floating above the tab bar. */
 export function MiniPlayer() {
-  const { colors } = useStore();
+  const colors = useColors();
   const router = useRouter();
   const pathname = usePathname();
   const insets = useSafeAreaInsets();

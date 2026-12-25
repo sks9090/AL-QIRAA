@@ -1,8 +1,8 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import AsyncStorage from '../src/storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useStore } from '../src/store';
+import { useColors, useSettings } from '../src/store';
 import { fetchPrayer } from '../src/api';
 import {
   computePrayerDay, hijriFromDate, isValidCoords,
@@ -129,6 +129,24 @@ function parseTiming(timing: string | undefined, date: Date, tz: string): Date |
     Number(m[1]), Number(m[2]), tz);
 }
 
+/* v32: countdown ticks in a leaf, not the whole screen. Seconds only
+ * show under an hour, so tick 1s then and 30s otherwise. */
+const LiveCountdown = memo(function LiveCountdown({ to, prefix = 'in ' }: { to: Date; prefix?: string }) {
+  const [, setTick] = useState(0);
+  const toMs = to.getTime();
+  useEffect(() => {
+    let t: ReturnType<typeof setTimeout>;
+    const arm = () => {
+      const left = toMs - Date.now();
+      if (left <= 0) return;
+      t = setTimeout(() => { setTick(x => x + 1); arm(); }, left < 3600_000 ? 1000 : 30_000);
+    };
+    arm();
+    return () => clearTimeout(t);
+  }, [toMs]);
+  return <>{prefix}{countdownText(to, new Date())}</>;
+});
+
 function countdownText(to: Date, now: Date): string {
   const s = Math.max(0, Math.floor((to.getTime() - now.getTime()) / 1000));
   const h = Math.floor(s / 3600);
@@ -155,7 +173,8 @@ const CHECKLIST_EVERYDAY = [
 ];
 
 export default function Ramadan() {
-  const { colors, settings } = useStore();
+  const colors = useColors();
+  const { settings } = useSettings();
   const insets = useSafeAreaInsets();
   const [now, setNow] = useState(() => new Date());
   const [data, setData] = useState<RamadanData>(EMPTY);
@@ -166,7 +185,7 @@ export default function Ramadan() {
   const [timesError, setTimesError] = useState(false);
 
   useEffect(() => {
-    const t = setInterval(() => setNow(new Date()), 1000);
+    const t = setInterval(() => setNow(new Date()), 30_000); // phase/progress only; seconds live in LiveCountdown
     return () => clearInterval(t);
   }, []);
 
@@ -324,9 +343,9 @@ export default function Ramadan() {
       : 'Ramadan';
   const heroSub = inRamadan
     ? phase === 'fasting' && todayTimes
-      ? `Iftar at ${fmt(todayTimes.maghrib)} — in ${countdownText(todayTimes.maghrib, now)}`
+      ? <>Iftar at {fmt(todayTimes.maghrib)} — <LiveCountdown to={todayTimes.maghrib} /></>
       : phase === 'suhoor' && todayTimes
-        ? `Suhoor ends at Fajr, ${fmt(todayTimes.fajr)} — in ${countdownText(todayTimes.fajr, now)}`
+        ? <>Suhoor ends at Fajr, {fmt(todayTimes.fajr)} — <LiveCountdown to={todayTimes.fajr} /></>
         : phase === 'iftar-done' && tomorrowFajr
           ? `Iftar done, alhamdulillah. Suhoor ends tomorrow at ${fmt(tomorrowFajr)}`
           : 'May Allah accept your fast'
@@ -409,7 +428,7 @@ export default function Ramadan() {
                 </Text>
                 {phase === 'suhoor' && (
                   <Text style={[s.countdown, { color: colors.primary }]}>
-                    in {countdownText(todayTimes.fajr, now)}
+                    <LiveCountdown to={todayTimes.fajr} />
                   </Text>
                 )}
               </View>
@@ -424,7 +443,7 @@ export default function Ramadan() {
                 </Text>
                 {phase === 'fasting' && (
                   <Text style={[s.countdown, { color: colors.primary }]}>
-                    in {countdownText(todayTimes.maghrib, now)}
+                    <LiveCountdown to={todayTimes.maghrib} />
                   </Text>
                 )}
                 {phase === 'iftar-done' && inRamadan && (

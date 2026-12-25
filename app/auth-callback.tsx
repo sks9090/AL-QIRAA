@@ -13,13 +13,13 @@ import {
   StyleSheet, Text, TextInput, View,
 } from 'react-native';
 import { useRouter } from 'expo-router';
-import { useStore } from '../src/store';
+import { useColors } from '../src/store';
 import { useAuth } from '../src/auth';
 import { haptic, Icon, PrimaryButton } from '../src/ui';
 import { radius, space } from '../src/theme';
 
 export default function AuthCallbackScreen() {
-  const { colors } = useStore();
+  const colors = useColors();
   const auth = useAuth();
   const router = useRouter();
   const [timedOut, setTimedOut] = useState(false);

@@ -8,8 +8,9 @@
  * email, sync status, sign out, delete account.
  */
 import React, { useEffect, useRef, useState } from 'react';
+import { Image as ExpoImage } from 'expo-image';
 import {
-  ActivityIndicator, Alert, Image, Pressable, ScrollView, StyleSheet,
+  ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet,
   Text, TextInput, View,
 } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -22,7 +23,7 @@ import {
   Icon, PressScale, Row, SectionHeader,
 } from '../src/ui';
 import { space, type as typeScale } from '../src/theme';
-import { initialsOf } from './edit-profile';
+import { initialsOf } from '../src/profileUtil';
 
 const TOTAL_AYAHS = 6236;
 
@@ -182,7 +183,7 @@ export default function ProfileScreen() {
               accessibilityRole="button" accessibilityLabel="Edit profile picture"
               style={({ pressed }) => pressed && { opacity: 0.85 }}>
               {auth.profile.avatarUri && brokenAvatarUri !== auth.profile.avatarUri ? (
-                <Image source={{ uri: auth.profile.avatarUri }} style={s.avatar}
+                <ExpoImage source={{ uri: auth.profile.avatarUri }} cachePolicy="memory-disk" style={s.avatar}
                   onError={() => setBrokenAvatarUri(auth.profile.avatarUri)}
                   accessible={false} />
               ) : displayName ? (

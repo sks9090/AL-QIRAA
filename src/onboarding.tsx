@@ -17,7 +17,7 @@ import { audioUrl } from './api';
 import { detectPlace, geocodeCity, placeSettingsPatch } from './location';
 import { markWhatsNewSeen, openAppSettings } from './firstrun';
 import { useAuth } from './auth';
-import { findReciter, RECITERS, TRANSLATIONS, useStore } from './store';
+import { findReciter, RECITERS, TRANSLATIONS, useColors, useSettings } from './store';
 import {
   arabicText, FadeIn, Group, haptic, Icon,
   PressScale, PrimaryButton, ReciterAvatar,
@@ -47,7 +47,7 @@ type PermissionState = 'idle' | 'busy' | 'granted' | 'denied' | 'error' | 'skipp
 /* ------------------------------------------------------------------ */
 
 function PageHeading({ title, sub }: { title: string; sub: string }) {
-  const { colors } = useStore();
+  const colors = useColors();
   return (
     <View style={{ paddingHorizontal: space.xl }}>
       <Text style={[s.pageTitle, { color: colors.text }]}>{title}</Text>
@@ -59,7 +59,7 @@ function PageHeading({ title, sub }: { title: string; sub: string }) {
 function BenefitRow({ icon, title, body, last }: {
   icon: string; title: string; body: string; last?: boolean;
 }) {
-  const { colors } = useStore();
+  const colors = useColors();
   return (
     <View style={[s.benefitRow, !last && {
       borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.separator,
@@ -77,7 +77,7 @@ function CheckRow({ title, subtitle, selected, onPress, last, right, left }: {
   title: string; subtitle?: string; selected: boolean;
   onPress: () => void; last?: boolean; right?: React.ReactNode; left?: React.ReactNode;
 }) {
-  const { colors } = useStore();
+  const colors = useColors();
   return (
     <Pressable onPress={() => { haptic('selection'); onPress(); }}
       accessibilityRole="button" accessibilityLabel={title}
@@ -102,7 +102,7 @@ function CheckRow({ title, subtitle, selected, onPress, last, right, left }: {
 function SecondaryButton({ label, onPress, icon }: {
   label: string; onPress: () => void; icon?: string;
 }) {
-  const { colors } = useStore();
+  const colors = useColors();
   return (
     <PressScale onPress={onPress} haptic="selection" accessibilityLabel={label}
       style={[s.secondaryBtn, { borderColor: colors.border, backgroundColor: colors.surface }]}>
@@ -118,7 +118,7 @@ function SecondaryButton({ label, onPress, icon }: {
 function GuidanceNote({ icon, text, actionLabel, onAction }: {
   icon: string; text: string; actionLabel?: string; onAction?: () => void;
 }) {
-  const { colors } = useStore();
+  const colors = useColors();
   return (
     <View style={[s.guidance, { backgroundColor: colors.primarySoft }]}>
       <Icon name={icon} size={17} color={colors.primary} weight="medium" />
@@ -144,7 +144,8 @@ function GuidanceNote({ icon, text, actionLabel, onAction }: {
 /* ------------------------------------------------------------------ */
 
 export function Onboarding({ enabled = true }: { enabled?: boolean }) {
-  const { colors, settings, update } = useStore();
+  const colors = useColors();
+  const { settings, update } = useSettings();
   const auth = useAuth();
   const insets = useSafeAreaInsets();
   const router = useRouter();
@@ -319,7 +320,7 @@ export function Onboarding({ enabled = true }: { enabled?: boolean }) {
       // of timings; the Prayer tab re-schedules on toggle/refresh).
       // Dynamic import keeps the route module out of onboarding's
       // static graph — no circular-import risk with app/(tabs)/prayer.tsx.
-      import('../app/(tabs)/prayer')
+      import('./prayerShared')
         .then(m => m.schedulePrayerNotifications(
           city.trim() || settings.city,
           country.trim() || settings.country,

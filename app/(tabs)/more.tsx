@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Image as ExpoImage } from 'expo-image';
 import {
   ActivityIndicator, Alert, Image, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View,
 } from 'react-native';
@@ -13,7 +14,7 @@ import {
 import { withTimeout } from '../../src/net';
 import * as StoreReview from 'expo-store-review';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { METHODS, RECITERS, TRANSLATIONS, useStore, findReciter } from '../../src/store';
+import { METHODS, RECITERS, TRANSLATIONS, useStore, findReciter, useColors } from '../../src/store';
 import { useAuth } from '../../src/auth';
 import { openFeedback, shareApp } from '../../src/firstrun';
 import {
@@ -21,7 +22,7 @@ import {
   PressScale, PrimaryButton, Row, SectionHeader,
 } from '../../src/ui';
 import { ARABIC_FONT, ARABIC_LINE_HEIGHT, BISMILLAH, radius, space, type as typeScale } from '../../src/theme';
-import { initialsOf } from '../edit-profile';
+import { initialsOf } from '../../src/profileUtil';
 import { cancelPrayerNotifications, placeFromSettings, syncPrayerNotifications } from '../../src/notifications';
 import { detectPlace, geocodeCity, placeSettingsPatch } from '../../src/location';
 import { suggestedMethodForPlace } from '../../src/region';
@@ -78,7 +79,7 @@ function Picker<T extends string | number>({ icon, title, options, value, open, 
   onPreview?: (id: T) => void;
   previewingId?: T | null;
 }) {
-  const { colors } = useStore();
+  const colors = useColors();
   const [query, setQuery] = useState('');
   const current = options.find(o => o.id === value);
   const shown = query.trim()
@@ -404,7 +405,7 @@ export default function More() {
             style={({ pressed }) => pressed && { backgroundColor: colors.pressed }}>
             <View style={s.profileRow}>
               {auth.profile.avatarUri && brokenAvatarUri !== auth.profile.avatarUri ? (
-                <Image source={{ uri: auth.profile.avatarUri }} style={s.profileAvatar}
+                <ExpoImage source={{ uri: auth.profile.avatarUri }} cachePolicy="memory-disk" style={s.profileAvatar}
                   onError={() => setBrokenAvatarUri(auth.profile.avatarUri)}
                   accessibilityLabel="Profile picture" resizeMode="cover" />
               ) : auth.profileName.trim() ? (

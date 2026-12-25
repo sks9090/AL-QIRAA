@@ -231,6 +231,22 @@ export const useStore = () => {
   if (!c) throw new Error('store missing');
   return c;
 };
+/* v32 perf: theme is its own context. Colours only change on a theme
+ * switch, so the dozens of rows/icons/cards that need nothing else no
+ * longer re-render when bookmarks, streak or reading stats change. */
+type ThemeCtxValue = { colors: typeof DARK; resolvedTheme: 'dark' | 'light' };
+const ThemeCtx = createContext<ThemeCtxValue>({ colors: LIGHT, resolvedTheme: 'light' });
+export const useTheme = () => useContext(ThemeCtx);
+export const useColors = () => useContext(ThemeCtx).colors;
+/* Settings likewise: screens that only read settings stop re-rendering
+ * on bookmarks/streak/reading-progress updates. */
+type SettingsCtxValue = { settings: Settings; update: (p: Partial<Settings>) => void };
+const SettingsCtx = createContext<SettingsCtxValue | null>(null);
+export const useSettings = () => {
+  const c = useContext(SettingsCtx);
+  if (!c) throw new Error('store missing');
+  return c;
+};
 
 // Local calendar day, not UTC: a streak must roll over at the user's
 // midnight, not London's.
@@ -705,5 +721,16 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     resolvedTheme,
   }), [exposedSettings, update, bookmarks, toggleBookmark, isBookmarked, lastRead, setLastRead, streak, readToday, markRead, recordAyahsRead, readingSecondsToday, clearAll, hydrated, resolvedTheme]);
 
-  return <StoreCtx.Provider value={value}>{children}</StoreCtx.Provider>;
+  const themeValue = useMemo<ThemeCtxValue>(() => ({
+    colors: resolvedTheme === 'dark' ? DARK : LIGHT, resolvedTheme,
+  }), [resolvedTheme]);
+  const settingsValue = useMemo<SettingsCtxValue>(
+    () => ({ settings: exposedSettings, update }), [exposedSettings, update]);
+  return (
+    <ThemeCtx.Provider value={themeValue}>
+      <SettingsCtx.Provider value={settingsValue}>
+        <StoreCtx.Provider value={value}>{children}</StoreCtx.Provider>
+      </SettingsCtx.Provider>
+    </ThemeCtx.Provider>
+  );
 }

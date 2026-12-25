@@ -3,7 +3,7 @@ import { Alert, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, Vi
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '../src/storage';
 import Svg, { Circle } from 'react-native-svg';
-import { useStore } from '../src/store';
+import { useColors } from '../src/store';
 import { radius, space, type } from '../src/theme';
 import { arabicText, FadeIn, haptic, ScreenSub, Icon, PressScale } from '../src/ui';
 
@@ -53,7 +53,7 @@ const sanitiseState = (raw: unknown): TasbihState => {
 };
 
 export default function Tasbih() {
-  const { colors } = useStore();
+  const colors = useColors();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const [state, setState] = useState<TasbihState>(EMPTY_STATE);

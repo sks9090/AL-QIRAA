@@ -1,6 +1,6 @@
 import React from 'react';
 import { NativeTabs } from 'expo-router/native-tabs';
-import { useStore } from '../../src/store';
+import { useTheme, useSettings } from '../../src/store';
 import { t } from '../../src/i18n';
 
 /**
@@ -30,7 +30,8 @@ import { t } from '../../src/i18n';
  * which made unselected tabs look spindly next to the tiles.
  */
 export default function TabsLayout() {
-  const { colors, resolvedTheme, settings } = useStore();
+  const { colors, resolvedTheme } = useTheme();
+  const { settings } = useSettings();
   const lang = settings.uiLanguage;
   const dark = resolvedTheme === 'dark';
   return (

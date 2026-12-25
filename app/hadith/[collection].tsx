@@ -5,7 +5,7 @@ import { Stack, useLocalSearchParams } from 'expo-router';
 import AsyncStorage from '../../src/storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { COLLECTIONS, fetchHadithSection, Hadith, isCollectionId } from '../../src/hadith';
-import { useStore } from '../../src/store';
+import { useColors, useSettings } from '../../src/store';
 import { arabicText, EmptyState, ErrorBox, ScreenSub, Icon, PressScale, PrimaryButton, SearchField, SkeletonRows, type ThemeColors } from '../../src/ui';
 import { space, type as typeScale } from '../../src/theme';
 import { fuzzyTextMatch } from '../../src/fuzzy';
@@ -63,7 +63,8 @@ const HadithCard = memo(function HadithCard({ item, collectionName, saved, arabi
 
 export default function HadithReader() {
   const { collection, section, title } = useLocalSearchParams<{ collection: string; section: string; title?: string }>();
-  const { colors, settings } = useStore();
+  const colors = useColors();
+  const { settings } = useSettings();
   const insets = useSafeAreaInsets();
   const [hadiths, setHadiths] = useState<Hadith[]>([]);
   const [query, setQuery] = useState('');
@@ -174,7 +175,7 @@ export default function HadithReader() {
       <View style={{ height: 20 }} />
       {error && <ErrorBox message={error} onRetry={validRoute ? load : undefined} />}
       {loading ? <SkeletonRows /> : (
-        <FlashList data={visible} keyExtractor={(h, i) => `${h.number}:${i}`}
+        <FlashList drawDistance={900} data={visible} keyExtractor={(h, i) => `${h.number}:${i}`}
           renderItem={renderItem}
           contentContainerStyle={{ paddingBottom: insets.bottom + 56 }}
           keyboardDismissMode="on-drag"

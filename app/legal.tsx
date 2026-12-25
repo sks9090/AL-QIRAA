@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useStore } from '../src/store';
+import { useColors } from '../src/store';
 import { Card, ScreenSub, Segmented } from '../src/ui';
 import { space, type as typeScale } from '../src/theme';
 
@@ -62,7 +62,7 @@ If you are a rights holder and believe content is misattributed, contact Zakaria
 };
 
 export default function Legal() {
-  const { colors } = useStore();
+  const colors = useColors();
   const insets = useSafeAreaInsets();
   // More links straight to the right document: /legal?page=terms etc.
   const params = useLocalSearchParams<{ page?: string }>();

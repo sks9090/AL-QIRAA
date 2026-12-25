@@ -3,7 +3,7 @@ import { ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import AsyncStorage from '../src/storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from 'expo-router';
-import { useStore } from '../src/store';
+import { useColors } from '../src/store';
 import {
   AnimatedCount, AnimatedProgress, FadeIn, Group, haptic, ScreenSub, Icon,
   PressScale, SectionHeader, SkeletonRows,
@@ -106,7 +106,7 @@ function computeStreak(days: Record<string, DayLog>): number {
 }
 
 export default function Tracker() {
-  const { colors } = useStore();
+  const colors = useColors();
   const insets = useSafeAreaInsets();
   const [data, setData] = useState<TrackerData>(EMPTY);
   const [loaded, setLoaded] = useState(false);

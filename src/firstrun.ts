@@ -281,6 +281,14 @@ export type WhatsNewRelease = {
  */
 export const WHATS_NEW_RELEASES: WhatsNewRelease[] = [
   {
+    version: '2.18.0',
+    title: "What's New",
+    intro: 'Faster everywhere, on iPhone and Android.',
+    items: [
+      { icon: 'bolt.fill', title: 'Performance, end to end', body: 'Startup, tab switching, scrolling, the reader, Ask typing, the player and the qibla compass were all audited and lightened: screens you are not looking at stop working, lists recycle further ahead, prayer days are remembered instead of recalculated, and first-launch screens no longer slow down every launch.' },
+    ],
+  },
+  {
     version: '2.17.0',
     title: "What's New",
     intro: 'A clearer adhan, a calmer player.',

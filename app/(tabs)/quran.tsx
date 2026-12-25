@@ -9,7 +9,7 @@ import {
   isArabicQuery, isArabicSearchReady, parseReference, searchQuran,
   SearchMatch, SearchPhase, SurahMeta,
 } from '../../src/api';
-import { useStore } from '../../src/store';
+import { useStore, useColors } from '../../src/store';
 import { arabicText, EmptyState, ErrorBox, FadeIn, haptic, Header, Icon, Medallion, PressScale, SearchField, Segmented, SkeletonRows } from '../../src/ui';
 import { radius, space, type } from '../../src/theme';
 import { didYouMean, fuzzyRank, SURAH_ALIASES } from '../../src/fuzzy';
@@ -85,7 +85,7 @@ const SurahRow = memo(function SurahRow({ item, last, lastReadAyah, animate, del
   item: SurahMeta; last: boolean; lastReadAyah: number | null;
   animate: boolean; delay: number; onPress: (n: number) => void; onPlay: (n: number) => void;
 }) {
-  const { colors } = useStore();
+  const colors = useColors();
   const isLastRead = lastReadAyah !== null;
   const row = (
     <Pressable onPress={() => onPress(item.number)} accessibilityRole="button"
@@ -143,7 +143,7 @@ const SurahRow = memo(function SurahRow({ item, last, lastReadAyah, animate, del
 const SearchRow = memo(function SearchRow({ item, last, query, onPress }: {
   item: SearchMatch; last: boolean; query: string; onPress: (m: SearchMatch) => void;
 }) {
-  const { colors } = useStore();
+  const colors = useColors();
   const meta = [
     item.page ? `Page ${item.page}` : null,
     item.juz ? `Juz ${item.juz}` : null,
@@ -816,7 +816,7 @@ export default function Quran() {
         <View style={[s.listCard, { backgroundColor: colors.surface, borderColor: colors.border, opacity: juzLoading ? 0.45 : 1 }]}>
           {/* FlashList recycles row views: 114 surahs scroll at a
               locked 60fps with a fraction of FlatList's memory. */}
-          <FlashList data={visible} keyExtractor={x => String(x.number)}
+          <FlashList drawDistance={700} data={visible} keyExtractor={x => String(x.number)}
             contentContainerStyle={{ paddingBottom: space.xxl }}
             renderItem={renderSurah} />
         </View>

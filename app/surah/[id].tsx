@@ -30,7 +30,7 @@ import {
   AyahNote, createCollection, HIGHLIGHT_COLORS, HighlightColorId, highlightTint,
   Library, loadLibrary, noteFor, saveNote, subscribeLibrary,
 } from '../../src/notes';
-import { DARK, RECITERS, useStore, findReciter } from '../../src/store';
+import { DARK, RECITERS, useStore, findReciter, useColors } from '../../src/store';
 import { ARABIC_FONT_BOLD, ARABIC_LINE_HEIGHT, BISMILLAH, motion, radius, space, type } from '../../src/theme';
 import {
   AnimatedProgress, arabicText, Chip, ErrorBox, haptic, Icon, Segmented,
@@ -72,7 +72,7 @@ const DWELL_MS = 2500;
 function Sheet({ visible, onClose, children }: {
   visible: boolean; onClose: () => void; children: React.ReactNode;
 }) {
-  const { colors } = useStore();
+  const colors = useColors();
   const insets = useSafeAreaInsets();
   const reduced = useReduceMotion();
   const backdropAnim = useRef(new Animated.Value(0)).current;
@@ -151,7 +151,7 @@ function Sheet({ visible, onClose, children }: {
 }
 
 function SheetHead({ title, sub, onClose }: { title: string; sub?: string; onClose: () => void }) {
-  const { colors } = useStore();
+  const colors = useColors();
   return (
     <View style={s.sheetHead}>
       <View style={{ flex: 1 }}>

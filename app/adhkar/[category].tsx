@@ -5,7 +5,7 @@ import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import AsyncStorage from '../../src/storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ADHKAR_CATEGORIES, AdhkarCategory, Dhikr } from '../../src/adhkar';
-import { useStore } from '../../src/store';
+import { useTheme, useSettings } from '../../src/store';
 import { radius, shadow, space, type } from '../../src/theme';
 import {
   AnimatedCount, AnimatedProgress, arabicText, EmptyState, haptic,
@@ -108,7 +108,8 @@ const DhikrCard = memo(function DhikrCard({ item, index, count, arabicSize, show
 
 export default function AdhkarCategoryScreen() {
   const { category: categoryParam } = useLocalSearchParams<{ category: string }>();
-  const { colors, settings, resolvedTheme } = useStore();
+  const { colors, resolvedTheme } = useTheme();
+  const { settings } = useSettings();
   const insets = useSafeAreaInsets();
   const categoryId = categoryParam ?? null;
   const [counts, setCounts] = useState<DayCounts>({});
@@ -282,7 +283,7 @@ export default function AdhkarCategoryScreen() {
   );
 
   return (
-    <FlashList
+    <FlashList drawDistance={900}
       style={{ flex: 1, backgroundColor: colors.bg }}
       contentContainerStyle={{ paddingTop: 8, paddingBottom: 56 + insets.bottom }}
       data={category.items}

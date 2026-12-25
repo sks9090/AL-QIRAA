@@ -3,7 +3,7 @@ import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { markWhatsNewSeen, WHATS_NEW } from '../src/firstrun';
-import { useStore } from '../src/store';
+import { useColors } from '../src/store';
 import { arabicText, Group, GroupFootnote, IconTile, PrimaryButton } from '../src/ui';
 import { BISMILLAH, radius, space, type as typeScale } from '../src/theme';
 
@@ -13,7 +13,7 @@ import { BISMILLAH, radius, space, type as typeScale } from '../src/theme';
  * More. Marks the current version as seen as soon as it is viewed.
  */
 export default function WhatsNew() {
-  const { colors } = useStore();
+  const colors = useColors();
   const insets = useSafeAreaInsets();
   const router = useRouter();
 

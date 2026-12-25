@@ -4,7 +4,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Location from 'expo-location';
-import { useStore } from '../src/store';
+import { useColors, useSettings } from '../src/store';
 import { detectPlace, geocodeCity, placeSettingsPatch } from '../src/location';
 import { isValidCoords } from '../src/prayerCalc';
 import { friendlyMessage, withTimeout } from '../src/net';
@@ -36,7 +36,8 @@ const RADII = [
 ];
 
 export default function Places() {
-  const { colors, settings, update } = useStore();
+  const colors = useColors();
+  const { settings, update } = useSettings();
   const insets = useSafeAreaInsets();
   const [kind, setKind] = useState<PlaceKind>('mosque');
   const [radiusM, setRadiusM] = useState(5000);

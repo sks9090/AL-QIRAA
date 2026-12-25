@@ -5,12 +5,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { itemFrom, itemMeta, mixAyahCount, mixById } from '../../src/mixes';
 import { RECITERS, findReciter } from '../../src/reciters';
-import { useStore } from '../../src/store';
+import { useColors, useSettings } from '../../src/store';
 import {
   arabicText, EmptyState, Icon, Medallion, PressScale, SectionHeader,
 } from '../../src/ui';
 import { radius, space, type } from '../../src/theme';
-import { MosqueArtwork } from '../now-playing';
+import { MosqueArtwork } from '../../src/MosqueArtwork';
 
 /**
  * One Made For You mix: drawn hero artwork, what it is for, and its
@@ -22,7 +22,8 @@ export default function MixDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { colors, settings } = useStore();
+  const colors = useColors();
+  const { settings } = useSettings();
   const mix = mixById(id);
   const reciter = findReciter(settings.reciter) ?? RECITERS[0];
 

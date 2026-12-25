@@ -7,7 +7,7 @@ import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '../../src/storage';
 import { askAlqiraa, ASK_TOPICS, SUGGESTED_QUESTIONS, AskAnswer, AskSource } from '../../src/ask';
-import { useStore } from '../../src/store';
+import { useColors, useSettings } from '../../src/store';
 import { arabicText, Card, Chip, FadeIn, Header, Icon, PressScale, SectionHeader, type ThemeColors } from '../../src/ui';
 import { radius, space } from '../../src/theme';
 
@@ -274,7 +274,8 @@ const Composer = memo(function Composer({ colors, busy, showNew, onSend, onNew }
 });
 
 export default function Ask() {
-  const { colors, settings } = useStore();
+  const colors = useColors();
+  const { settings } = useSettings();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const [turns, setTurns] = useState<Turn[]>([]);

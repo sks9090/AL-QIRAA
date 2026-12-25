@@ -9,7 +9,7 @@ import {
   forgetAudioClaims, hasAudioClaim, killPlayer, nextAudioOwner,
   RECITATION_PLAYER_OPTIONS, tunePlayer,
 } from '../src/playback';
-import { useStore } from '../src/store';
+import { useColors, useSettings } from '../src/store';
 import { findReciter, reciterBitrate } from '../src/reciters';
 import {
   AnimatedProgress, FadeIn, Group, haptic, Icon, PressScale, ScreenSub, SectionHeader,
@@ -163,7 +163,8 @@ const MAX_STARS = LETTERS.length * LETTER_STARS
   + SURAHS.length * SURAH_STARS + DUAS.length * DUA_STARS;
 
 export default function Kids() {
-  const { colors, settings } = useStore();
+  const colors = useColors();
+  const { settings } = useSettings();
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const [data, setData] = useState<KidsData>(EMPTY);

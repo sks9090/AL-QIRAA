@@ -15,7 +15,7 @@ import { audioUrl, Ayah, fetchSurah, SurahMeta } from '../src/api';
 import {
   formatClock, normalizeArabicWord, SelfMark, selfCheckSummary, splitWords,
 } from '../src/recitation';
-import { RECITERS, useStore, findReciter } from '../src/store';
+import { RECITERS, findReciter, useTheme, useSettings } from '../src/store';
 import { tajweedColor, tajweedSegments } from '../src/tajweed';
 import { radius, space, type } from '../src/theme';
 import { arabicText, ErrorBox, haptic, Icon, PressScale, SkeletonRows } from '../src/ui';
@@ -34,7 +34,8 @@ export default function Practice() {
   const params = useLocalSearchParams<{ surah?: string; ayah?: string }>();
   const surahNo = Math.min(114, Math.max(1, Number(params.surah) || 1));
   const startAyah = Math.max(1, Number(params.ayah) || 1);
-  const { colors, settings, resolvedTheme } = useStore();
+  const { colors, resolvedTheme } = useTheme();
+  const { settings } = useSettings();
   const insets = useSafeAreaInsets();
 
   const [meta, setMeta] = useState<SurahMeta | null>(null);

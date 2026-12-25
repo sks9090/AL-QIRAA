@@ -3,7 +3,7 @@ import {
   Alert, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useStore } from '../src/store';
+import { useColors, useSettings } from '../src/store';
 import {
   loadReminders, placeFromSettings, requestNotificationPermission,
   saveReminders, syncPrayerNotifications,
@@ -57,7 +57,8 @@ const PRESETS: { label: string; icon: string; make: () => Partial<Reminder> }[] 
 ];
 
 export default function Reminders() {
-  const { colors, settings } = useStore();
+  const colors = useColors();
+  const { settings } = useSettings();
   const insets = useSafeAreaInsets();
   const [reminders, setReminders] = useState<Reminder[]>([]);
   const [loaded, setLoaded] = useState(false);

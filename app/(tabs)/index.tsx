@@ -1,5 +1,6 @@
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Image, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image as ExpoImage } from 'expo-image';
+import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { fetchAyah, fetchSurahs, nextPrayer, PrayerData } from '../../src/api';
@@ -9,15 +10,15 @@ import { AnimatedProgress, arabicText, Card, ErrorBox, FadeIn, Icon, PatternWate
 import { LinearGradient } from 'expo-linear-gradient';
 import { MIXES, mixAyahCount, type Mix } from '../../src/mixes';
 import { RECITERS } from '../../src/reciters';
-import { MosqueArtwork } from '../now-playing';
+import { MosqueArtwork } from '../../src/MosqueArtwork';
 import { hadithOfTheDay, Hadith } from '../../src/hadith';
 import { radius, space, type } from '../../src/theme';
-import { calcOptionsFrom, CountdownPill, fetchPrayerAt, resolveLocation } from './prayer';
+import { calcOptionsFrom, CountdownPill, fetchPrayerAt, resolveLocation } from '../../src/prayerShared';
 import { syncPrayerNotifications } from '../../src/notifications';
 import {
   addCivilDays, civilDateToLocalDate, civilToday,
 } from '../../src/region';
-import { initialsOf } from '../edit-profile';
+import { initialsOf } from '../../src/profileUtil';
 import { formatTiming } from '../../src/prayerCalc';
 
 // Well-known verses rotated daily (global ayah numbers).
@@ -311,7 +312,7 @@ export default function Home() {
         <PressScale onPress={() => router.push('/profile')} haptic="selection" hitSlop={4}
           accessibilityLabel="Your profile" style={s.logoBtn}>
           {auth.profile.avatarUri && brokenAvatarUri !== auth.profile.avatarUri ? (
-            <Image source={{ uri: auth.profile.avatarUri }}
+            <ExpoImage source={{ uri: auth.profile.avatarUri }} cachePolicy="memory-disk"
               onError={() => setBrokenAvatarUri(auth.profile.avatarUri)}
               style={[s.avatar, { borderColor: colors.border }]}
               accessibilityLabel="Profile picture" resizeMode="cover" />

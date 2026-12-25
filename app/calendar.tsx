@@ -8,7 +8,7 @@ import {
 } from '../src/prayerCalc';
 import type { Settings } from '../src/store';
 import { civilDateToLocalDate, civilToday, resolveTimeZone } from '../src/region';
-import { useStore } from '../src/store';
+import { useColors, useSettings } from '../src/store';
 import { Card, ErrorBox, FadeIn, haptic, ScreenSub, Icon, PressScale, SkeletonRows, type ThemeColors } from '../src/ui';
 import { radius, space, type as typeScale } from '../src/theme';
 
@@ -125,7 +125,8 @@ const DayCell = memo(function DayCell({ day, isToday, isFriday, isRamadan, selec
 });
 
 export default function Calendar() {
-  const { colors, settings } = useStore();
+  const colors = useColors();
+  const { settings } = useSettings();
   const insets = useSafeAreaInsets();
   // Initialise from the local Hijri date synchronously. The screen
   // used to start on a hardcoded month (Rajab 1448), fetch that

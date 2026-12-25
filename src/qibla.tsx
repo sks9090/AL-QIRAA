@@ -7,7 +7,7 @@ import Svg, {
   Circle, Defs, G, Line, LinearGradient, Path, Polygon, RadialGradient,
   Rect, Stop, Text as SvgText,
 } from 'react-native-svg';
-import { useStore } from './store';
+import { useColors } from './store';
 import { magvar } from 'magvar';
 import { radius, space, type } from './theme';
 import { Card, haptic, Icon, useReduceMotion } from './ui';
@@ -501,7 +501,7 @@ export const QiblaCompass = memo(function QiblaCompass({ qibla, city, active, co
   qibla: number | null; city: string; active: boolean;
   coords?: { latitude: number; longitude: number } | null;
 }) {
-  const { colors } = useStore();
+  const colors = useColors();
   const reducedMotion = useReduceMotion();
   const { width } = useWindowDimensions();
   // The dial artwork is drawn at 300pt; scale it to the card's inner

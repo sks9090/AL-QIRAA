@@ -4,7 +4,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Slider from '@react-native-community/slider';
 import { createAudioPlayer, type AudioPlayer } from 'expo-audio';
-import { useStore } from '../src/store';
+import { useColors, useSettings } from '../src/store';
 import {
   ADHAN_VOICES, adhanVoice, clampAdhanVolume, isAdhanVoiceId,
   type AdhanVoice, type AdhanVoiceId,
@@ -46,7 +46,8 @@ const fmtTime = (sec: number) => {
 };
 
 export default function Adhan() {
-  const { colors, settings, update } = useStore();
+  const colors = useColors();
+  const { settings, update } = useSettings();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ voice?: string; prayer?: string; autoplay?: string }>();
   const [playingId, setPlayingId] = useState<AdhanVoiceId | null>(null);

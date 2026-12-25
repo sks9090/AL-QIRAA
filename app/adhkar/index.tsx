@@ -4,7 +4,7 @@ import AsyncStorage from '../../src/storage';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ADHKAR_CATEGORIES, AdhkarCategory } from '../../src/adhkar';
-import { useStore } from '../../src/store';
+import { useColors } from '../../src/store';
 import { radius, space, type } from '../../src/theme';
 import {
   FadeIn, Group, Header, Icon, IconTile, PressScale, SectionHeader,
@@ -74,7 +74,7 @@ const CategoryRow = memo(function CategoryRow({ cat, done, last, colors, onOpen 
 });
 
 export default function Adhkar() {
-  const { colors } = useStore();
+  const colors = useColors();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const [counts, setCounts] = useState<Record<string, number>>({});

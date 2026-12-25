@@ -4,7 +4,7 @@ import { Stack, useFocusEffect, useRouter } from 'expo-router';
 import AsyncStorage from '../../src/storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { COLLECTIONS, fetchSections, isCollectionId } from '../../src/hadith';
-import { useStore } from '../../src/store';
+import { useStore, useColors } from '../../src/store';
 import { arabicText, EmptyState, ErrorBox, FadeIn, Group, haptic, Icon, Medallion, SectionHeader, ScreenSub, SkeletonRows, type ThemeColors } from '../../src/ui';
 import { space } from '../../src/theme';
 
@@ -72,7 +72,7 @@ const SectionRow = memo(function SectionRow({ n, title, last, colors, onPress }:
 });
 
 export default function HadithHome() {
-  const { colors } = useStore();
+  const colors = useColors();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const [selected, setSelected] = useState<string | null>(null);

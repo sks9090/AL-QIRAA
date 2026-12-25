@@ -118,7 +118,7 @@ const HIGH_LATITUDE_RULES: HighLatitudeSetting[] = [
   'recommended', 'middleofthenight', 'seventhofthenight', 'twilightangle',
 ];
 
-export function computePrayerDay(
+function computePrayerDayUncached(
   coords: { latitude: number; longitude: number },
   date: Date,
   opts: PrayerCalcOptions,
@@ -188,6 +188,33 @@ export function computePrayerDay(
       duha: new Date(pt.sunrise.getTime() + 15 * 60_000),
     },
   };
+}
+
+/* v32: memoised — Home, Prayer, calendar, Ramadan and the 30-day
+ * notification schedule all ask for the same days. Keyed by rounded
+ * coords + calendar date + options; small LRU, results treated as
+ * read-only by callers. */
+const prayerDayCache = new Map<string, ComputedPrayerDay>();
+export function computePrayerDay(
+  coords: { latitude: number; longitude: number },
+  date: Date,
+  opts: PrayerCalcOptions,
+): ComputedPrayerDay {
+  const when = date instanceof Date && Number.isFinite(date.getTime()) ? date : new Date();
+  const key = [
+    coords?.latitude?.toFixed(4), coords?.longitude?.toFixed(4),
+    when.getFullYear(), when.getMonth(), when.getDate(),
+    JSON.stringify(opts ?? {}),
+  ].join('|');
+  const hit = prayerDayCache.get(key);
+  if (hit) { prayerDayCache.delete(key); prayerDayCache.set(key, hit); return hit; }
+  const result = computePrayerDayUncached(coords, date, opts);
+  prayerDayCache.set(key, result);
+  if (prayerDayCache.size > 96) {
+    const oldest = prayerDayCache.keys().next().value;
+    if (oldest !== undefined) prayerDayCache.delete(oldest);
+  }
+  return result;
 }
 
 /** Qibla bearing in degrees clockwise from true north — computed locally.

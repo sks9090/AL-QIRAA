@@ -14,7 +14,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import { Directory, File, Paths } from 'expo-file-system';
 import { openAppSettings } from '../src/firstrun';
-import { useStore } from '../src/store';
+import { useColors } from '../src/store';
+import { initialsOf } from '../src/profileUtil';
 import { useAuth } from '../src/auth';
 import { haptic, Icon, PressScale, PrimaryButton, SectionHeader } from '../src/ui';
 import { radius, space, type as typeScale } from '../src/theme';
@@ -29,15 +30,6 @@ const AVATAR_COLOR_NAMES: Record<string, string> = {
   '#0F766E': 'Teal', '#334155': 'Slate', '#B45309': 'Amber', '#BE185D': 'Rose',
 };
 
-export function initialsOf(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (!parts.length) return '';
-  // Code points, not UTF-16 units: an emoji or astral-plane letter
-  // first in the name used to render as a broken surrogate pair.
-  const first = Array.from(parts[0])[0] ?? '';
-  const last = parts.length > 1 ? Array.from(parts[parts.length - 1])[0] ?? '' : '';
-  return (first + last).toUpperCase();
-}
 
 /**
  * The image picker hands back a cache URI that the OS may purge at
@@ -64,7 +56,7 @@ function deletePersistedAvatar(uri: string) {
 }
 
 export default function EditProfileScreen() {
-  const { colors } = useStore();
+  const colors = useColors();
   const auth = useAuth();
   const router = useRouter();
   const insets = useSafeAreaInsets();

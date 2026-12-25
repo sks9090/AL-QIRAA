@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { Stack, usePathname, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as ScreenOrientation from 'expo-screen-orientation';
@@ -6,12 +6,10 @@ import { Modal, Platform, Pressable, Text, useColorScheme, View } from 'react-na
 import AsyncStorage from '../src/storage';
 import { useFonts } from 'expo-font';
 import { ARABIC_FONT, ARABIC_FONT_BOLD } from '../src/theme';
-import { StoreProvider, useStore } from '../src/store';
-import { Onboarding } from '../src/onboarding';
+import { StoreProvider, useColors, useSettings } from '../src/store';
 import { OfflineBanner } from '../src/ui';
 import { MiniPlayer } from '../src/MiniPlayer';
 import { AuthProvider, useAuth } from '../src/auth';
-import { AuthRouter } from '../src/AuthRouter';
 import { recordAppOpen, shouldShowWhatsNew } from '../src/firstrun';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import * as Notifications from 'expo-notifications';
@@ -32,8 +30,16 @@ import * as Notifications from 'expo-notifications';
 // it, so Back always has somewhere to go.
 export const unstable_settings = { anchor: '(tabs)' };
 
+/* v32: first-launch-only screens load lazily — returning users never
+ * parse/evaluate onboarding (42KB + audio/location) or the auth router. */
+const Onboarding = lazy(() =>
+  import('../src/onboarding').then(m => ({ default: m.Onboarding })));
+const AuthRouter = lazy(() =>
+  import('../src/AuthRouter').then(m => ({ default: m.AuthRouter })));
+
 function RootStack() {
-  const { colors, settings } = useStore();
+  const colors = useColors();
+  const { settings } = useSettings();
   const router = useRouter();
   // Tapping a prayer alert opens the full adhan in-app. This is the
   // honest full-length path on every platform: the alert itself can
@@ -83,6 +89,8 @@ function RootStack() {
           // Zakaria: back button only — no swipe-to-go-back gesture.
           // (Mushaf page swipe is content paging, unaffected.)
           gestureEnabled: false,
+          // v32: blurred screens stop rendering/ticking entirely.
+          freezeOnBlur: true,
           fullScreenGestureEnabled: false,
           contentStyle: { backgroundColor: colors.bg },
         }}>
@@ -151,7 +159,7 @@ function FirstLaunchAuth({ children }: { children: React.ReactNode }) {
         // the account is optional, so backing out of the splash is a
         // valid choice, remembered like tapping the button.
         onRequestClose={() => choose('guest')}>
-        <AuthRouter firstLaunch onDone={choose} />
+        {show ? <Suspense fallback={null}><AuthRouter firstLaunch onDone={choose} /></Suspense> : null}
       </Modal>
     </>
   );
@@ -160,6 +168,11 @@ function FirstLaunchAuth({ children }: { children: React.ReactNode }) {
 function OnboardingGate() {
   const auth = useAuth();
   const [ready, setReady] = useState(false);
+  const [needed, setNeeded] = useState<boolean | null>(null);
+  useEffect(() => {
+    AsyncStorage.getItem('alqiraa:onboarded')
+      .then(v => setNeeded(!v)).catch(() => setNeeded(false));
+  }, []);
   useEffect(() => {
     if (ready) return;
     if (auth.user) { setReady(true); return; }
@@ -173,7 +186,8 @@ function OnboardingGate() {
     const t = setInterval(check, 800);
     return () => { alive = false; clearInterval(t); };
   }, [auth.user, ready]);
-  return <Onboarding enabled={ready} />;
+  if (!needed) return null;
+  return <Suspense fallback={null}><Onboarding enabled={ready} /></Suspense>;
 }
 
 class ErrorBoundary extends React.Component<
@@ -216,6 +230,34 @@ class ErrorBoundary extends React.Component<
   }
 }
 
+/* v32: pathname subscription lives in this leaf so navigation no
+ * longer re-renders the root + both providers. */
+function WhatsNewChecker() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const pathnameRef = React.useRef(pathname);
+  pathnameRef.current = pathname;
+  useEffect(() => {
+    (async () => {
+      await recordAppOpen().catch(() => {});
+      if (!(await shouldShowWhatsNew().catch(() => false))) return;
+      const [choice, onboarded] = await Promise.all([
+        AsyncStorage.getItem('alqiraa:authChoice').catch(() => null),
+        AsyncStorage.getItem('alqiraa:onboarded').catch(() => null),
+      ]);
+      if (!choice || !onboarded) return;
+      setTimeout(() => {
+        const path = pathnameRef.current;
+        if (path === '/' || path === '/index') {
+          router.push('/whats-new' as never);
+        }
+      }, 600);
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return null;
+}
+
 export default function RootLayout() {
   // Scheherazade New (OFL — see FONTS.md) for all Arabic/Quranic
   // text. UI text stays on the system font (SF/Roboto).
@@ -232,10 +274,6 @@ export default function RootLayout() {
     ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(() => {});
   }, []);
 
-  const router = useRouter();
-  const pathname = usePathname();
-  const pathnameRef = React.useRef(pathname);
-  pathnameRef.current = pathname;
   const scheme = useColorScheme();
   const [fontWaited, setFontWaited] = useState(false);
   useEffect(() => {
@@ -243,28 +281,6 @@ export default function RootLayout() {
     const t = setTimeout(() => setFontWaited(true), 3000);
     return () => clearTimeout(t);
   }, []);
-  useEffect(() => {
-    (async () => {
-      await recordAppOpen().catch(() => {});
-      if (!(await shouldShowWhatsNew().catch(() => false))) return;
-      // Not over the first-launch auth splash or onboarding, and not
-      // over a deep-linked screen: defer to a later launch instead
-      // (it stays unseen until actually shown).
-      const [choice, onboarded] = await Promise.all([
-        AsyncStorage.getItem('alqiraa:authChoice').catch(() => null),
-        AsyncStorage.getItem('alqiraa:onboarded').catch(() => null),
-      ]);
-      if (!choice || !onboarded) return;
-      setTimeout(() => {
-        const path = pathnameRef.current;
-        if (path === '/' || path === '/index') {
-          router.push('/whats-new' as never);
-        }
-      }, 600);
-    })();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
   // Hold the first frame until the Arabic face is ready: rendering
   // immediately paints Quranic text in a fallback font, then swaps
   // and reflows every line when the real face lands — the visible
@@ -282,6 +298,7 @@ export default function RootLayout() {
         <AuthProvider>
           <FirstLaunchAuth>
             <RootStack />
+            <WhatsNewChecker />
             <MiniPlayer />
             <OfflineBanner />
             <OnboardingGate />
