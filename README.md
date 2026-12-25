@@ -127,10 +127,6 @@ from free public sources, cached on-device — see the in-app
 
 ## 🗺️ Roadmap
 
-Shipped in v14–v15: tajweed colours, mosque & halal finder, 30 translations
-& 9 tafsirs, Ramadan mode, kids mode, Made For You mixes, continuous
-player with mini-player, Ask ALQIRAA, and 46 reciters.
-
 - [ ] AI recitation checking in a dev build (practice mode ships today)
 - [ ] Home-screen widgets & Live Activity (prepared; needs dev build)
 - [ ] Full adhan sound with lock-screen controls (prepared; needs dev build)
