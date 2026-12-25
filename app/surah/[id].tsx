@@ -301,7 +301,7 @@ const AyahRow = memo(function AyahRow({
           accessibilityRole="button"
           accessibilityLabel={isPlaying && !paused
             ? `Pause ayah ${item.numberInSurah}` : `Play ayah ${item.numberInSurah}`}
-          style={({ pressed }) => [s.ayahAction, pressed && { opacity: 0.5 }]}>
+          style={({ pressed }) => [s.ayahAction, pressed && { backgroundColor: 'rgba(127,127,127,0.16)' }]}>
           <RowIcon name={isPlaying && !paused ? 'pause.fill' : 'play.fill'} size={17}
             color={isPlaying ? colors.primary : colors.muted} />
         </Pressable>
@@ -311,20 +311,20 @@ const AyahRow = memo(function AyahRow({
             ? `Remove bookmark from ayah ${item.numberInSurah}`
             : `Bookmark ayah ${item.numberInSurah}`}
           accessibilityState={{ selected: bookmarked }}
-          style={({ pressed }) => [s.ayahAction, pressed && { opacity: 0.5 }]}>
+          style={({ pressed }) => [s.ayahAction, pressed && { backgroundColor: 'rgba(127,127,127,0.16)' }]}>
           <RowIcon name={bookmarked ? 'bookmark.fill' : 'bookmark'} size={17}
             color={bookmarked ? colors.primary : colors.muted} />
         </Pressable>
         <Pressable onPress={() => { haptic('selection'); onPractice(item); }} hitSlop={6}
           accessibilityRole="button"
           accessibilityLabel={`Practise reciting ayah ${item.numberInSurah}`}
-          style={({ pressed }) => [s.ayahAction, pressed && { opacity: 0.5 }]}>
+          style={({ pressed }) => [s.ayahAction, pressed && { backgroundColor: 'rgba(127,127,127,0.16)' }]}>
           <RowIcon name="waveform" size={17} color={colors.muted} />
         </Pressable>
         <Pressable onPress={() => { haptic('selection'); onOpen(item); }} hitSlop={6}
           accessibilityRole="button"
           accessibilityLabel={`Options for ayah ${item.numberInSurah}: note, share, tafsir and word by word`}
-          style={({ pressed }) => [s.ayahAction, pressed && { opacity: 0.5 }]}>
+          style={({ pressed }) => [s.ayahAction, pressed && { backgroundColor: 'rgba(127,127,127,0.16)' }]}>
           <RowIcon name="ellipsis" size={18}
             color={hasNote ? colors.primary : colors.muted} />
         </Pressable>
@@ -2783,7 +2783,7 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
           accessibilityLabel={externalMini
             ? `Now playing ${externalMini.title}. Tap to open the player.`
             : 'Player options: speed, repeat, sleep, reciter'}
-          style={({ pressed }) => [s.pillCentre, pressed && { opacity: 0.6 }]}>
+          style={({ pressed }) => [s.pillCentre, pressed && { backgroundColor: 'rgba(127,127,127,0.16)' }]}>
           <ReciterAvatar id={externalMini ? undefined : reciter?.id}
             label={externalMini?.label ?? reciterLabel}
             arabic={externalMini?.arabic ?? reciter?.arabic}
@@ -3370,7 +3370,7 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
           )}
           <Pressable onPress={() => { setPlayerOpen(false); router.push('/downloads'); }}
             accessibilityRole="button" accessibilityLabel="Open downloads and library"
-            style={({ pressed }) => [s.linkRow, pressed && { opacity: 0.5 }]}>
+            style={({ pressed }) => [s.linkRow, pressed && { backgroundColor: 'rgba(127,127,127,0.16)' }]}>
             <Text style={{ color: colors.primary, ...type.subhead, fontWeight: '600' }}>
               Downloads & library
             </Text>
@@ -3406,7 +3406,7 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
               style={({ pressed }) => [
                 s.noteRow,
                 { backgroundColor: highlightTint(n.color, resolvedTheme) ?? colors.surface2 },
-                pressed && { opacity: 0.7 },
+                pressed && { backgroundColor: 'rgba(127,127,127,0.16)' },
               ]}>
               <View style={[s.versePill, { backgroundColor: colors.surface }]}>
                 <Text style={[s.verseKey, { color: colors.primary }]}>{surahNo}:{n.ayah}</Text>
@@ -3431,7 +3431,7 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
           ))}
           <Pressable onPress={() => { setNotesOpen(false); router.push('/downloads'); }}
             accessibilityRole="button" accessibilityLabel="Open full library"
-            style={({ pressed }) => [s.linkRow, pressed && { opacity: 0.5 }]}>
+            style={({ pressed }) => [s.linkRow, pressed && { backgroundColor: 'rgba(127,127,127,0.16)' }]}>
             <Text style={{ color: colors.primary, ...type.subhead, fontWeight: '600' }}>
               Full library & backup
             </Text>
@@ -3552,7 +3552,7 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
                     setDraft(null);
                   }}
                   accessibilityRole="button" accessibilityLabel="Remove note and highlight"
-                  style={({ pressed }) => [s.deleteRow, pressed && { opacity: 0.5 }]}>
+                  style={({ pressed }) => [s.deleteRow, pressed && { backgroundColor: 'rgba(127,127,127,0.16)' }]}>
                   <Text style={{ color: colors.danger, ...type.subhead, fontWeight: '600' }}>
                     Remove note & highlight
                   </Text>

@@ -128,7 +128,7 @@ export default function AuthCallbackScreen() {
             </View>
             <Pressable onPress={() => router.replace('/')}
               accessibilityRole="button" accessibilityLabel="Continue without signing"
-              style={({ pressed }) => [s.textButton, pressed && { opacity: 0.5 }]}>
+              style={({ pressed }) => [s.textButton, pressed && { backgroundColor: 'rgba(127,127,127,0.16)' }]}>
               <Text style={{ color: colors.text, fontSize: 16, fontWeight: '600' }}>
                 Continue without signing
               </Text>

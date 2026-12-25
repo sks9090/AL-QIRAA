@@ -131,7 +131,7 @@ const PrayerRow = memo(function PrayerRow({ name, displayName, time, isNext, pas
           style={({ pressed }) => [s.bellButton,
             alertMode === 'notification' && alertsEnabled && { backgroundColor: colors.primarySoft },
             alertMode === 'silent' && alertsEnabled && { backgroundColor: colors.surface2 },
-            pressed && { opacity: 0.5 },
+            pressed && { backgroundColor: 'rgba(127,127,127,0.16)' },
             !alertsEnabled && { opacity: 0.4 }]}>
           <Icon
             name={alertMode === 'off' ? 'bell.slash' : alertMode === 'silent' ? 'bell' : 'bell.fill'}
@@ -181,7 +181,7 @@ const AdjustRow = memo(function AdjustRow({ name, value, isLast, colors, onAdjus
         accessibilityState={{ disabled: value <= -30 }}
         onPress={() => { haptic('selection'); onAdjust(name, -1); }}
         style={({ pressed }) => [s.stepper, { backgroundColor: colors.surface2 },
-          (pressed || value <= -30) && { opacity: 0.4 }]}>
+          pressed && { backgroundColor: colors.pressed }]}>
         <Icon name="minus" size={15} color={colors.primary} weight="semibold" />
       </Pressable>
       <View style={[s.adjustValuePill, value !== 0 && { backgroundColor: colors.primarySoft }]}>
@@ -194,7 +194,7 @@ const AdjustRow = memo(function AdjustRow({ name, value, isLast, colors, onAdjus
         accessibilityState={{ disabled: value >= 30 }}
         onPress={() => { haptic('selection'); onAdjust(name, 1); }}
         style={({ pressed }) => [s.stepper, { backgroundColor: colors.surface2 },
-          (pressed || value >= 30) && { opacity: 0.4 }]}>
+          pressed && { backgroundColor: colors.pressed }]}>
         <Icon name="plus" size={15} color={colors.primary} weight="semibold" />
       </Pressable>
       {!isLast && (
@@ -541,7 +541,7 @@ export default function Prayer() {
       {error && !today && <ErrorBox message={error} onRetry={load} />}
       {error && today && (
         <Pressable onPress={load} accessibilityRole="button" accessibilityLabel="Retry loading prayer times"
-          style={({ pressed }) => [s.staleBanner, { backgroundColor: colors.primarySoft }, pressed && { opacity: 0.6 }]}>
+          style={({ pressed }) => [s.staleBanner, { backgroundColor: colors.primarySoft }, pressed && { backgroundColor: 'rgba(127,127,127,0.16)' }]}>
           <Icon name="arrow.clockwise" size={14} color={colors.primary} weight="semibold" />
           <Text style={[s.staleBannerText, { color: colors.primary }]}>
             Could not refresh — showing the last times. Tap to retry.

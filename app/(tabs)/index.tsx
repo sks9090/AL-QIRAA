@@ -8,11 +8,15 @@ import { localeTag } from '../../src/i18n';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { fetchAyah, fetchSurahs, nextPrayer, PrayerData } from '../../src/api';
-import { useStore, findReciter } from '../../src/store';
+import { useStore, useColors, findReciter } from '../../src/store';
 import { useAuth } from '../../src/auth';
 import { AnimatedProgress, arabicText, Card, ErrorBox, FadeIn, Icon, PatternWatermark, PressScale, ReciterAvatar, Group, Row, SectionHeader, SkeletonRows, SkyHero } from '../../src/ui';
 import { LinearGradient } from 'expo-linear-gradient';
 import { MIXES, mixAyahCount, type Mix } from '../../src/mixes';
+import {
+  createPlaylist, playlistAyahCount, visiblePlaylists, type Playlist,
+} from '../../src/playlists';
+import { PlaylistCover } from '../../src/PlaylistCover';
 import { RECITERS } from '../../src/reciters';
 import { MosqueArtwork } from '../../src/MosqueArtwork';
 import { hadithOfTheDay, Hadith } from '../../src/hadith';
@@ -113,8 +117,42 @@ const MixCard = memo(function MixCard({ mix, onOpen, onPlay }: {
   );
 });
 
+/** One of the user's own playlists in the Made For You rail:
+ *  their cover picture (or drawn cover), their title, gold play. */
+const PlaylistCard = memo(function PlaylistCard({ playlist, onOpen, onPlay }: {
+  playlist: Playlist; onOpen: (p: Playlist) => void; onPlay: (p: Playlist) => void;
+}) {
+  const colors = useColors();
+  return (
+    <PressScale onPress={() => onOpen(playlist)} haptic="light"
+      accessibilityLabel={`${playlist.title} playlist. ${playlist.items.length} surahs, ${playlistAyahCount(playlist)} ayahs.`}
+      style={s.mixCard}>
+      <View>
+        <PlaylistCover playlist={playlist} height={104} radius={radius.card} />
+        <PressScale onPress={() => onPlay(playlist)} haptic="light" hitSlop={6}
+          accessibilityLabel={`Play ${playlist.title} playlist now`}
+          style={[s.mixPlay, { backgroundColor: '#E3C878' }]}>
+          <Icon name="play.fill" size={15} color="#052E20" weight="bold" solid />
+        </PressScale>
+      </View>
+      <View style={s.playlistText}>
+        <View style={s.mixTitleRow}>
+          <Icon name={playlist.icon} size={14} color="#9A7B2D" weight="semibold" solid />
+          <Text maxFontSizeMultiplier={1.35} numberOfLines={1}
+            style={[s.mixTitle, { color: colors.text }]}>{playlist.title}</Text>
+        </View>
+        <Text maxFontSizeMultiplier={1.4} numberOfLines={2}
+          style={[s.playlistMeta, { color: colors.muted }]}>
+          {playlist.items.length} {playlist.items.length === 1 ? 'surah' : 'surahs'} ·{' '}
+          {playlistAyahCount(playlist).toLocaleString()} ayahs · Yours
+        </Text>
+      </View>
+    </PressScale>
+  );
+});
+
 export default function Home() {
-  const { colors, settings, update, lastRead, streak, readToday } = useStore();
+  const { colors, settings, update, lastRead, streak, readToday, playlists, savePlaylist } = useStore();
   const auth = useAuth();
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -475,10 +513,35 @@ export default function Home() {
       </ScrollView>
 
       <FadeIn delay={120}>
-        <SectionHeader title="Made For You" />
+        <SectionHeader title="Made For You" action="Your Playlists"
+          onAction={() => router.push('/playlists')} />
         <ScrollView horizontal showsHorizontalScrollIndicator={false}
           decelerationRate="fast" snapToInterval={180}
           contentContainerStyle={s.mixRail}>
+          {visiblePlaylists(playlists).map(p => (
+            <PlaylistCard key={p.id} playlist={p}
+              onOpen={pl => router.push(`/playlists/${pl.id}`)}
+              onPlay={pl => router.push(`/now-playing?playlist=${pl.id}`)} />
+          ))}
+          <PressScale haptic="light" accessibilityLabel="New playlist"
+            onPress={() => {
+              const p = createPlaylist();
+              savePlaylist(p);
+              router.push(`/playlists/${p.id}?edit=1`);
+            }}
+            style={s.mixCard}>
+            <View style={[s.newPlaylistCover, { backgroundColor: colors.primarySoft }]}>
+              <Icon name="plus" size={34} color={colors.primary} weight="bold" solid />
+            </View>
+            <View style={s.playlistText}>
+              <Text maxFontSizeMultiplier={1.35} numberOfLines={1}
+                style={[s.mixTitle, { color: colors.primary }]}>New Playlist</Text>
+              <Text maxFontSizeMultiplier={1.4} numberOfLines={2}
+                style={[s.playlistMeta, { color: colors.muted }]}>
+                Your surahs, your order, your picture
+              </Text>
+            </View>
+          </PressScale>
           {MIXES.map(mix => (
             <MixCard key={mix.id} mix={mix} onOpen={openMix} onPlay={playMix} />
           ))}
@@ -714,4 +777,10 @@ const s = StyleSheet.create({
   mixTitle: { fontSize: 16, fontWeight: '700', letterSpacing: -0.2, color: '#FFFFFF', flexShrink: 1 },
   mixTagline: { ...type.footnote, color: 'rgba(255,255,255,0.78)', marginTop: 3, minHeight: 36 },
   mixMeta: { ...type.caption, color: 'rgba(255,255,255,0.55)', marginTop: space.sm },
+  playlistText: { paddingTop: space.xl },
+  playlistMeta: { ...type.footnote, color: '#6E675C', marginTop: 3, minHeight: 36 },
+  newPlaylistCover: {
+    height: 104, borderRadius: radius.card,
+    alignItems: 'center', justifyContent: 'center',
+  },
 });

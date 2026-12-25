@@ -294,7 +294,6 @@ export default function Practice() {
                           : mark === 'good' ? colors.primary
                           : mark === 'stumbled' ? colors.danger
                           : colors.separator,
-                        opacity: pressed ? 0.6 : 1,
                       }]}>
                       <Text accessibilityLanguage="ar" style={[arabicText(26), { color: colors.text }]}>
                         {settings.showTajweed

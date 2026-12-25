@@ -5,13 +5,14 @@ import { D } from './d';
 import { E } from './e';
 import { F } from './f';
 import { G } from './g';
+import { H } from './h';
 
 /** Merged UI dictionaries, keyed by the exact English source string.
  *  Later batches win on duplicate keys (same English, same meaning). */
 export const DICT: Record<string, Record<string, string>> = {};
-for (const batch of [A, B, C, D, E, F, G]) {
+for (const batch of [A, B, C, D, E, F, G, H]) {
   for (const [lang, entries] of Object.entries(batch)) {
     DICT[lang] = { ...(DICT[lang] ?? {}), ...entries };
   }
 }
-export const BATCHES = { A, B, C, D, E, F, G };
+export const BATCHES = { A, B, C, D, E, F, G, H };

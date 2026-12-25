@@ -64,7 +64,7 @@
     "lint": "eslint app src --max-warnings=999",
     "check:decor": "node scripts/check-decor.mjs",
     "check:qibla": "node scripts/check-qibla.mjs",
-    "check:all": "npm run typecheck && node scripts/check-routes.mjs && node scripts/check-icons.mjs && node scripts/check-decor.mjs && node scripts/check-qibla.mjs && node scripts/check-reciters.mjs && node scripts/check-fuzzy.mjs && node scripts/check-player-bar.mjs && node scripts/check-tabs.mjs && node scripts/check-location.mjs && node scripts/check-android-perf.mjs && node scripts/check-composer.mjs && node scripts/check-adhan.mjs && node scripts/check-player-loading.mjs && node scripts/check-perf.mjs && node scripts/check-v33.mjs && node scripts/check-expo-go.mjs && node scripts/check-reciter-switch.mjs && node scripts/check-v36.mjs && node scripts/check-i18n.mjs && node scripts/check-prayer-rows.mjs && node scripts/check-auth-design.mjs",
+    "check:all": "npm run typecheck && node scripts/check-routes.mjs && node scripts/check-icons.mjs && node scripts/check-decor.mjs && node scripts/check-qibla.mjs && node scripts/check-reciters.mjs && node scripts/check-fuzzy.mjs && node scripts/check-player-bar.mjs && node scripts/check-tabs.mjs && node scripts/check-location.mjs && node scripts/check-android-perf.mjs && node scripts/check-composer.mjs && node scripts/check-adhan.mjs && node scripts/check-player-loading.mjs && node scripts/check-perf.mjs && node scripts/check-v33.mjs && node scripts/check-expo-go.mjs && node scripts/check-reciter-switch.mjs && node scripts/check-v36.mjs && node scripts/check-i18n.mjs && node scripts/check-prayer-rows.mjs && node scripts/check-auth-design.mjs && node scripts/check-playlists.mjs",
     "test": "npm run check:all",
     "check:reciters": "node scripts/check-reciters.mjs",
     "check:fuzzy": "node scripts/check-fuzzy.mjs && node scripts/check-player-bar.mjs",
@@ -79,7 +79,8 @@
     "check:v36": "node scripts/check-v36.mjs",
     "check:i18n": "node scripts/check-i18n.mjs",
     "check:prayer-rows": "node scripts/check-prayer-rows.mjs",
-    "check:auth-design": "node scripts/check-auth-design.mjs"
+    "check:auth-design": "node scripts/check-auth-design.mjs",
+    "check:playlists": "node scripts/check-playlists.mjs"
   },
-  "version": "2.26.0"
+  "version": "2.27.0"
 }

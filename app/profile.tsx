@@ -182,7 +182,7 @@ export default function ProfileScreen() {
           <View style={s.heroTop}>
             <Pressable onPress={() => router.push('/edit-profile')}
               accessibilityRole="button" accessibilityLabel="Edit profile picture"
-              style={({ pressed }) => pressed && { opacity: 0.85 }}>
+              style={({ pressed }) => pressed && { backgroundColor: 'rgba(127,127,127,0.16)' }}>
               {auth.profile.avatarUri && brokenAvatarUri !== auth.profile.avatarUri ? (
                 <ExpoImage source={{ uri: auth.profile.avatarUri }} cachePolicy="memory-disk" style={s.avatar}
                   onError={() => setBrokenAvatarUri(auth.profile.avatarUri)}
@@ -217,7 +217,7 @@ export default function ProfileScreen() {
                   onPress={() => { haptic('selection'); setEditingName(true); }}
                   accessibilityRole="button"
                   accessibilityLabel={displayName ? `Edit name, ${displayName}` : 'Add your name'}
-                  style={({ pressed }) => [s.nameRow, pressed && { opacity: 0.7 }]}>
+                  style={({ pressed }) => [s.nameRow, pressed && { backgroundColor: 'rgba(127,127,127,0.16)' }]}>
                   <Text accessibilityRole="header" style={[s.name, { color: colors.text }]} numberOfLines={1}>
                     {displayName || 'Add your name'}
                   </Text>

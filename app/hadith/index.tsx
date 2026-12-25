@@ -168,7 +168,7 @@ export default function HadithHome() {
             setSelected(null); setLoading(false); setError(null);
           }}
           accessibilityRole="button" accessibilityLabel="All collections"
-          style={({ pressed }) => [s.allCollections, pressed && { opacity: 0.5 }]}>
+          style={({ pressed }) => [s.allCollections, pressed && { backgroundColor: 'rgba(127,127,127,0.16)' }]}>
           <Icon name="chevron.left" size={13} color={colors.primary} weight="semibold" />
           <Text style={{ color: colors.primary, fontSize: 15, fontWeight: '600' }}>All collections</Text>
         </Pressable>

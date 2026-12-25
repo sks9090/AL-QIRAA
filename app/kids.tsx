@@ -473,7 +473,7 @@ export default function Kids() {
                 <Pressable onPress={() => router.push(`/surah/${surah.n}`)}
                   accessibilityRole="button"
                   accessibilityLabel={`Read ${surah.name} with the words`}
-                  style={({ pressed }) => [s.surahBody, pressed && { opacity: 0.6 }]}>
+                  style={({ pressed }) => [s.surahBody, pressed && { backgroundColor: 'rgba(127,127,127,0.16)' }]}>
                   <Text maxFontSizeMultiplier={1.5} numberOfLines={1}
                     style={[s.surahName, { color: colors.text }]}>
                     {surah.name}

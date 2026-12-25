@@ -281,6 +281,15 @@ export type WhatsNewRelease = {
  */
 export const WHATS_NEW_RELEASES: WhatsNewRelease[] = [
   {
+    version: '2.27.0',
+    title: "What's New",
+    intro: 'Your playlists, your way.',
+    items: [
+      { icon: 'music.note.list', title: 'Made For You is yours now', body: 'Create your own playlists or copy any mix and adjust everything \u2014 title, description, cover picture, colour, icon, reciter, surahs, ayah ranges and order. Play or shuffle with the native player, and your playlists sync with your account.' },
+      { icon: 'checkmark.circle.fill', title: 'Numbers stay sharp', body: 'Tapping a card or counter no longer makes numbers and text blurry \u2014 press feedback is a gentle highlight only, and counters like the adhkar 3/3 stay crystal clear.' },
+    ],
+  },
+  {
     version: '2.26.0',
     title: "What's New",
     intro: 'A warmer welcome.',

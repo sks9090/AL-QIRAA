@@ -138,7 +138,7 @@ function Picker<T extends string | number>({ icon, title, options, value, open, 
               <Pressable onPress={() => onPreview(o.id)} hitSlop={6}
                 accessibilityRole="button"
                 accessibilityLabel={previewingId === o.id ? `Stop preview of ${o.label}` : `Preview ${o.label}`}
-                style={({ pressed }) => [s.previewBtn, { backgroundColor: colors.primarySoft }, pressed && { opacity: 0.6 }]}>
+                style={({ pressed }) => [s.previewBtn, { backgroundColor: colors.primarySoft }, pressed && { backgroundColor: 'rgba(127,127,127,0.16)' }]}>
                 <Icon name={previewingId === o.id ? 'stop.fill' : 'play.fill'} size={14}
                   color={colors.primary} weight="semibold" />
               </Pressable>
@@ -438,6 +438,9 @@ export default function More() {
       <FadeIn delay={40}>
         <SectionHeader grouped title="Library" />
         <Group>
+          <Row icon="music.note.list" title="Your Playlists"
+            subtitle="Your surahs, your order, your picture — fully editable"
+            onPress={() => router.push('/playlists')} />
           <Row icon="hands.sparkles.fill" title="Adhkar" subtitle="Morning, evening and daily duas with counters" onPress={() => router.push('/adhkar')} />
           <Row icon="graduationcap.fill" title="Hifz memorisation"
             subtitle="Daily portion and spaced revision, at your pace"

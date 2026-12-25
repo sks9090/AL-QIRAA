@@ -248,7 +248,7 @@ const Composer = memo(function Composer({ colors, busy, showNew, onSend, onNew }
         <Pressable onPress={onNew} hitSlop={6}
           accessibilityRole="button" accessibilityLabel="New question — topics and suggestions"
           style={({ pressed }) => [styles.circleBtn,
-            { backgroundColor: colors.surface2, opacity: pressed ? 0.6 : 1 }]}>
+            { backgroundColor: pressed ? colors.pressed : colors.surface2 }]}>
           <Icon name="plus" size={20} color={colors.text} weight="medium" />
         </Pressable>
       )}

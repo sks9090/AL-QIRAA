@@ -29,6 +29,9 @@ import {
   sanitizeBookmarks, sanitizeHistory, sanitizeLastRead, sanitizeSettings,
   type Bookmark, type LastRead, type Settings,
 } from './store';
+import {
+  mergePlaylists, playlistsForSync, sanitizePlaylists, type Playlist,
+} from './playlists';
 
 /** Settings as they travel: everything except precise coordinates
  *  and the resolved theme (themePreference travels; the resolved
@@ -48,6 +51,9 @@ export type UserDataPayload = {
   lastRead: LastRead;
   /** `YYYY-MM-DD` -> ayahs read that day (drives streak + totals). */
   history: Record<string, number>;
+  /** User playlists (cover photos stay on-device; deletes are
+   *  tombstones so they sync instead of resurrecting). */
+  playlists?: Playlist[];
 };
 
 export type SyncStatus = 'disabled' | 'idle' | 'syncing' | 'synced' | 'error';
@@ -170,6 +176,8 @@ export function mergePayloads(local: UserDataPayload, remote: UserDataPayload): 
     // Never let a device that hasn't read yet clear the reading position.
     lastRead: winner.lastRead ?? loser.lastRead,
     history,
+    playlists: playlistsForSync(
+      mergePlaylists(local.playlists ?? [], remote.playlists ?? [])),
   };
 }
 
@@ -211,6 +219,7 @@ function coercePayload(raw: unknown): UserDataPayload {
     profile,
     settings,
     bookmarks: sanitizeBookmarks(r.bookmarks),
+    playlists: playlistsForSync(sanitizePlaylists(r.playlists)),
     lastRead: sanitizeLastRead(r.lastRead),
     history: sanitizeHistory(r.history),
   };

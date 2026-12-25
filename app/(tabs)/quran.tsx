@@ -135,7 +135,7 @@ const SurahRow = memo(function SurahRow({ item, last, lastReadAyah, animate, del
         accessibilityRole="button"
         accessibilityLabel={`Play whole surah ${item.englishName}`}
         style={({ pressed }) => [s.rowPlay,
-          { backgroundColor: colors.primarySoft }, pressed && { opacity: 0.55 }]}>
+          { backgroundColor: colors.primarySoft }, pressed && { backgroundColor: 'rgba(127,127,127,0.16)' }]}>
         <Icon name="play.fill" size={17} color={colors.primary} weight="semibold" />
       </Pressable>
     </Pressable>
@@ -520,7 +520,7 @@ export default function Quran() {
       {!!suggestion && (
         <Pressable onPress={() => openSurah(suggestion.number)} accessibilityRole="button"
           accessibilityLabel={`Did you mean Surah ${suggestion.englishName}? Tap to open`}
-          style={({ pressed }) => [s.indexRow, pressed && { opacity: 0.6 }]}>
+          style={({ pressed }) => [s.indexRow, pressed && { backgroundColor: 'rgba(127,127,127,0.16)' }]}>
           <Icon name="sparkles" size={15} color={colors.primary} weight="semibold" />
           <Text style={{ color: colors.muted, ...type.footnote }}>
             Did you mean{' '}
@@ -620,7 +620,7 @@ export default function Quran() {
           style={({ pressed }) => [
             s.refCard,
             { backgroundColor: colors.primarySoft, borderColor: colors.border },
-            pressed && { opacity: 0.75 },
+            pressed && { backgroundColor: 'rgba(127,127,127,0.16)' },
           ]}>
           <View style={[s.versePill, { backgroundColor: colors.primary }]}>
             <Text style={[s.verseKey, { color: colors.onPrimary }]}>
@@ -645,7 +645,7 @@ export default function Quran() {
           style={({ pressed }) => [
             s.refCard,
             { backgroundColor: colors.primarySoft, borderColor: colors.border },
-            pressed && { opacity: 0.75 },
+            pressed && { backgroundColor: 'rgba(127,127,127,0.16)' },
           ]}>
           <View style={[s.versePill, { backgroundColor: colors.primary }]}>
             <Text style={[s.verseKey, { color: colors.onPrimary }]}>Page {pageJump}</Text>
@@ -696,7 +696,7 @@ export default function Quran() {
                 AsyncStorage.removeItem('alqiraa:recentSearches').catch(() => {});
               }}
               accessibilityRole="button" accessibilityLabel="Clear recent searches" hitSlop={8}
-              style={({ pressed }) => pressed && { opacity: 0.5 }}>
+              style={({ pressed }) => pressed && { backgroundColor: 'rgba(127,127,127,0.16)' }}>
               <Text style={{ color: colors.primary, ...type.footnote, fontWeight: '600' }}>Clear</Text>
             </Pressable>
           </View>
@@ -787,7 +787,7 @@ export default function Quran() {
                 style={({ pressed }) => [
                   s.degradedBanner,
                   { backgroundColor: colors.primarySoft, borderBottomColor: colors.separator },
-                  pressed && { opacity: 0.75 },
+                  pressed && { backgroundColor: 'rgba(127,127,127,0.16)' },
                 ]}>
                 <Icon name="wifi.slash" size={16} color={colors.primary} weight="semibold" />
                 <Text style={{ color: colors.text, ...type.footnote, lineHeight: 18, flex: 1 }}>

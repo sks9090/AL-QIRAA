@@ -403,7 +403,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     n: profileName,
     p: { bio: profile.bio, avatarColor: profile.avatarColor, goal: profile.goal },
   });
-  const otherHash = JSON.stringify({ b: store.bookmarks, t: store.readToday });
+  const otherHash = JSON.stringify({ b: store.bookmarks, t: store.readToday, pl: store.playlists });
   const storeHydrated = store.hydrated;
   useEffect(() => {
     if (!metaReady || !storeHydrated) return;
@@ -454,6 +454,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         bookmarks: s.bookmarks,
         lastRead: s.lastRead,
         history,
+        playlists: s.playlists,
       };
     },
     applyMerged: async (merged: UserDataPayload) => {
@@ -492,6 +493,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // (toggleBookmark stamps `at` with now; the follow-up sync pass
       // pushes that and converges — see sync.ts.)
       for (const b of merged.bookmarks) s.upsertBookmark(b);
+      if (merged.playlists) {
+        const { mergePlaylists } = await import('./playlists');
+        s.replacePlaylists(mergePlaylists(s.playlists, merged.playlists));
+      }
       if (merged.lastRead) s.setLastRead(merged.lastRead);
 
       // History: persist merged days, then let markRead lift today's

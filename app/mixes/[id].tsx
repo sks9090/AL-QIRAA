@@ -8,9 +8,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { itemFrom, itemMeta, mixAyahCount, mixById } from '../../src/mixes';
 import { RECITERS, findReciter } from '../../src/reciters';
-import { useColors, useSettings } from '../../src/store';
+import { useColors, useSettings, useStore } from '../../src/store';
+import { playlistFromMix } from '../../src/playlists';
 import {
-  arabicText, EmptyState, Icon, Medallion, PressScale, SectionHeader,
+  arabicText, EmptyState, Icon, Medallion, PressScale, SecondaryButton,
+  SectionHeader,
 } from '../../src/ui';
 import { radius, space, type } from '../../src/theme';
 import { MosqueArtwork } from '../../src/MosqueArtwork';
@@ -27,6 +29,7 @@ export default function MixDetail() {
   const insets = useSafeAreaInsets();
   const colors = useColors();
   const { settings } = useSettings();
+  const { savePlaylist } = useStore();
   const mix = mixById(id);
   const reciter = findReciter(settings.reciter) ?? RECITERS[0];
 
@@ -98,6 +101,15 @@ export default function MixDetail() {
         </View>
       </View>
 
+      <View style={{ paddingHorizontal: space.gutter, marginTop: space.lg }}>
+        <SecondaryButton label="Make It Yours — Edit Your Copy" icon="square.and.pencil"
+          onPress={() => {
+            const copy = playlistFromMix(mix);
+            savePlaylist(copy);
+            router.push(`/playlists/${copy.id}?edit=1`);
+          }} />
+      </View>
+
       <SectionHeader title="In this mix" />
       <View style={[s.queueCard, {
         backgroundColor: colors.surface, borderColor: colors.border,
@@ -134,8 +146,8 @@ export default function MixDetail() {
         ))}
       </View>
       <Text maxFontSizeMultiplier={1.5} style={[s.footnote, { color: colors.muted }]}>
-        Plays in your last selected reciter’s voice. Change reciter any
-        time from More — every mix follows.
+        Plays in your last selected reciter’s voice. Make it yours to
+        change the title, picture, reciter and surahs freely.
       </Text>
     </ScrollView>
   );

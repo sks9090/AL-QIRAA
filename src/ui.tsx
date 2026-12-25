@@ -100,15 +100,14 @@ export const FadeIn = memo(function FadeIn({ delay = 0, style, children }: {
   return <Reanimated.View style={[style, animStyle]}>{children}</Reanimated.View>;
 });
 
-const AnimatedPressable = Reanimated.createAnimatedComponent(Pressable);
-
 /**
- * Pressable with a subtle spring scale-down (0.985) + slight fade —
- * enough to feel native, not enough to make a full-width card swim.
- * Only transform/opacity animate, both on the native driver, and the
- * interpolation is created once, not per render. `haptic` defaults
- * to a light impact; pass 'selection' for toggles, 'success' for
- * completions, or false to stay silent.
+ * Pressable with a native-style background highlight ONLY.
+ * v41: the old spring scale (0.985) + fade resampled every glyph
+ * inside — numbers and text turned visibly blurry while tapped.
+ * Now nothing transforms or fades: a highlight layer sits above
+ * the container background and below the content, so text stays
+ * pixel-sharp, like UIKit's grouped-list highlight. Disabled dims
+ * via the same layer. `haptic` defaults to a light impact.
  */
 export const PressScale = memo(function PressScale({ onPress, style, children, accessibilityLabel, accessibilityHint, accessibilityValue, role = 'button', disabled, busy, selected, hitSlop, haptic: hapticProp = true }: {
   onPress?: () => void;
@@ -125,43 +124,39 @@ export const PressScale = memo(function PressScale({ onPress, style, children, a
   hitSlop?: number | { top?: number; bottom?: number; left?: number; right?: number };
   haptic?: boolean | 'light' | 'selection' | 'success';
 }) {
-  const reduced = useReduceMotion();
-  // UI-thread spring (Reanimated worklet): press physics never
-  // compete with JS work like audio ticks or list rendering.
-  const scale = useSharedValue(1);
-  const springTo = (toValue: number) => {
-    scale.value = reduced ? 1 : withSpring(toValue, { damping: 22, stiffness: 420, mass: 0.6 });
-  };
+  const [pressed, setPressed] = useState(false);
   const flat = StyleSheet.flatten(style) as ViewStyle | undefined;
-  const baseOpacity = typeof flat?.opacity === 'number' ? flat.opacity : 1;
-  const pressStyle = useAnimatedStyle(() => ({
-    opacity: baseOpacity * (disabled ? 0.45 : Math.min(1, 0.92 + (scale.value - 0.985) * (0.08 / 0.015))),
-    transform: [{ scale: scale.value }],
-  }));
+  const radiusValue = typeof flat?.borderRadius === 'number' ? flat.borderRadius : 0;
   return (
-    <AnimatedPressable
+    <Pressable
       onPress={() => {
         if (hapticProp) haptic(hapticProp === true ? 'light' : hapticProp);
         safePress(onPress);
       }}
-      onPressIn={() => { if (!disabled) springTo(0.985); }}
-      onPressOut={() => springTo(1)}
+      onPressIn={() => { if (!disabled) setPressed(true); }}
+      onPressOut={() => setPressed(false)}
       disabled={disabled}
       hitSlop={hitSlop}
       accessibilityRole={role}
       accessibilityLabel={accessibilityLabel}
       accessibilityHint={accessibilityHint}
       accessibilityValue={accessibilityValue}
-      // `selected` only when the caller models a toggle/picker: a plain
-      // button announcing "not selected" is screen-reader noise.
       accessibilityState={{
         disabled: !!disabled, busy: !!busy,
         ...(selected !== undefined ? { selected } : {}),
         ...(role === 'switch' && selected !== undefined ? { checked: selected } : {}),
       }}
-      style={[style, pressStyle]}>
+      style={style}>
       {children}
-    </AnimatedPressable>
+      {(pressed || disabled) && flat?.opacity !== 0 && (
+        <View pointerEvents="none" style={{
+          position: 'absolute', left: 0, right: 0, top: 0, bottom: 0,
+          borderRadius: radiusValue,
+          backgroundColor: disabled
+            ? 'rgba(127,127,127,0.22)' : 'rgba(127,127,127,0.10)',
+        }} />
+      )}
+    </Pressable>
   );
 });
 
@@ -461,28 +456,14 @@ export const Icon = memo(function Icon(props: IconProps) {
 });
 
 /**
- * A count that changes with a native-driver micro-pop: the number
- * updates instantly (no JS-thread animation, no lag on rapid taps)
- * while scale springs back on the native driver at 60fps.
+ * A count that changes: plain, sharp, tabular. v41 removed the
+ * scale pop — resampled digits read as blurry while counting.
  */
 export const AnimatedCount = memo(function AnimatedCount({ value, style }: {
   value: number; style?: StyleProp<TextStyle>;
 }) {
-  const reduced = useReduceMotion();
-  const scale = useRef(new Animated.Value(1)).current;
-  const first = useRef(true);
-  useEffect(() => {
-    if (first.current) { first.current = false; return; }
-    if (reduced) return;
-    scale.setValue(1.18);
-    const run = Animated.spring(scale, {
-      toValue: 1, useNativeDriver: true, friction: 6, tension: 320,
-    });
-    run.start();
-    return () => run.stop();
-  }, [value, scale, reduced]);
   return (
-    <Animated.Text style={[style, { transform: [{ scale }] }]}>{value}</Animated.Text>
+    <Text style={[style, { fontVariant: ['tabular-nums'] }]}>{value}</Text>
   );
 });
 
@@ -527,7 +508,7 @@ export function BackButton({ label = 'Back', onPress }: { label?: string; onPres
         }));
       }}
       accessibilityRole="button" accessibilityLabel={label} hitSlop={{ top: 6, bottom: 6, left: 8, right: 12 }}
-      style={({ pressed }) => [s.back, pressed && { opacity: 0.5 }]}>
+      style={({ pressed }) => [s.back, pressed && { backgroundColor: 'rgba(127,127,127,0.16)' }]}>
       <Icon name="chevron.left" size={17} color={colors.primary} weight="semibold" />
       <Text style={{ color: colors.primary, fontSize: 17, letterSpacing: -0.2 }}>{label}</Text>
     </Pressable>
@@ -558,7 +539,7 @@ export const SectionHeader = memo(function SectionHeader({ title, action, onActi
         <Pressable onPress={() => { haptic('selection'); onAction?.(); }}
           accessibilityRole="button" accessibilityLabel={`${action}, ${title}`}
           hitSlop={{ top: 14, bottom: 14, left: 10, right: 10 }}
-          style={({ pressed }) => pressed && { opacity: 0.5 }}>
+          style={({ pressed }) => pressed && { backgroundColor: 'rgba(127,127,127,0.16)' }}>
           <Text style={[s.sectionAction, { color: colors.primary }]}>{action}</Text>
         </Pressable>
       )}
@@ -890,7 +871,7 @@ export const SearchField = memo(function SearchField({ value, onChangeText, plac
       {!!value && (
         <Pressable onPress={() => { haptic('selection'); onChangeText(''); }}
           accessibilityRole="button" accessibilityLabel="Clear search"
-          style={({ pressed }) => [s.searchClear, pressed && { opacity: 0.5 }]}>
+          style={({ pressed }) => [s.searchClear, pressed && { backgroundColor: 'rgba(127,127,127,0.16)' }]}>
           <Icon name="xmark.circle.fill" size={17} color={colors.muted} />
         </Pressable>
       )}

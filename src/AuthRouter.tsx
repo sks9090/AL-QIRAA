@@ -300,7 +300,7 @@ export function AuthRouter({ onDone, firstLaunch = false }: {
             accessibilityRole="button"
             accessibilityLabel={`Use ${fix} instead`}
             hitSlop={8}
-            style={({ pressed }) => [s.emailFix, pressed && { opacity: 0.6 }]}>
+            style={({ pressed }) => [s.emailFix, pressed && { backgroundColor: 'rgba(127,127,127,0.16)' }]}>
             <Icon name="envelope.badge.fill" size={15} color={colors.primary} weight="semibold" />
             <Text maxFontSizeMultiplier={1.5} style={{ color: colors.muted, fontSize: 14 }}>
               Did you mean{' '}
@@ -391,7 +391,7 @@ export function AuthRouter({ onDone, firstLaunch = false }: {
     <FadeIn delay={30}>
       <Pressable onPress={() => go('splash')} hitSlop={8}
         accessibilityRole="button" accessibilityLabel="Back"
-        style={({ pressed }) => [s.back, { backgroundColor: colors.surface, borderColor: colors.border }, pressed && { opacity: 0.5 }]}>
+        style={({ pressed }) => [s.back, { backgroundColor: colors.surface, borderColor: colors.border }, pressed && { backgroundColor: 'rgba(127,127,127,0.16)' }]}>
         <Icon name="chevron.left" size={15} color={colors.primary} weight="bold" />
         <Text style={{ color: colors.primary, fontSize: 15, fontWeight: '600' }}>Back</Text>
       </Pressable>
@@ -470,12 +470,12 @@ export function AuthRouter({ onDone, firstLaunch = false }: {
             <View style={s.rowBetween}>
               <Pressable onPress={() => go('forgot')} hitSlop={8}
                 accessibilityRole="button" accessibilityLabel="Forgot password"
-                style={({ pressed }) => [s.link, pressed && { opacity: 0.5 }]}>
+                style={({ pressed }) => [s.link, pressed && { backgroundColor: 'rgba(127,127,127,0.16)' }]}>
                 <Text style={{ color: colors.primary, fontSize: 15, fontWeight: '600' }}>Forgot password?</Text>
               </Pressable>
               <Pressable onPress={doEmailCode} hitSlop={8} disabled={busy !== null}
                 accessibilityRole="button" accessibilityLabel="Email me a sign-in code instead"
-                style={({ pressed }) => [s.link, pressed && { opacity: 0.5 }]}>
+                style={({ pressed }) => [s.link, pressed && { backgroundColor: 'rgba(127,127,127,0.16)' }]}>
                 <Text style={{ color: colors.primary, fontSize: 15, fontWeight: '600' }}>
                   {busy === 'code' ? 'Sending…' : 'Email me a code instead'}
                 </Text>
@@ -484,7 +484,7 @@ export function AuthRouter({ onDone, firstLaunch = false }: {
             {socialButtons}
             <Pressable onPress={() => go('signup')} accessibilityRole="button"
               accessibilityLabel="Create an account"
-              style={({ pressed }) => [s.textButton, pressed && { opacity: 0.5 }]}>
+              style={({ pressed }) => [s.textButton, pressed && { backgroundColor: 'rgba(127,127,127,0.16)' }]}>
               <Text style={{ color: colors.muted, fontSize: 15 }}>
                 New to ALQIRAA? <Text style={{ color: colors.primary, fontWeight: '700' }}>Sign up</Text>
               </Text>
@@ -518,7 +518,7 @@ export function AuthRouter({ onDone, firstLaunch = false }: {
             {socialButtons}
             <Pressable onPress={() => go('signin')} accessibilityRole="button"
               accessibilityLabel="Sign in instead"
-              style={({ pressed }) => [s.textButton, pressed && { opacity: 0.5 }]}>
+              style={({ pressed }) => [s.textButton, pressed && { backgroundColor: 'rgba(127,127,127,0.16)' }]}>
               <Text style={{ color: colors.muted, fontSize: 15 }}>
                 Already have an account? <Text style={{ color: colors.primary, fontWeight: '700' }}>Sign in</Text>
               </Text>
@@ -585,14 +585,14 @@ export function AuthRouter({ onDone, firstLaunch = false }: {
             <View style={s.rowBetween}>
               <Pressable disabled={resendIn > 0 || busy !== null} onPress={resend} hitSlop={8}
                 accessibilityRole="button" accessibilityLabel="Resend email"
-                style={({ pressed }) => [s.link, pressed && { opacity: 0.5 }]}>
+                style={({ pressed }) => [s.link, pressed && { backgroundColor: 'rgba(127,127,127,0.16)' }]}>
                 <Text style={{ color: resendIn > 0 ? colors.muted : colors.primary, fontSize: 15, fontWeight: '600' }}>
                   {busy === 'resend' ? 'Sending…' : resendIn > 0 ? `Resend in ${resendIn}s` : 'Resend email'}
                 </Text>
               </Pressable>
               <Pressable onPress={() => go('signin')} hitSlop={8}
                 accessibilityRole="button" accessibilityLabel="Back to sign in"
-                style={({ pressed }) => [s.link, pressed && { opacity: 0.5 }]}>
+                style={({ pressed }) => [s.link, pressed && { backgroundColor: 'rgba(127,127,127,0.16)' }]}>
                 <Text style={{ color: colors.primary, fontSize: 15, fontWeight: '600' }}>Back to sign in</Text>
               </Pressable>
             </View>

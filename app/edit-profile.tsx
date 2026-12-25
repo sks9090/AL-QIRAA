@@ -180,7 +180,7 @@ export default function EditProfileScreen() {
         <View style={s.avatarWrap}>
           <Pressable onPress={pickPhoto} accessibilityRole="button"
             accessibilityLabel="Change profile picture"
-            style={({ pressed }) => [pressed && { opacity: 0.85 }]}>
+            style={({ pressed }) => [pressed && { backgroundColor: 'rgba(127,127,127,0.16)' }]}>
             {avatarUri && brokenAvatarUri !== avatarUri ? (
               <Image source={{ uri: avatarUri }} style={s.avatar}
                 onError={() => setBrokenAvatarUri(avatarUri)}
@@ -202,7 +202,7 @@ export default function EditProfileScreen() {
           {!!avatarUri && (
             <Pressable onPress={() => { haptic('selection'); touched.current = true; setAvatarUri(''); }} hitSlop={8}
               accessibilityRole="button" accessibilityLabel="Remove profile picture"
-              style={({ pressed }) => [s.remove, pressed && { opacity: 0.5 }]}>
+              style={({ pressed }) => [s.remove, pressed && { backgroundColor: 'rgba(127,127,127,0.16)' }]}>
               <Text style={{ color: colors.danger, fontSize: 15, fontWeight: '600' }}>
                 Remove photo
               </Text>

@@ -3,7 +3,7 @@ import { Text } from '../src/TText';
 import {
   Pressable, ScrollView, StyleSheet, View,
 } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { createAudioPlayer, type AudioMetadata, type AudioPlayer } from 'expo-audio';
@@ -23,6 +23,10 @@ import {
   globalAyah, itemAyahCount, itemFrom, itemMeta, itemTo, mixById,
   type MixItem,
 } from '../src/mixes';
+import {
+  PLAYLIST_PALETTES, playlistQueue, visiblePlaylists,
+} from '../src/playlists';
+import { PlaylistCover } from '../src/PlaylistCover';
 import { RECITERS, findReciter } from '../src/reciters';
 import {
   decideBeginSwitch, decideOnOldAdvance, decideOnSwitchFailure,
@@ -54,26 +58,34 @@ const fmtTime = (seconds: number) => {
  *  so expanding from the mini-player re-adopts the live session. */
 export default function NowPlaying() {
   const params = useLocalSearchParams<{
-    mix?: string; surah?: string; start?: string; ayah?: string;
+    mix?: string; playlist?: string; shuffle?: string;
+    surah?: string; start?: string; ayah?: string;
   }>();
-  const key = params.mix ? `mix:${params.mix}` : `surah:${params.surah ?? 0}`;
+  const key = params.playlist ? `playlist:${params.playlist}:${params.shuffle ?? ''}`
+    : params.mix ? `mix:${params.mix}` : `surah:${params.surah ?? 0}`;
   return <NowPlayingScreen key={key} params={params} />;
 }
 
 function NowPlayingScreen({ params }: {
-  params: { mix?: string; surah?: string; start?: string; ayah?: string };
+  params: {
+    mix?: string; playlist?: string; shuffle?: string;
+    surah?: string; start?: string; ayah?: string;
+  };
 }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { colors, settings, recordAyahsRead } = useStore();
+  const { colors, settings, recordAyahsRead, playlists } = useStore();
 
   const mix = mixById(params.mix);
-  const singleSurah = !mix && params.surah
+  const playlist = params.playlist
+    ? visiblePlaylists(playlists).find(p => p.id === params.playlist) : undefined;
+  const singleSurah = !mix && !playlist && params.surah
     ? Math.min(114, Math.max(1, Number(params.surah) || 1)) : null;
 
   const singleName = singleSurah
     ? BUNDLED_SURAHS.find(s => s.number === singleSurah) : undefined;
   const initialQueue: MixItem[] = useMemo(() => {
+    if (playlist) return playlistQueue(playlist, params.shuffle === '1');
     if (mix) return mix.items;
     if (singleSurah) {
       return [{
@@ -83,15 +95,18 @@ function NowPlayingScreen({ params }: {
       }];
     }
     return [];
-  }, [mix, singleSurah, singleName]);
+  }, [playlist, params.shuffle, mix, singleSurah, singleName]);
   // Stateful so continuous playback can append the next surah ahead
   // of time (see continueNext below) instead of stopping at the end.
   const [queue, setQueue] = useState<MixItem[]>(initialQueue);
 
-  const queueKey = mix ? `mix:${mix.id}` : `surah:${singleSurah ?? 0}`;
-  const palette: [string, string, string] = mix?.palette
-    ?? [colors.heroFrom, colors.heroTo, colors.heroGold];
-  const reciter = findReciter(settings.reciter) ?? RECITERS[0];
+  const queueKey = playlist ? `playlist:${playlist.id}`
+    : mix ? `mix:${mix.id}` : `surah:${singleSurah ?? 0}`;
+  const palette: [string, string, string] = playlist
+    ? (PLAYLIST_PALETTES[playlist.palette] ?? PLAYLIST_PALETTES[0])
+    : mix?.palette ?? [colors.heroFrom, colors.heroTo, colors.heroGold];
+  // A playlist's own reciter wins; otherwise the app selection.
+  const reciter = findReciter(playlist?.reciterId ?? settings.reciter) ?? RECITERS[0];
 
   const startIndex = Math.min(
     Math.max(0, Number(params.start) || 0), Math.max(0, initialQueue.length - 1));
@@ -212,10 +227,10 @@ function NowPlayingScreen({ params }: {
     return {
       title: target.name,
       artist: rec?.label ?? 'ALQIRAA',
-      albumTitle: `${mix?.title ?? 'ALQIRAA'} · Ayah ${ayahNo}`,
+      albumTitle: `${playlist?.title ?? mix?.title ?? 'ALQIRAA'} · Ayah ${ayahNo}`,
       artworkUrl: rec?.photo,
     };
-  }, [mix?.title]);
+  }, [mix?.title, playlist?.title]);
 
   /** The ONLY writer of playing state. Keeps the ref, the icon, the
    *  live session and (while minimised) the mini-player in step. */
@@ -1206,7 +1221,7 @@ function NowPlayingScreen({ params }: {
       <View style={[s.screen, { backgroundColor: colors.bg, paddingTop: insets.top + space.xxl }]}>
         <Text style={[s.emptyTitle, { color: colors.text }]}>Nothing to play</Text>
         <Text style={[s.emptySub, { color: colors.muted }]}>
-          This mix could not be found. Head back and choose another.
+          This playlist could not be found. Head back and choose another.
         </Text>
         <PressScale onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
           accessibilityLabel="Go back" style={[s.emptyBtn, { backgroundColor: colors.primary }]}>
@@ -1253,6 +1268,9 @@ function NowPlayingScreen({ params }: {
           paddingHorizontal: space.gutter,
         }}
         showsVerticalScrollIndicator={false}>
+        <Stack.Screen options={{
+          title: playlist?.title ?? mix?.title ?? 'Now Playing', headerShown: false,
+        }} />
         <View style={s.topRow}>
           <PressScale
             onPress={minimize}
@@ -1261,13 +1279,13 @@ function NowPlayingScreen({ params }: {
           </PressScale>
           <View style={{ flex: 1, alignItems: 'center' }}>
             <Text maxFontSizeMultiplier={1.3} style={s.eyebrow}>
-              {mix ? 'Made For You' : 'Now Playing'}
+              {playlist ? 'Your Playlist' : mix ? 'Made For You' : 'Now Playing'}
             </Text>
             <Text maxFontSizeMultiplier={1.3} numberOfLines={1} style={s.topTitle}>
-              {mix?.title ?? item.name}
+              {playlist?.title ?? mix?.title ?? item.name}
             </Text>
           </View>
-          {!mix && (
+          {!mix && !playlist && (
             <PressScale
               onPress={toggleContinueNext}
               accessibilityLabel={continueNext
@@ -1285,7 +1303,7 @@ function NowPlayingScreen({ params }: {
               setRepeat(next);
               // Repeating a single surah means this surah, not the
               // next one continuous playback had queued behind it.
-              if (next && !mix) {
+              if (next && !mix && !playlist) {
                 setQueue(q => (q.length > itemIndex + 1 ? q.slice(0, itemIndex + 1) : q));
               }
             }}
@@ -1297,7 +1315,9 @@ function NowPlayingScreen({ params }: {
         </View>
 
         <View style={s.artWrap}>
-          <MosqueArtwork palette={palette} seed={mix?.id ?? `surah-${item.surah}`} height={300} />
+          {playlist
+            ? <PlaylistCover playlist={playlist} height={300} radius={0} />
+            : <MosqueArtwork palette={palette} seed={mix?.id ?? `surah-${item.surah}`} height={300} />}
           {!!item.arabic && (
             <Text accessibilityLanguage="ar" maxFontSizeMultiplier={1.2}
               style={[arabicText(40), s.artArabic]}>{item.arabic}</Text>
@@ -1319,6 +1339,8 @@ function NowPlayingScreen({ params }: {
                 ? `Switching to ${findReciter(switchingTo)?.label ?? 'new voice'} — recitation keeps playing`
               : buffering && playing
                 ? 'Loading recitation…'
+              : playlist
+                ? `Ayah ${queuePosition} of ${totalAyahs} in this playlist`
               : mix
                 ? `Ayah ${queuePosition} of ${totalAyahs} in this mix`
                 : continueNext && queue[itemIndex + 1]
@@ -1344,7 +1366,7 @@ function NowPlayingScreen({ params }: {
             thumbSize={18}
             onValueChange={v => setScrub(v)}
             onSlidingComplete={v => { haptic('selection'); setScrub(null); seekTimeline(v); }}
-            accessibilityLabel={`Whole ${mix ? 'mix' : 'surah'} timeline. Ayah ${queuePosition} of ${totalAyahs}. Drag to seek.`}
+            accessibilityLabel={`Whole ${playlist ? 'playlist' : mix ? 'mix' : 'surah'} timeline. Ayah ${queuePosition} of ${totalAyahs}. Drag to seek.`}
             style={{ height: 36 }}
           />
           <View style={s.timeRow}>
@@ -1396,7 +1418,8 @@ function NowPlayingScreen({ params }: {
             <Icon name="book" size={16} color="#FFFFFF" weight="semibold" />
             <Text maxFontSizeMultiplier={1.3} style={s.actionText}>Read Along</Text>
           </PressScale>
-          <PressScale onPress={() => router.push('/reciters')}
+          <PressScale onPress={() => router.push(
+            playlist ? `/playlists/${playlist.id}` : '/reciters')}
             accessibilityLabel={`Reciter ${reciter.label}. Choose reciter`}
             style={s.actionBtn}>
             <ReciterAvatar id={reciter.id} label={reciter.label} arabic={reciter.arabic} photo={reciter.photo} size={28} />

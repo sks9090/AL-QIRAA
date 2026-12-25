@@ -15,7 +15,7 @@ const fail = (msg) => { console.error('check-i18n FAIL:', msg); failures++; };
 const LANGS = ['ar', 'ur', 'fr', 'es', 'tr', 'id', 'ms', 'so'];
 const merged = Object.fromEntries(LANGS.map(l => [l, {}]));
 for (const file of readdirSync(join(root, 'src/i18nDict'))) {
-  if (!/^[a-g]\.ts$/.test(file)) continue;
+  if (!/^[a-h]\.ts$/.test(file)) continue;
   const src = readFileSync(join(root, 'src/i18nDict', file), 'utf8');
   const json = src.slice(src.indexOf('{'), src.lastIndexOf('}') + 1);
   let batch;

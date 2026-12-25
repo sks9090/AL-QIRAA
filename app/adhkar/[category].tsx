@@ -337,6 +337,6 @@ const s = StyleSheet.create({
     borderRadius: radius.pill, paddingHorizontal: space.lg, paddingVertical: 8,
     minHeight: 48, minWidth: 92, justifyContent: 'center',
   },
-  countText: { fontSize: 28, lineHeight: 34, fontWeight: '600', fontVariant: ['tabular-nums'], letterSpacing: -0.4 },
+  countText: { fontSize: 28, lineHeight: 34, fontWeight: '600', fontVariant: ['tabular-nums'] },
   countTarget: { ...type.subhead, fontVariant: ['tabular-nums'] },
 });

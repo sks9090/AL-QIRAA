@@ -107,7 +107,7 @@ const DayCell = memo(function DayCell({ day, isToday, isFriday, isRamadan, selec
         s.cell,
         selected && !isToday && { backgroundColor: colors.primarySoft, borderColor: colors.primary },
         isToday && { backgroundColor: colors.primary, borderColor: colors.primary },
-        pressed && { opacity: 0.6 },
+        pressed && { backgroundColor: 'rgba(127,127,127,0.16)' },
       ]}>
       <Text maxFontSizeMultiplier={1.25} style={[s.cellHijri,
         { color: isToday ? colors.onPrimary : colors.text },

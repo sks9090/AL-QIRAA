@@ -148,13 +148,13 @@ export default function Hifz() {
               <Pressable onPress={() => { haptic('selection'); save(gradeReview(state, r, false, today)); }}
                 accessibilityRole="button"
                 accessibilityLabel={`Mark ${SURAHS.get(r.surah)?.englishName} ayah ${r.ayah} shaky, revise again tomorrow`}
-                style={({ pressed }) => [s.gradeBtn, { backgroundColor: colors.surface2 }, pressed && { opacity: 0.6 }]}>
+                style={({ pressed }) => [s.gradeBtn, { backgroundColor: colors.surface2 }, pressed && { backgroundColor: 'rgba(127,127,127,0.16)' }]}>
                 <Text style={[s.gradeText, { color: colors.muted }]}>Shaky</Text>
               </Pressable>
               <Pressable onPress={() => { haptic('success'); save(gradeReview(state, r, true, today)); }}
                 accessibilityRole="button"
                 accessibilityLabel={`Mark ${SURAHS.get(r.surah)?.englishName} ayah ${r.ayah} firm`}
-                style={({ pressed }) => [s.gradeBtn, { backgroundColor: colors.primarySoft }, pressed && { opacity: 0.6 }]}>
+                style={({ pressed }) => [s.gradeBtn, { backgroundColor: colors.primarySoft }, pressed && { backgroundColor: 'rgba(127,127,127,0.16)' }]}>
                 <Text style={[s.gradeText, { color: colors.primary }]}>Firm</Text>
               </Pressable>
             </View>
@@ -197,7 +197,7 @@ export default function Hifz() {
             {portionDone && portion.length > 0 && (
               <Pressable onPress={() => { haptic('success'); save(markMemorised(state, portion, today)); }}
                 accessibilityRole="button" accessibilityLabel="Memorise another portion today"
-                style={({ pressed }) => [s.extraBtn, pressed && { opacity: 0.6 }]}>
+                style={({ pressed }) => [s.extraBtn, pressed && { backgroundColor: 'rgba(127,127,127,0.16)' }]}>
                 <Text style={[s.extraText, { color: colors.primary }]}>
                   Feeling strong? Memorise the next portion too
                 </Text>

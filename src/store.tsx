@@ -3,6 +3,8 @@ import AsyncStorage from './storage';
 import { AppState, I18nManager, useColorScheme } from 'react-native';
 import { isRTL, isUiLanguage, setCurrentLanguage, type UiLanguage } from './i18n';
 import { isValidTimeZone } from './region';
+import { sanitizePlaylists, type Playlist } from './playlists';
+export type { Playlist };
 import {
   clampAdhanVolume, DEFAULT_ADHAN_VOICE, DEFAULT_FAJR_VOICE, isAdhanVoiceId,
   type AdhanVoiceId,
@@ -175,6 +177,12 @@ export const METHODS = [
 type Ctx = {
   settings: Settings; update: (p: Partial<Settings>) => void;
   bookmarks: Bookmark[]; toggleBookmark: (b: Omit<Bookmark, 'at'>) => void;
+  /** User playlists incl. delete tombstones (visiblePlaylists filters). */
+  playlists: Playlist[];
+  /** Insert/replace one playlist (stamps updatedAt unless given). */
+  savePlaylist: (p: Playlist) => void;
+  /** Replace the whole list (sync merge apply). */
+  replacePlaylists: (list: Playlist[]) => void;
   upsertBookmark: (b: Bookmark) => void;
   isBookmarked: (s: number, a: number) => boolean;
   lastRead: LastRead; setLastRead: (l: LastRead) => void;
@@ -451,6 +459,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     } catch { /* RTL arming is best-effort */ }
   }, [settings.uiLanguage]);
   const [bookmarks, setBookmarks] = useState<Bookmark[]>([]);
+  const [playlists, setPlaylists] = useState<Playlist[]>([]);
   const [lastRead, setLastReadState] = useState<LastRead>(null);
   const [streak, setStreak] = useState(0);
   const [readToday, setReadToday] = useState(0);
@@ -462,6 +471,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   // them over the persisted values instead of clobbering them.
   const preHydrationPatches = useRef<Partial<Settings>[]>([]);
   const preHydrationBookmarkToggles = useRef<Omit<Bookmark, 'at'>[]>([]);
+  const preHydrationPlaylists = useRef<Playlist[]>([]);
   const preHydrationLastRead = useRef<{ set: boolean; value: LastRead }>({ set: false, value: null });
   const hydratedRef = useRef(false);
   // Serialises history/readKeys read-modify-write cycles: concurrent
@@ -509,8 +519,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       // settings blob hid every bookmark, and the next toggle then
       // overwrote the bookmark file with a one-item list).
       const get = (key: string) => AsyncStorage.getItem(key).catch(() => null);
-      const [s, b, l] = await Promise.all([
+      const [s, b, l, pl] = await Promise.all([
         get('alqiraa:settings'), get('alqiraa:bookmarks'), get('alqiraa:lastRead'),
+        get('alqiraa:playlists'),
       ]);
       if (!alive) return;
 
@@ -546,6 +557,17 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setBookmarks(nextBookmarks);
       if (hadToggles) {
         AsyncStorage.setItem('alqiraa:bookmarks', JSON.stringify(nextBookmarks)).catch(() => {});
+      }
+
+      let nextPlaylists = sanitizePlaylists(parseJson(pl));
+      for (const edited of preHydrationPlaylists.current) {
+        nextPlaylists = [edited, ...nextPlaylists.filter(x => x.id !== edited.id)];
+      }
+      const hadPlaylistEdits = preHydrationPlaylists.current.length > 0;
+      preHydrationPlaylists.current = [];
+      setPlaylists(nextPlaylists);
+      if (hadPlaylistEdits) {
+        AsyncStorage.setItem('alqiraa:playlists', JSON.stringify(nextPlaylists)).catch(() => {});
       }
 
       setLastReadState(preHydrationLastRead.current.set
@@ -626,6 +648,26 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       if (hydratedRef.current) AsyncStorage.setItem('alqiraa:bookmarks', JSON.stringify(next)).catch(()=>{});
       return next;
     });
+  }, []);
+  const savePlaylist = useCallback((p: Playlist) => {
+    const clean = sanitizePlaylists([{ ...p, updatedAt: Math.max(p.updatedAt, Date.now()) }])[0];
+    if (!clean) return;
+    if (!hydratedRef.current) preHydrationPlaylists.current.push(clean);
+    setPlaylists(prev => {
+      const next = [clean, ...prev.filter(x => x.id !== clean.id)]
+        .sort((a, b) => b.updatedAt - a.updatedAt);
+      if (hydratedRef.current) {
+        AsyncStorage.setItem('alqiraa:playlists', JSON.stringify(next)).catch(() => {});
+      }
+      return next;
+    });
+  }, []);
+  const replacePlaylists = useCallback((list: Playlist[]) => {
+    const clean = sanitizePlaylists(list);
+    setPlaylists(clean);
+    if (hydratedRef.current) {
+      AsyncStorage.setItem('alqiraa:playlists', JSON.stringify(clean)).catch(() => {});
+    }
   }, []);
   const isBookmarked = useCallback((s: number, a: number) =>
     bookmarks.some(x => x.surah === s && x.ayah === a), [bookmarks]);
@@ -731,7 +773,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     preHydrationPatches.current = [];
     preHydrationBookmarkToggles.current = [];
     preHydrationLastRead.current = { set: true, value: null };
-    setBookmarks([]); setLastReadState(null); setReadToday(0); setStreak(0);
+    setBookmarks([]); setPlaylists([]); setLastReadState(null); setReadToday(0); setStreak(0);
     setReadingSecondsToday(0); setSettings(DEFAULTS);
   }, []);
 
@@ -746,11 +788,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     () => ({ ...settings, theme: resolvedTheme }), [settings, resolvedTheme]);
   const value = useMemo<Ctx>(() => ({
     settings: exposedSettings, update, bookmarks, toggleBookmark, upsertBookmark, isBookmarked,
+    playlists, savePlaylist, replacePlaylists,
     lastRead, setLastRead, streak, readToday, markRead, recordAyahsRead,
     readingSecondsToday, clearAll, hydrated,
     colors: resolvedTheme === 'dark' ? DARK : LIGHT,
     resolvedTheme,
-  }), [exposedSettings, update, bookmarks, toggleBookmark, upsertBookmark, isBookmarked, lastRead, setLastRead, streak, readToday, markRead, recordAyahsRead, readingSecondsToday, clearAll, hydrated, resolvedTheme]);
+  }), [exposedSettings, update, bookmarks, toggleBookmark, upsertBookmark, isBookmarked, playlists, savePlaylist, replacePlaylists, lastRead, setLastRead, streak, readToday, markRead, recordAyahsRead, readingSecondsToday, clearAll, hydrated, resolvedTheme]);
 
   const themeValue = useMemo<ThemeCtxValue>(() => ({
     colors: resolvedTheme === 'dark' ? DARK : LIGHT, resolvedTheme,

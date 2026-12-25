@@ -29,6 +29,14 @@ export const ANDROID_SYMBOL: Record<string, AndroidSymbol> = {
   'speaker.wave.2.fill': 'volume_up',
   'waveform': 'graphic_eq',
   'repeat': 'repeat',
+  'shuffle': 'shuffle',
+  'music.note.list': 'queue_music',
+  'music.note': 'music_note',
+  'photo': 'image',
+  'photo.fill': 'image',
+  'list.bullet': 'format_list_bulleted',
+  'arrow.down': 'arrow_downward',
+  'line.3.horizontal': 'drag_handle',
 
   // Navigation / chrome
   'chevron.left': 'chevron_left',

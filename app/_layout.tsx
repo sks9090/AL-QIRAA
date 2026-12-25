@@ -134,6 +134,8 @@ function RootStack() {
         <Stack.Screen name="hadith/[collection]" options={{ title: translate(settings.uiLanguage, 'Hadith') }} />
         <Stack.Screen name="surah/[id]" options={{ title: translate(settings.uiLanguage, 'Surah') }} />
         <Stack.Screen name="mixes/[id]" options={{ title: translate(settings.uiLanguage, 'Mix') }} />
+        <Stack.Screen name="playlists/index" options={{ title: translate(settings.uiLanguage, 'Your Playlists') }} />
+        <Stack.Screen name="playlists/[id]" options={{ title: translate(settings.uiLanguage, 'Playlist') }} />
         {/* Immersive player draws its own chrome; back is the
             on-screen chevron (gestures stay off app-wide). */}
         <Stack.Screen name="now-playing" options={{ title: translate(settings.uiLanguage, 'Now Playing'), headerShown: false }} />
@@ -229,9 +231,9 @@ class ErrorBoundary extends React.Component<
           <Pressable onPress={() => this.setState({ failed: false })} accessibilityRole="button"
             accessibilityLabel="Try Again"
             style={({ pressed }) => ({
-              marginTop: 24, backgroundColor: dark ? '#35D48C' : '#087A4B', borderRadius: 16,
+              marginTop: 24, backgroundColor: pressed ? (dark ? '#25B576' : '#065C39') : (dark ? '#35D48C' : '#087A4B'), borderRadius: 16,
               paddingHorizontal: 24, paddingVertical: 13, minHeight: 48,
-              justifyContent: 'center', opacity: pressed ? 0.8 : 1,
+              justifyContent: 'center',
             })}>
             <Text style={{ color: dark ? '#04241A' : '#FFFFFF', fontWeight: '600', fontSize: 16 }}>Try Again</Text>
           </Pressable>

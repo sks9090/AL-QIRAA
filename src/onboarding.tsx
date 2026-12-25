@@ -127,7 +127,7 @@ function GuidanceNote({ icon, text, actionLabel, onAction }: {
         {!!actionLabel && !!onAction && (
           <Pressable onPress={() => { haptic('selection'); onAction(); }}
             accessibilityRole="button" accessibilityLabel={actionLabel} hitSlop={6}
-            style={({ pressed }) => [s.guidanceAction, pressed && { opacity: 0.5 }]}>
+            style={({ pressed }) => [s.guidanceAction, pressed && { backgroundColor: 'rgba(127,127,127,0.16)' }]}>
             <Text style={{ color: colors.primary, fontSize: 15, fontWeight: '600' }}>
               {actionLabel}
             </Text>
@@ -500,7 +500,7 @@ export function Onboarding({ enabled = true }: { enabled?: boolean }) {
           {!!name && (
             <Pressable onPress={() => { haptic('selection'); nameTouched.current = true; setName(''); }} hitSlop={8}
               accessibilityRole="button" accessibilityLabel="Clear name"
-              style={({ pressed }) => pressed && { opacity: 0.5 }}>
+              style={({ pressed }) => pressed && { backgroundColor: 'rgba(127,127,127,0.16)' }}>
               <Icon name="xmark.circle.fill" size={17} color={colors.muted} />
             </Pressable>
           )}
@@ -550,7 +550,7 @@ export function Onboarding({ enabled = true }: { enabled?: boolean }) {
                   ? `Stop preview of ${r.label}` : `Preview ${r.label}`}
                 hitSlop={4}
                 style={({ pressed }) => [s.previewBtn,
-                  { backgroundColor: colors.primarySoft }, pressed && { opacity: 0.6 }]}>
+                  { backgroundColor: colors.primarySoft }, pressed && { backgroundColor: 'rgba(127,127,127,0.16)' }]}>
                 <Icon name={playingReciter === r.id ? 'stop.fill' : 'play.fill'}
                   size={14} color={colors.primary} weight="semibold" />
               </Pressable>
@@ -764,7 +764,7 @@ export function Onboarding({ enabled = true }: { enabled?: boolean }) {
               {step > 0 && (
                 <Pressable onPress={() => { haptic('light'); goTo(step - 1); }}
                   accessibilityRole="button" accessibilityLabel="Back" hitSlop={4}
-                  style={({ pressed }) => [s.topButton, pressed && { opacity: 0.5 }]}>
+                  style={({ pressed }) => [s.topButton, pressed && { backgroundColor: 'rgba(127,127,127,0.16)' }]}>
                   <Icon name="chevron.left" size={16} color={colors.primary} weight="semibold" />
                   <Text style={{ color: colors.primary, fontSize: 16 }}>Back</Text>
                 </Pressable>
@@ -782,7 +782,7 @@ export function Onboarding({ enabled = true }: { enabled?: boolean }) {
               {current !== 'summary' && current !== 'welcome' && (
                 <Pressable onPress={() => { haptic('selection'); goTo(STEPS.length - 1); }}
                   accessibilityRole="button" accessibilityLabel="Skip setup" hitSlop={4}
-                  style={({ pressed }) => [s.topButton, pressed && { opacity: 0.5 }]}>
+                  style={({ pressed }) => [s.topButton, pressed && { backgroundColor: 'rgba(127,127,127,0.16)' }]}>
                   <Text style={{ color: colors.muted, fontSize: 16, fontWeight: '500' }}>Skip</Text>
                 </Pressable>
               )}

@@ -588,7 +588,7 @@ export default function Downloads() {
                       'All downloaded surahs for this translation will be removed. Reading will need a connection again.',
                       () => deleteAllText(translation))}
                     accessibilityRole="button" accessibilityLabel="Delete all downloaded text" accessibilityState={{ disabled: !!job }}
-                    style={({ pressed }) => [styles.deleteRow, pressed && { opacity: 0.5 }]}>
+                    style={({ pressed }) => [styles.deleteRow, pressed && { backgroundColor: 'rgba(127,127,127,0.16)' }]}>
                     <Text style={{ color: colors.danger, fontSize: 15, fontWeight: '600' }}>
                       Delete this translation's downloads
                     </Text>
@@ -622,7 +622,7 @@ export default function Downloads() {
                       'All downloaded recitation audio for this reciter will be removed.',
                       () => deleteAllAudio(reciter))}
                     accessibilityRole="button" accessibilityLabel="Delete all downloaded audio" accessibilityState={{ disabled: !!job }}
-                    style={({ pressed }) => [styles.deleteRow, pressed && { opacity: 0.5 }]}>
+                    style={({ pressed }) => [styles.deleteRow, pressed && { backgroundColor: 'rgba(127,127,127,0.16)' }]}>
                     <Text style={{ color: colors.danger, fontSize: 15, fontWeight: '600' }}>
                       Delete this reciter's audio
                     </Text>
@@ -663,7 +663,7 @@ export default function Downloads() {
             </View>
             <Pressable onPress={() => setShowImport(v => !v)}
               accessibilityRole="button" accessibilityLabel="Paste backup"
-              style={({ pressed }) => [styles.deleteRow, pressed && { opacity: 0.5 }]}>
+              style={({ pressed }) => [styles.deleteRow, pressed && { backgroundColor: 'rgba(127,127,127,0.16)' }]}>
               <Text style={{ color: colors.primary, fontSize: 14, fontWeight: '600' }}>
                 {showImport ? 'Hide paste option' : 'Paste backup instead'}
               </Text>
@@ -704,7 +704,7 @@ export default function Downloads() {
                 () => { deleteCollection(effectiveFilter).catch(() => {}); setCollectionFilter(null); })}
               accessibilityRole="button" accessibilityLabel="Delete selected collection"
               accessibilityHint="Notes stay; they just leave the collection"
-              style={({ pressed }) => [styles.deleteRow, pressed && { opacity: 0.5 }]}>
+              style={({ pressed }) => [styles.deleteRow, pressed && { backgroundColor: 'rgba(127,127,127,0.16)' }]}>
               <Text style={{ color: colors.danger, fontSize: 14, fontWeight: '600' }}>
                 Delete selected collection
               </Text>
@@ -724,7 +724,7 @@ export default function Downloads() {
               style={({ pressed }) => [
                 styles.noteCard,
                 { backgroundColor: highlightTint(n.color, resolvedTheme) ?? colors.surface, borderColor: colors.border },
-                pressed && { opacity: 0.75 },
+                pressed && { backgroundColor: 'rgba(127,127,127,0.16)' },
               ]}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                 <View style={[styles.versePill, { backgroundColor: colors.primarySoft }]}>

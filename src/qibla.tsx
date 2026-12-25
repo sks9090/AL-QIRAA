@@ -903,7 +903,7 @@ export const QiblaCompass = memo(function QiblaCompass({ qibla, city, active, co
             <Pressable key={th.id} onPress={() => pickTheme(th.id)}
               accessibilityRole="button" accessibilityLabel={`${th.label} compass design`}
               accessibilityState={{ selected: activeTheme }}
-              style={({ pressed }) => [s.themePick, pressed && { opacity: 0.6 }]}>
+              style={({ pressed }) => [s.themePick, pressed && { backgroundColor: 'rgba(127,127,127,0.16)' }]}>
               <View style={[s.themeThumbWrap, {
                 borderColor: activeTheme ? colors.primary : colors.border,
                 borderWidth: activeTheme ? 2.5 : StyleSheet.hairlineWidth,

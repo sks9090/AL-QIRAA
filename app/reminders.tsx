@@ -214,7 +214,7 @@ export default function Reminders() {
                       accessibilityLabel={`${r.title} reminder`} />
                     <Pressable onPress={() => remove(r)} hitSlop={8}
                       accessibilityRole="button" accessibilityLabel={`Delete ${r.title}`}
-                      style={({ pressed }) => [s.deleteBtn, pressed && { opacity: 0.5 }]}>
+                      style={({ pressed }) => [s.deleteBtn, pressed && { backgroundColor: 'rgba(127,127,127,0.16)' }]}>
                       <Icon name="trash" size={17} color={colors.danger} />
                     </Pressable>
                   </View>
@@ -331,7 +331,7 @@ export default function Reminders() {
           <View style={{ marginHorizontal: space.gutter, marginTop: space.xl, gap: space.md }}>
             <PrimaryButton label="Save reminder" icon="checkmark" onPress={saveDraft} />
             <Pressable onPress={() => setDraft(null)} accessibilityRole="button"
-              style={({ pressed }) => [s.cancelBtn, pressed && { opacity: 0.5 }]}>
+              style={({ pressed }) => [s.cancelBtn, pressed && { backgroundColor: 'rgba(127,127,127,0.16)' }]}>
               <Text style={[s.cancelText, { color: colors.primary }]}>Cancel</Text>
             </Pressable>
           </View>
