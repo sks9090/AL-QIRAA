@@ -787,7 +787,7 @@ export function Segmented<T extends string>({ options, value, onChange }: {
   return (
     <View accessibilityRole="tablist"
       onLayout={e => setWidth(e.nativeEvent.layout.width)}
-      style={[s.segmented, { backgroundColor: colors.surface2 }]}>
+      style={[s.segmented, Platform.OS === 'android' && { borderRadius: 12 }, { backgroundColor: colors.surface2 }]}>
       {segWidth > 0 && (
         <Animated.View style={[s.segmentIndicator, {
           width: segWidth,
@@ -829,7 +829,7 @@ export const SearchField = memo(function SearchField({ value, onChangeText, plac
   // paint animation competing with the keyboard, i.e. jank. The
   // hairline border is always present so focus never shifts layout.
   return (
-    <View style={[s.search, {
+    <View style={[s.search, Platform.OS === 'android' && { borderRadius: 12 }, {
       backgroundColor: focused ? colors.surface : colors.surface2,
       borderColor: focused ? colors.primary : colors.border,
     }]}>
@@ -894,6 +894,7 @@ export const PrimaryButton = memo(function PrimaryButton({ label, onPress, icon,
       style={[s.primaryBtn, {
         backgroundColor: colors.primary, shadowColor: colors.primary,
         shadowOpacity: 0.22, ...shadow.button,
+        ...(Platform.OS === 'android' ? { borderRadius: 16, elevation: 2 } : null),
       }, style]}>
       {loading
         ? <ActivityIndicator color={colors.onPrimary} size="small" />
@@ -909,7 +910,7 @@ export const SecondaryButton = memo(function SecondaryButton({ label, onPress, i
   const colors = useColors();
   return (
     <PressScale onPress={onPress} haptic="light" accessibilityLabel={label} disabled={disabled}
-      style={[s.secondaryBtn, { backgroundColor: colors.primarySoft, borderColor: colors.border }, style]}>
+      style={[s.secondaryBtn, { backgroundColor: colors.primarySoft, borderColor: colors.border, ...(Platform.OS === 'android' ? { borderRadius: 16 } : null) }, style]}>
       {!!icon && <Icon name={icon} size={17} color={colors.primary} weight="semibold" />}
       <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[s.primaryBtnLabel, { color: colors.primary }]}>{label}</Text>
     </PressScale>
