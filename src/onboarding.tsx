@@ -9,7 +9,7 @@ import { useRouter } from 'expo-router';
 import * as Location from 'expo-location';
 import * as Notifications from 'expo-notifications';
 import { createAudioPlayer, type AudioPlayer } from 'expo-audio';
-import { claimAudio, killPlayer } from './playback';
+import { claimAudio, killPlayer, tunePlayer } from './playback';
 import { audioUrl } from './api';
 import { withTimeout } from './net';
 import { markWhatsNewSeen, openAppSettings } from './firstrun';
@@ -224,7 +224,7 @@ export function Onboarding({ enabled = true }: { enabled?: boolean }) {
     stopPreview();
     try {
       // Al-Fatiha, ayah 1 — a few seconds is enough to recognise a voice.
-      const player = createAudioPlayer({ uri: audioUrl(reciterId, 1) });
+      const player = tunePlayer(createAudioPlayer({ uri: audioUrl(reciterId, 1) }));
       playerRef.current = player;
       setPlayingReciter(reciterId);
       player.addListener('playbackStatusUpdate', (status: { didJustFinish?: boolean; error?: string | null }) => {

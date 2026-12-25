@@ -4,7 +4,7 @@ import AsyncStorage from '../src/storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
-import { claimAudio, killPlayer } from '../src/playback';
+import { claimAudio, killPlayer, tunePlayer } from '../src/playback';
 import { useStore } from '../src/store';
 import { reciterBitrate } from '../src/reciters';
 import {
@@ -241,7 +241,7 @@ export default function Kids() {
     const uri = `https://cdn.islamic.network/quran/audio-surah/${reciterBitrate(reciter)}/${reciter}/${surah}.mp3`;
     let player: AudioPlayer;
     try {
-      player = createAudioPlayer({ uri });
+      player = tunePlayer(createAudioPlayer({ uri }));
     } catch {
       setAudioNotice('The recitation could not start. Try again in a moment.');
       return;

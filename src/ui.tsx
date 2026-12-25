@@ -808,40 +808,79 @@ export const SecondaryButton = memo(function SecondaryButton({ label, onPress, i
 });
 
 
-/** Reciter medallion: elegant initial in a brand-tinted ring.
- *  No photos — none are licence-safe/stable for every reciter, and
- *  a medallion never breaks or expires. Colour is deterministic
- *  per reciter so each voice is recognisable at a glance. */
-const RECITER_TINTS = ['#0A5C3F', '#7A5F1E', '#14532D', '#8A6D2F', '#0B6B4F', '#5B4A1F'];
-export const ReciterAvatar = memo(function ReciterAvatar({ label, arabic, size = 40, photo }: {
-  label: string; arabic?: string; size?: number; photo?: string;
+/** Every reciter has a picture. Where a licence-safe portrait exists
+ *  it is shown; everyone else gets unique generated medallion art —
+ *  seeded by reciter id, so no two of the 46 ever look alike:
+ *  jewel gradient x pattern variant x Arabic initial. Never broken. */
+const RECITER_GRADIENTS: [string, string][] = [
+  ['#0A5C3F', '#00BF62'], ['#14532D', '#2E7D5B'], ['#7A5F1E', '#C9A227'],
+  ['#0B3D5C', '#1B7A8A'], ['#4A2C6D', '#7B4FA6'], ['#6D2C2C', '#A64F4F'],
+  ['#0F4C4C', '#1F8A70'], ['#5C3A0B', '#B07D2B'], ['#1E3A5F', '#3E6FA3'],
+  ['#3F6212', '#84CC16'], ['#701A3A', '#B23A6B'], ['#134E4A', '#14B8A6'],
+  ['#7C2D12', '#EA8C55'], ['#312E81', '#6366F1'], ['#713F12', '#EAB308'],
+  ['#064E3B', '#10B981'],
+];
+export const ReciterAvatar = memo(function ReciterAvatar({ id, label, arabic, size = 40, photo }: {
+  id?: string; label: string; arabic?: string; size?: number; photo?: string;
 }) {
   const { colors } = useStore();
   const [broken, setBroken] = useState(false);
-  let hash = 0;
-  for (const ch of label) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
-  const tint = RECITER_TINTS[hash % RECITER_TINTS.length];
+  const seedStr = id ?? `${label}|${arabic ?? ''}`;
+  let hash = 2166136261;
+  for (const ch of seedStr) { hash ^= ch.charCodeAt(0); hash = Math.imul(hash, 16777619) >>> 0; }
+  const [g1, g2] = RECITER_GRADIENTS[hash % RECITER_GRADIENTS.length];
+  const variant = (hash >> 4) % 4;
+  const angle = (hash >> 6) % 360;
   const parts = label.replace(/\(.*?\)/g, '').trim().split(/\s+/).filter(Boolean);
   const initials = ((parts[0]?.[0] ?? '') + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase();
+  const arabicInitial = (arabic ?? '').replace(/^ال/, '').charAt(0);
   if (photo && !broken) {
     return (
       <ExpoImage source={{ uri: photo }} accessible={false} cachePolicy="memory-disk"
         onError={() => setBroken(true)} contentFit="cover"
         style={{
           width: size, height: size, borderRadius: size / 2,
-          borderWidth: 1.5, borderColor: colors.gold, backgroundColor: tint,
+          borderWidth: 1.5, borderColor: colors.gold, backgroundColor: g1,
         }} />
     );
   }
+  const rad = (angle * Math.PI) / 180;
+  const gx = 0.5 + Math.cos(rad) / 2, gy = 0.5 + Math.sin(rad) / 2;
   return (
     <View accessible={false} style={{
-      width: size, height: size, borderRadius: size / 2,
-      backgroundColor: tint, borderWidth: 1.5, borderColor: colors.gold,
+      width: size, height: size, borderRadius: size / 2, overflow: 'hidden',
+      borderWidth: 1.5, borderColor: colors.gold,
       alignItems: 'center', justifyContent: 'center',
     }}>
+      <LinearGradient colors={[g1, g2]} start={{ x: 1 - gx, y: 1 - gy }} end={{ x: gx, y: gy }}
+        style={StyleSheet.absoluteFill} />
+      <Svg width={size} height={size} style={StyleSheet.absoluteFill} opacity={0.28}>
+        {variant === 0 && [0.32, 0.52, 0.72].map(f => (
+          <Path key={f} d={`M${size * (0.5 - f / 2)},${size} L${size * (0.5 - f / 2)},${size * 0.45} Q${size * (0.5 - f / 2)},${size * 0.2} ${size / 2},${size * (0.5 - f / 2)} Q${size * (0.5 + f / 2)},${size * 0.2} ${size * (0.5 + f / 2)},${size * 0.45} L${size * (0.5 + f / 2)},${size}`}
+            fill="none" stroke="#FFFFFF" strokeWidth={1.1} />
+        ))}
+        {variant === 1 && [0.18, 0.3, 0.42].map(f => (
+          <Path key={f} d={`M${size / 2 - size * f},${size / 2} a${size * f},${size * f} 0 1,0 ${size * f * 2},0 a${size * f},${size * f} 0 1,0 ${-size * f * 2},0`}
+            fill="none" stroke="#FFFFFF" strokeWidth={1.1} />
+        ))}
+        {variant === 2 && [-0.5, -0.25, 0, 0.25, 0.5].map(f => (
+          <Path key={f} d={`M${size * f},${size} L${size * (f + 1)},0 M${size * f},0 L${size * (f + 1)},${size}`}
+            fill="none" stroke="#FFFFFF" strokeWidth={0.8} />
+        ))}
+        {variant === 3 && [0.25, 0.5, 0.75].flatMap(y => [0.25, 0.5, 0.75].map(x => (
+          <Path key={`${x}-${y}`} d={`M${size * x},${size * y - 2.2} l2.2,2.2 l-2.2,2.2 l-2.2,-2.2 Z`} fill="#FFFFFF" />
+        )))}
+      </Svg>
       <Text maxFontSizeMultiplier={1.1} style={{
-        color: '#FFFFFF', fontSize: size * 0.36, fontWeight: '700', letterSpacing: 0.5,
-      }}>{initials}</Text>
+        color: '#FFFFFF', fontFamily: ARABIC_FONT,
+        fontSize: size * (arabicInitial ? 0.44 : 0.36), fontWeight: '700',
+        lineHeight: size * 0.52, textShadowColor: 'rgba(0,0,0,0.35)', textShadowRadius: 3,
+      }}>{arabicInitial || initials}</Text>
+      {size >= 48 && !!arabicInitial && (
+        <Text maxFontSizeMultiplier={1.1} style={{
+          color: 'rgba(255,255,255,0.85)', fontSize: size * 0.16, fontWeight: '700', letterSpacing: 1.2, marginTop: -size * 0.06,
+        }}>{initials}</Text>
+      )}
     </View>
   );
 });

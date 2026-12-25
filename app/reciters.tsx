@@ -1,21 +1,25 @@
 import React, { useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useStore } from '../src/store';
 import { RECITERS } from '../src/reciters';
-import { Group, Icon, PressScale, ReciterAvatar, ScreenSub } from '../src/ui';
+import { Icon, PressScale, ReciterAvatar, ScreenSub } from '../src/ui';
 import { radius, space } from '../src/theme';
 
-/** All 46 reciters — faces first, tap to listen straight away. */
+/** All 46 reciters, every one with a picture — tap a face, listen. */
 export default function Reciters() {
   const { colors, settings, update, lastRead } = useStore();
   const router = useRouter();
+  const { width } = useWindowDimensions();
   const [query, setQuery] = useState('');
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
     const list = [...RECITERS].sort((a, b) => Number(!!b.photo) - Number(!!a.photo));
     return q ? list.filter(r => `${r.label} ${r.arabic} ${r.style ?? ''}`.toLowerCase().includes(q)) : list;
   }, [query]);
+  const cols = width >= 700 ? 4 : 3;
+  const cell = (width - space.gutter * 2 - space.md * (cols - 1)) / cols;
+  const face = Math.min(96, cell - 16);
   return (
     <ScrollView style={{ flex: 1, backgroundColor: colors.bg }}
       contentContainerStyle={{ paddingBottom: 56 }} keyboardShouldPersistTaps="handled">
@@ -25,36 +29,37 @@ export default function Reciters() {
         <TextInput value={query} onChangeText={setQuery} placeholder="Search reciters…"
           placeholderTextColor={colors.muted} autoCapitalize="none" autoCorrect={false}
           accessibilityLabel="Search reciters" style={[s.searchInput, { color: colors.text }]} />
+        {!!query && (
+          <PressScale onPress={() => setQuery('')} haptic="light" accessibilityLabel="Clear search" style={s.clear}>
+            <Icon name="xmark.circle.fill" size={18} color={colors.muted} />
+          </PressScale>
+        )}
       </View>
-      <Group style={{ marginTop: space.lg }}>
-        {shown.map((r, i) => {
+      <View style={s.grid}>
+        {shown.map(r => {
           const active = r.id === settings.reciter;
           return (
             <PressScale key={r.id} haptic="selection" selected={active} role="radio"
               accessibilityLabel={`Listen with ${r.label}${r.style ? `, ${r.style}` : ''}${active ? ', selected' : ''}`}
               onPress={() => { update({ reciter: r.id }); router.push(`/now-playing?surah=${lastRead?.surah ?? 1}&ayah=${lastRead?.ayah ?? 1}`); }}
-              style={s.rowWrap}>
-              <View style={[s.row, i < shown.length - 1 && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.separator }]}>
-                <ReciterAvatar label={r.label} arabic={r.arabic} photo={r.photo} size={52} />
-                <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text maxFontSizeMultiplier={1.5} numberOfLines={1} style={[s.name, { color: colors.text }]}>{r.label}</Text>
-                  <Text maxFontSizeMultiplier={1.5} numberOfLines={1} style={[s.sub, { color: colors.muted }]}>
-                    {r.style ?? 'Murattal'} · {r.arabic}
-                  </Text>
+              style={[s.cell, { width: cell, backgroundColor: colors.surface, borderColor: active ? colors.primary : colors.border }]}>
+              <View>
+                <ReciterAvatar id={r.id} label={r.label} arabic={r.arabic} photo={r.photo} size={face} />
+                <View style={[s.badge, { backgroundColor: active ? colors.primary : colors.primarySoft, borderColor: colors.surface }]}>
+                  <Icon name={active ? 'checkmark' : 'play.fill'} size={11} color={active ? colors.onPrimary : colors.primary} weight="bold" solid />
                 </View>
-                {active
-                  ? <Icon name="checkmark.circle.fill" size={24} color={colors.primary} />
-                  : <View style={[s.play, { backgroundColor: colors.primarySoft }]}>
-                      <Icon name="play.fill" size={14} color={colors.primary} weight="bold" solid />
-                    </View>}
               </View>
+              <Text maxFontSizeMultiplier={1.4} numberOfLines={2} style={[s.name, { color: colors.text }]}>{r.label}</Text>
+              <Text maxFontSizeMultiplier={1.4} numberOfLines={1} style={[s.sub, { color: colors.muted }]}>
+                {r.style ?? 'Murattal'}
+              </Text>
             </PressScale>
           );
         })}
-        {shown.length === 0 && (
-          <Text style={[s.empty, { color: colors.muted }]}>No reciter matches “{query}”.</Text>
-        )}
-      </Group>
+      </View>
+      {shown.length === 0 && (
+        <Text style={[s.empty, { color: colors.muted }]}>No reciter matches “{query}”.</Text>
+      )}
     </ScrollView>
   );
 }
@@ -62,10 +67,17 @@ export default function Reciters() {
 const s = StyleSheet.create({
   search: { flexDirection: 'row', alignItems: 'center', gap: 9, marginHorizontal: space.gutter, marginTop: space.md, borderRadius: radius.pill, paddingHorizontal: 16, minHeight: 48 },
   searchInput: { flex: 1, fontSize: 16, paddingVertical: 12 },
-  rowWrap: { paddingHorizontal: 16 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 12, minHeight: 76 },
-  name: { fontSize: 17, fontWeight: '600', letterSpacing: -0.2 },
-  sub: { fontSize: 13, lineHeight: 18, marginTop: 2 },
-  play: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
+  clear: { padding: 4 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md, paddingHorizontal: space.gutter, marginTop: space.lg },
+  cell: {
+    alignItems: 'center', paddingVertical: 16, paddingHorizontal: 8, gap: 4,
+    borderRadius: radius.lg, borderWidth: 1.5,
+  },
+  badge: {
+    position: 'absolute', right: -2, bottom: -2, width: 26, height: 26, borderRadius: 13,
+    alignItems: 'center', justifyContent: 'center', borderWidth: 2,
+  },
+  name: { fontSize: 14, fontWeight: '600', letterSpacing: -0.2, textAlign: 'center', marginTop: 6 },
+  sub: { fontSize: 12, textAlign: 'center' },
   empty: { fontSize: 15, padding: 20, textAlign: 'center' },
 });

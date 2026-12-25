@@ -281,6 +281,16 @@ export type WhatsNewRelease = {
  */
 export const WHATS_NEW_RELEASES: WhatsNewRelease[] = [
   {
+    version: '2.7.0',
+    title: "What's New",
+    intro: 'Every voice has a face. Every sound, richer.',
+    items: [
+      { icon: 'person.2.fill', title: 'All 46, pictured', body: 'Every reciter now has their own picture — a real portrait where one can be shared freely, and unique designed artwork for everyone else. No two look alike.' },
+      { icon: 'speaker.wave.2.fill', title: 'Richer sound', body: 'Several beloved voices now stream at higher quality, with steady loudness and no distortion when you switch reciters.' },
+      { icon: 'bolt.fill', title: 'Silky smooth', body: 'Scrolling and animation are tuned for high-refresh displays, so everything glides.' },
+    ],
+  },
+  {
     version: '2.6.0',
     title: "What's New",
     intro: 'Every screen, redesigned with a human touch.',

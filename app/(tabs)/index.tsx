@@ -405,7 +405,7 @@ export default function Home() {
             style={s.duoCardWrap}>
             <Card style={s.duoCardPlain}>
               <View style={s.reciterTopRow}>
-                <ReciterAvatar label={reciter.label} arabic={reciter.arabic} photo={reciter.photo} size={38} />
+                <ReciterAvatar id={reciter.id} label={reciter.label} arabic={reciter.arabic} photo={reciter.photo} size={38} />
                 <View style={[s.reciterPlay, { backgroundColor: colors.primary }]}>
                   <Icon name="play.fill" size={14} color={colors.onPrimary} weight="bold" solid />
                 </View>
@@ -437,7 +437,7 @@ export default function Home() {
       <SectionHeader title="Voices you love" action="All 46" onAction={() => router.push('/reciters')} />
       <ScrollView horizontal showsHorizontalScrollIndicator={false}
         contentContainerStyle={s.voiceRail}>
-        {[...RECITERS].sort((a, b) => Number(!!b.photo) - Number(!!a.photo)).slice(0, 12).map(r => {
+        {[...RECITERS].sort((a, b) => Number(!!b.photo) - Number(!!a.photo)).filter((r, i, a) => a.findIndex(x => x.label === r.label) === i).slice(0, 14).map(r => {
           const active = r.id === settings.reciter;
           return (
             <PressScale key={r.id} haptic="selection" selected={active} role="radio"
@@ -445,7 +445,7 @@ export default function Home() {
               onPress={() => { update({ reciter: r.id }); router.push(`/now-playing?surah=${lastRead?.surah ?? 1}&ayah=${lastRead?.ayah ?? 1}`); }}
               style={s.voiceItem}>
               <View style={[s.voiceRing, active && { borderColor: colors.primary, borderWidth: 2.5 }]}>
-                <ReciterAvatar label={r.label} arabic={r.arabic} photo={r.photo} size={72} />
+                <ReciterAvatar id={r.id} label={r.label} arabic={r.arabic} photo={r.photo} size={80} />
               </View>
               <Text maxFontSizeMultiplier={1.3} numberOfLines={2}
                 style={[s.voiceName, { color: active ? colors.primary : colors.text }]}>{r.label}</Text>

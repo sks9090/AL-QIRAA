@@ -64,8 +64,9 @@
     "lint": "eslint app src --max-warnings=999",
     "check:decor": "node scripts/check-decor.mjs",
     "check:qibla": "node scripts/check-qibla.mjs",
-    "check:all": "npm run typecheck && node scripts/check-routes.mjs && node scripts/check-icons.mjs && node scripts/check-decor.mjs && node scripts/check-qibla.mjs",
-    "test": "npm run check:all"
+    "check:all": "npm run typecheck && node scripts/check-routes.mjs && node scripts/check-icons.mjs && node scripts/check-decor.mjs && node scripts/check-qibla.mjs && node scripts/check-reciters.mjs",
+    "test": "npm run check:all",
+    "check:reciters": "node scripts/check-reciters.mjs"
   },
   "version": "2.5.0"
 }

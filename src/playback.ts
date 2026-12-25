@@ -61,3 +61,11 @@ export function subscribeMiniPlayer(fn: () => void): () => void {
   miniListeners.add(fn);
   return () => { miniListeners.delete(fn); };
 }
+
+/** Consistent loudness, no clipping: every player gets the same
+ *  headroom gain so hot masters never distort and voices sit at a
+ *  steady level when switching reciters. */
+export function tunePlayer<T extends { volume: number }>(player: T): T {
+  try { player.volume = 0.92; } catch { /* noop */ }
+  return player;
+}

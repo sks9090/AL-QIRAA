@@ -6,7 +6,7 @@ import {
   AudioPlayer, createAudioPlayer, RecordingPresets, requestRecordingPermissionsAsync,
   setAudioModeAsync, useAudioRecorder, useAudioRecorderState,
 } from 'expo-audio';
-import { claimAudio, killPlayer } from '../src/playback';
+import { claimAudio, killPlayer, tunePlayer } from '../src/playback';
 import { audioUrl, Ayah, fetchSurah, SurahMeta } from '../src/api';
 import {
   formatClock, normalizeArabicWord, SelfMark, selfCheckSummary, splitWords,
@@ -106,7 +106,7 @@ export default function Practice() {
     setAudioModeAsync({ playsInSilentMode: true, allowsRecording: false })
       .catch(() => {});
     reciterRef.current?.remove();
-    const player = createAudioPlayer({ uri: audioUrl(settings.reciter, ayah.number) });
+    const player = tunePlayer(createAudioPlayer({ uri: audioUrl(settings.reciter, ayah.number) }));
     reciterRef.current = player;
     player.addListener('playbackStatusUpdate', (status: any) => {
       if (reciterRef.current !== player) return;
@@ -166,7 +166,7 @@ export default function Practice() {
     setAudioModeAsync({ playsInSilentMode: true, allowsRecording: false })
       .catch(() => {});
     mineRef.current?.remove();
-    const player = createAudioPlayer({ uri: myUri });
+    const player = tunePlayer(createAudioPlayer({ uri: myUri }));
     mineRef.current = player;
     player.addListener('playbackStatusUpdate', (status: any) => {
       if (mineRef.current !== player) return;

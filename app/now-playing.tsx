@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
 import Slider from '@react-native-community/slider';
-import { claimAudio, IS_REAL_BUILD, killPlayer, setMiniPlayer } from '../src/playback';
+import { claimAudio, IS_REAL_BUILD, killPlayer, setMiniPlayer, tunePlayer } from '../src/playback';
 import Svg, { Circle, Defs, LinearGradient as SvgGradient, Mask, Path, Rect, Stop } from 'react-native-svg';
 import { audioUrl, fetchSurahs } from '../src/api';
 import { friendlyMessage } from '../src/net';
@@ -275,7 +275,7 @@ export default function NowPlaying() {
     } else {
       prefetchRef.current.forEach(pl => { try { pl.remove(); } catch { /* noop */ } });
       prefetchRef.current.clear();
-      player = createAudioPlayer({ uri }, { updateInterval: 100 });
+      player = tunePlayer(createAudioPlayer({ uri }, { updateInterval: 100 }));
     }
     killPlayer(playerRef.current);
     playerRef.current = player;
@@ -317,9 +317,9 @@ export default function NowPlaying() {
         if (prefetchRef.current.has(cKey)) continue;
         const cItem = q[cursor.i];
         try {
-          prefetchRef.current.set(cKey, createAudioPlayer(
+          prefetchRef.current.set(cKey, tunePlayer(createAudioPlayer(
             { uri: audioUrl(reciterId, globalAyah(cItem.surah, cursor.a)) },
-            { updateInterval: 100 }));
+            { updateInterval: 100 })));
         } catch { /* loads on demand instead */ }
       }
       for (const [k2, pl] of [...prefetchRef.current]) {
@@ -634,7 +634,7 @@ export default function NowPlaying() {
           </PressScale>
           <View style={s.actionBtn} accessible
             accessibilityLabel={`Reciter ${reciter.label}, your last selected reciter`}>
-            <ReciterAvatar label={reciter.label} arabic={reciter.arabic} photo={reciter.photo} size={28} />
+            <ReciterAvatar id={reciter.id} label={reciter.label} arabic={reciter.arabic} photo={reciter.photo} size={28} />
             <Text maxFontSizeMultiplier={1.3} numberOfLines={1} style={s.actionTextMuted}>
               {reciter.label}
             </Text>

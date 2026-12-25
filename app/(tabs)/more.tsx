@@ -5,7 +5,7 @@ import {
 import { useRouter } from 'expo-router';
 import Constants from 'expo-constants';
 import * as Location from 'expo-location';
-import { claimAudio, killPlayer } from '../../src/playback';
+import { claimAudio, killPlayer, tunePlayer } from '../../src/playback';
 import { withTimeout } from '../../src/net';
 import * as StoreReview from 'expo-store-review';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -116,7 +116,7 @@ function Picker<T extends string | number>({ icon, title, options, value, open, 
           <View style={[s.optionRow, !(last && i === shown.length - 1) && {
             borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.separator,
           }]}>
-            {!!avatars && <ReciterAvatar label={o.label} arabic={o.arabic} photo={(o as any).photo} size={38} />}
+            {!!avatars && <ReciterAvatar id={String(o.id)} label={o.label} arabic={o.arabic} photo={(o as any).photo} size={38} />}
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text maxFontSizeMultiplier={1.6} numberOfLines={1}
                 style={[s.optionTitle, { color: colors.text }]}>{o.label}</Text>
@@ -188,7 +188,7 @@ export default function More() {
     if (previewingReciter === id) { stopPreview(); return; }
     stopPreview();
     try {
-      const player = createAudioPlayer({ uri: audioUrl(id, 1) });
+      const player = tunePlayer(createAudioPlayer({ uri: audioUrl(id, 1) }));
       previewPlayerRef.current = player;
       setPreviewingReciter(id);
       claimAudio(() => killPlayer(player));

@@ -7,7 +7,7 @@ import AsyncStorage from '../../src/storage';
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { createAudioPlayer, setAudioModeAsync, AudioPlayer } from 'expo-audio';
-import { claimAudio, IS_REAL_BUILD, killPlayer } from '../../src/playback';
+import { claimAudio, IS_REAL_BUILD, killPlayer, tunePlayer } from '../../src/playback';
 import { SymbolView } from 'expo-symbols';
 import androidMedium from 'expo-symbols/androidWeights/medium';
 import { symbolName } from '../../src/icons';
@@ -967,7 +967,7 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
       // A jump to an unpooled ayah: stale pool entries are for a
       // different place in the surah — drop them, start fresh.
       clearPrefetch();
-      player = createAudioPlayer({ uri }, { updateInterval: 100 });
+      player = tunePlayer(createAudioPlayer({ uri }, { updateInterval: 100 }));
     }
     killPlayer(playerRef.current);
     playerRef.current = player;
@@ -1053,7 +1053,7 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
           ?? audioUrl(reciter, nextAyah.number);
         try {
           prefetchRef.current.set(key,
-            createAudioPlayer({ uri: nextUri }, { updateInterval: 100 }));
+            tunePlayer(createAudioPlayer({ uri: nextUri }, { updateInterval: 100 })));
         } catch { /* the ayah will load on demand instead */ }
       }
     }
@@ -2070,12 +2070,12 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
           contentContainerStyle={{ paddingBottom: 150 }}
           onViewableItemsChanged={onViewable}
           viewabilityConfig={viewabilityConfig}
-          onScroll={onReaderScroll} scrollEventThrottle={32}
+          onScroll={onReaderScroll} scrollEventThrottle={64}
           keyboardDismissMode="on-drag"
           onScrollToIndexFailed={onScrollToIndexFailed}
           initialNumToRender={ayahs.length <= 40 ? Math.max(1, ayahs.length) : 12}
-          maxToRenderPerBatch={10}
-          windowSize={11}
+          maxToRenderPerBatch={6}
+          windowSize={7}
           removeClippedSubviews={Platform.OS === 'android'}
           updateCellsBatchingPeriod={16} />
       )}
@@ -2420,7 +2420,7 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
               accessibilityRole="radio" accessibilityLabel={r.label}
               accessibilityState={{ selected: settings.reciter === r.id }}
               style={({ pressed }) => [s.reciterRow, pressed && { backgroundColor: colors.pressed }]}>
-              <ReciterAvatar label={r.label} arabic={r.arabic} photo={r.photo} size={36} />
+              <ReciterAvatar id={r.id} label={r.label} arabic={r.arabic} photo={r.photo} size={36} />
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text numberOfLines={1} style={{ color: colors.text, ...type.subhead, fontWeight: settings.reciter === r.id ? '700' : '500' }}>
                   {r.style ? `${r.label} (${r.style})` : r.label}

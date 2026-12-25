@@ -31,6 +31,7 @@
         "NSMotionUsageDescription": "ALQIRAA uses the compass sensor only to point the qibla needle. Readings never leave your device.",
         "NSLocationWhenInUseUsageDescription": "ALQIRAA uses your location only to calculate accurate prayer times and qibla direction for where you are. It is never tracked or shared.",
         "NSSupportsLiveActivities": true,
+        "CADisableMinimumFrameDurationOnPhone": true,
         "UIBackgroundModes": [
           "audio"
         ]
@@ -124,7 +125,7 @@
       "resizeMode": "contain"
     },
     "userInterfaceStyle": "automatic",
-    "version": "2.6.0",
+    "version": "2.7.0",
     "web": {
       "bundler": "metro",
       "favicon": "./assets/alqiraa-favicon.png"
