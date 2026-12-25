@@ -1,5 +1,8 @@
 import React from 'react';
-import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Text } from '../src/TText';
+import {
+  Platform, ScrollView, StyleSheet, View,
+} from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { IS_REAL_BUILD } from '../src/playback';

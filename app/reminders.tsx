@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { Text, TextInput } from '../src/TText';
+import { Alert } from '../src/alert';
 import {
-  Alert, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View,
+  Pressable, ScrollView, StyleSheet, Switch, View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColors, useSettings } from '../src/store';

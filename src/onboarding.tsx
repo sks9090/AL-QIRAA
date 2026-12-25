@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Text, TextInput } from './TText';
 import {
-  ActivityIndicator, Animated, Image, KeyboardAvoidingView, Modal, Platform,
-  Pressable, ScrollView, StatusBar, StyleSheet, Text, TextInput, useWindowDimensions, View,
+  ActivityIndicator, Animated, Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StatusBar, StyleSheet, useWindowDimensions, View,
 } from 'react-native';
 import AsyncStorage from './storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';

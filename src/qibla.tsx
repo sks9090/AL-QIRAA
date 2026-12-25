@@ -1,5 +1,9 @@
+import { currentLanguage, localeTag } from './i18n';
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Text } from './TText';
+import {
+  Animated, Platform, Pressable, StyleSheet, useWindowDimensions, View,
+} from 'react-native';
 import AsyncStorage from './storage';
 import { Accelerometer, Magnetometer } from 'expo-sensors';
 import * as Location from 'expo-location';
@@ -778,7 +782,7 @@ export const QiblaCompass = memo(function QiblaCompass({ qibla, city, active, co
   const turnDeg = live && headingLabel !== null && qiblaDeg !== null
     ? Math.round((((qiblaDeg - headingLabel) + 540) % 360) - 180) : null;
   const distLabel = dist === null || !Number.isFinite(dist) ? '—'
-    : dist >= 100 ? `${Math.round(dist).toLocaleString('en-GB')} km`
+    : dist >= 100 ? `${Math.round(dist).toLocaleString(localeTag(currentLanguage()))} km`
     : `${dist.toFixed(1)} km`;
 
   return (

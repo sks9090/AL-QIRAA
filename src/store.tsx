@@ -1,7 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import AsyncStorage from './storage';
-import { AppState, useColorScheme } from 'react-native';
-import { isUiLanguage, type UiLanguage } from './i18n';
+import { AppState, I18nManager, useColorScheme } from 'react-native';
+import { isRTL, isUiLanguage, setCurrentLanguage, type UiLanguage } from './i18n';
 import { isValidTimeZone } from './region';
 import {
   clampAdhanVolume, DEFAULT_ADHAN_VOICE, DEFAULT_FAJR_VOICE, isAdhanVoiceId,
@@ -437,6 +437,19 @@ export function computeStreak(history: Record<string, number>): number {
 export function StoreProvider({ children }: { children: React.ReactNode }) {
   const systemScheme = useColorScheme();
   const [settings, setSettings] = useState<Settings>(DEFAULTS);
+  // v37 full app language: keep the non-React language (Alert,
+  // notifications, share) in sync, and arm native RTL for
+  // Arabic/Urdu. forceRTL takes full layout effect on next launch;
+  // TText applies writing direction immediately meanwhile.
+  useEffect(() => {
+    setCurrentLanguage(settings.uiLanguage);
+    try {
+      I18nManager.allowRTL(true);
+      if (I18nManager.isRTL !== isRTL(settings.uiLanguage)) {
+        I18nManager.forceRTL(isRTL(settings.uiLanguage));
+      }
+    } catch { /* RTL arming is best-effort */ }
+  }, [settings.uiLanguage]);
   const [bookmarks, setBookmarks] = useState<Bookmark[]>([]);
   const [lastRead, setLastReadState] = useState<LastRead>(null);
   const [streak, setStreak] = useState(0);

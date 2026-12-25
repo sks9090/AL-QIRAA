@@ -1,5 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text } from './TText';
+import {
+  StyleSheet, View,
+} from 'react-native';
 import { usePathname, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getMiniPlayer, subscribeMiniPlayer } from './playback';

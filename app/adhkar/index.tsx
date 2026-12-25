@@ -1,5 +1,8 @@
 import React, { memo, useCallback, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Text } from '../../src/TText';
+import {
+  Pressable, ScrollView, StyleSheet, View,
+} from 'react-native';
 import AsyncStorage from '../../src/storage';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';

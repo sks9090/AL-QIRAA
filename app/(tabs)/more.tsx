@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Text, TextInput } from '../../src/TText';
+import { Alert } from '../../src/alert';
 import { Image as ExpoImage } from 'expo-image';
 import {
-  ActivityIndicator, Alert, Image, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View,
+  ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Switch, View,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import Constants from 'expo-constants';

@@ -1,6 +1,7 @@
-/** App UI languages (v16). Core navigation/settings strings in 8
- *  languages; Quran translation language is separate (30 editions).
- *  Missing keys fall back to English — never blank. */
+import { DICT } from './i18nDict';
+/** App UI languages (v16). Full app language (v37): every UI string translates via
+ *  translate() below; Quran translation language is separate
+ *  (30 editions). Missing keys fall back to English — never blank. */
 export type UiLanguage = 'en'|'ar'|'ur'|'fr'|'es'|'tr'|'id'|'ms';
 export const UI_LANGUAGES: {id:UiLanguage;label:string;native:string}[] = [
   {id:'en',label:'English',native:'English'},
@@ -27,3 +28,69 @@ export const t = (lang: UiLanguage|undefined, key: Key): string =>
   (lang && S[lang]?.[key]) || S.en[key];
 export const isUiLanguage = (v: unknown): v is UiLanguage =>
   typeof v==='string' && UI_LANGUAGES.some(l=>l.id===v);
+
+/* ------------------------------------------------------------------ */
+/* v37: full app language. Every UI string in the app is keyed by its
+ * exact English source text in src/i18nDict/* (UI, settings,
+ * calculation methods, policies/legal, errors, notifications).
+ * translate() resolves exact matches first, then substitutes known
+ * phrases inside interpolated strings ("Ayah 3 of 10", "5 min before
+ * Fajr in Dublin · 05:12") so dynamic text localises too. Proper
+ * names (surahs, reciters, cities) and Quran/hadith content are not
+ * in the dictionary and pass through untouched. */
+
+export const isRTL = (lang: UiLanguage | undefined): boolean =>
+  lang === 'ar' || lang === 'ur';
+
+/** BCP-47 tag for Intl date/number formatting per UI language. */
+export const localeTag = (lang: UiLanguage | undefined): string =>
+  ({ en: 'en-GB', ar: 'ar', ur: 'ur', fr: 'fr', es: 'es', tr: 'tr', id: 'id', ms: 'ms' } as const)[lang ?? 'en'];
+
+/* Current language for non-React callers (Alert, notifications,
+ * share sheets). StoreProvider keeps this in sync. */
+let current: UiLanguage = 'en';
+export const setCurrentLanguage = (lang: UiLanguage) => { current = lang; };
+export const currentLanguage = (): UiLanguage => current;
+
+const phraseCache = new Map<string, [string, string][]>();
+function phrases(lang: UiLanguage): [string, string][] {
+  let list = phraseCache.get(lang);
+  if (!list) {
+    list = Object.entries(DICT[lang] ?? {})
+      .filter(([en]) => en.length >= 3 && /[A-Za-z]/.test(en))
+      .sort((a, b) => b[0].length - a[0].length);
+    phraseCache.set(lang, list);
+  }
+  return list;
+}
+
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+export function translate(lang: UiLanguage | undefined, text: string): string {
+  if (!lang || lang === 'en' || !text || !/[A-Za-z]/.test(text)) return text;
+  const dict = DICT[lang];
+  if (!dict) return text;
+  const lead = text.match(/^\s*/)?.[0] ?? '';
+  const trail = text.match(/\s*$/)?.[0] ?? '';
+  const core = text.trim();
+  const exact = dict[core];
+  if (exact) return lead + exact + trail;
+  // Section headers are upper-cased in the UI layer; match Title case.
+  if (core === core.toUpperCase() && /[A-Z]/.test(core)) {
+    const titled = core.toLowerCase().replace(/(^|\s|·\s*)([a-z])/g,
+      (_m, p: string, c: string) => p + c.toUpperCase());
+    const hit = dict[titled] ?? dict[core.toLowerCase()];
+    if (hit) return lead + hit.toUpperCase() + trail;
+  }
+  // Interpolated string: substitute known phrases, longest first,
+  // on word boundaries so names/numbers stay intact.
+  let out = core;
+  for (const [en, translated] of phrases(lang)) {
+    if (en.length > out.length || !out.includes(en)) continue;
+    out = out.replace(new RegExp(`(?<![A-Za-z])${escapeRe(en)}(?![A-Za-z])`, 'g'), translated);
+  }
+  return lead + out + trail;
+}
+
+/** Translate with the current app language (non-React callers). */
+export const tr = (text: string): string => translate(current, text);

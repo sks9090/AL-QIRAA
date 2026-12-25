@@ -1,3 +1,4 @@
+import { currentLanguage, localeTag } from './i18n';
 import AsyncStorage from './storage';
 import { Directory, File, Paths } from 'expo-file-system';
 import { readLocalSurah } from './downloads';
@@ -180,7 +181,7 @@ const fmt = (d: Date) =>
 export type Coords = { latitude: number; longitude: number };
 
 const readableDate = (date: Date, timeZone?: string) =>
-  date.toLocaleDateString('en-GB', {
+  date.toLocaleDateString(localeTag(currentLanguage()), {
     day: 'numeric', month: 'short', year: 'numeric',
     ...(timeZone ? { timeZone: resolveTimeZone(timeZone) } : {}),
   });

@@ -1,5 +1,8 @@
 import React, { useEffect } from 'react';
-import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Text } from '../src/TText';
+import {
+  Image, ScrollView, StyleSheet, View,
+} from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { markWhatsNewSeen, WHATS_NEW } from '../src/firstrun';

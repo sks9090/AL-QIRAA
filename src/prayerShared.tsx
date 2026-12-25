@@ -1,5 +1,8 @@
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, StyleSheet, Text, View } from 'react-native';
+import { Text } from './TText';
+import {
+  Animated, StyleSheet, View,
+} from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import AsyncStorage from './storage';
 import { countdown, fetchPrayer, PrayerData } from './api';

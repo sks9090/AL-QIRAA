@@ -8,9 +8,9 @@
  * of declaring victory, it collects the new password first.
  */
 import React, { useEffect, useState } from 'react';
+import { Text, TextInput } from '../src/TText';
 import {
-  ActivityIndicator, KeyboardAvoidingView, Platform, Pressable,
-  StyleSheet, Text, TextInput, View,
+  ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, StyleSheet, View,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useColors } from '../src/store';

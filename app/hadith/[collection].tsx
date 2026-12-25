@@ -1,5 +1,8 @@
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Share, StyleSheet, Text, View } from 'react-native';
+import { Text } from '../../src/TText';
+import {
+  Share, StyleSheet, View,
+} from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import AsyncStorage from '../../src/storage';

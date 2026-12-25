@@ -281,6 +281,14 @@ export type WhatsNewRelease = {
  */
 export const WHATS_NEW_RELEASES: WhatsNewRelease[] = [
   {
+    version: '2.23.0',
+    title: "What's New",
+    intro: 'The whole app, in your language.',
+    items: [
+      { icon: 'globe', title: 'Full app language', body: 'Choose Arabic, Urdu, French, Spanish, Turkish, Indonesian or Malay and everything follows — every screen, settings, calculation methods, policies, errors and prayer notifications. Arabic and Urdu read right-to-left. More → Appearance → App language.' },
+    ],
+  },
+  {
     version: '2.22.0',
     title: "What's New",
     intro: 'Everything checked, everything smoother.',

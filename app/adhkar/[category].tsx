@@ -1,5 +1,9 @@
 import React, { memo, useCallback, useEffect, useRef, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text } from '../../src/TText';
+import {
+  StyleSheet, View,
+} from 'react-native';
+import { translate } from '../../src/i18n';
 import { FlashList } from '@shopify/flash-list';
 import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import AsyncStorage from '../../src/storage';
@@ -253,7 +257,7 @@ export default function AdhkarCategoryScreen() {
 
   const header = (
     <>
-      <Stack.Screen options={{ title: category.title }} />
+      <Stack.Screen options={{ title: translate(settings.uiLanguage, category.title) }} />
       <ScreenSub text={category.subtitle} />
       <View style={[s.progressHeader, {
         backgroundColor: allDone ? colors.primarySoft : colors.surface,

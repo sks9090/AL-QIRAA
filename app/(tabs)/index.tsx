@@ -1,6 +1,10 @@
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Text } from '../../src/TText';
 import { Image as ExpoImage } from 'expo-image';
-import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  RefreshControl, ScrollView, StyleSheet, View,
+} from 'react-native';
+import { localeTag } from '../../src/i18n';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { fetchAyah, fetchSurahs, nextPrayer, PrayerData } from '../../src/api';
@@ -308,7 +312,7 @@ export default function Home() {
             {auth.profileName.trim() ? `Assalamu alaikum, ${auth.profileName.trim()}` : 'Assalamu alaikum'}
           </Text>
           <Text maxFontSizeMultiplier={1.6} style={[s.topSub, { color: colors.muted }]} numberOfLines={2}>
-            {hijri} · {new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}
+            {hijri} · {new Date().toLocaleDateString(localeTag(settings.uiLanguage), { weekday: 'long', day: 'numeric', month: 'long' })}
           </Text>
           <Text maxFontSizeMultiplier={1.6} style={[s.warmth, { color: colors.primary }]} numberOfLines={2}>
             {DAILY_WARMTH[Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000) % DAILY_WARMTH.length]}

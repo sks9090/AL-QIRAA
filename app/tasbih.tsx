@@ -1,5 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Text } from '../src/TText';
+import { Alert } from '../src/alert';
+import {
+  Pressable, ScrollView, StyleSheet, useWindowDimensions, View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '../src/storage';
 import Svg, { Circle } from 'react-native-svg';

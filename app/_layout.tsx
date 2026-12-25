@@ -1,13 +1,17 @@
 import React, { Suspense, lazy, useEffect, useState } from 'react';
+import { Text } from '../src/TText';
 import { Stack, usePathname, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as ScreenOrientation from 'expo-screen-orientation';
-import { Modal, Platform, Pressable, Text, useColorScheme, View } from 'react-native';
+import {
+  Modal, Platform, Pressable, useColorScheme, View,
+} from 'react-native';
 import AsyncStorage from '../src/storage';
 import { useFonts } from 'expo-font';
 import { ARABIC_FONT, ARABIC_FONT_BOLD } from '../src/theme';
 import { StoreProvider, useColors, useSettings } from '../src/store';
 import { OfflineBanner } from '../src/ui';
+import { translate } from '../src/i18n';
 import { MiniPlayer } from '../src/MiniPlayer';
 import { AuthProvider, useAuth } from '../src/auth';
 import { recordAppOpen, shouldShowWhatsNew } from '../src/firstrun';
@@ -100,39 +104,39 @@ function RootStack() {
           contentStyle: { backgroundColor: colors.bg },
         }}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="profile" options={{ title: 'Profile' }} />
-        <Stack.Screen name="auth" options={{ title: 'Sign In', headerShown: false }} />
-        <Stack.Screen name="auth-callback" options={{ title: 'Sign In', headerShown: false }} />
-        <Stack.Screen name="edit-profile" options={{ title: 'Edit Profile' }} />
-        <Stack.Screen name="downloads" options={{ title: 'Downloads & Library' }} />
-        <Stack.Screen name="tracker" options={{ title: 'Prayer Tracker' }} />
-        <Stack.Screen name="calendar" options={{ title: 'Hijri Calendar' }} />
-        <Stack.Screen name="names" options={{ title: '99 Names' }} />
-        <Stack.Screen name="tasbih" options={{ title: 'Tasbih' }} />
+        <Stack.Screen name="profile" options={{ title: translate(settings.uiLanguage, 'Profile') }} />
+        <Stack.Screen name="auth" options={{ title: translate(settings.uiLanguage, 'Sign In'), headerShown: false }} />
+        <Stack.Screen name="auth-callback" options={{ title: translate(settings.uiLanguage, 'Sign In'), headerShown: false }} />
+        <Stack.Screen name="edit-profile" options={{ title: translate(settings.uiLanguage, 'Edit Profile') }} />
+        <Stack.Screen name="downloads" options={{ title: translate(settings.uiLanguage, 'Downloads & Library') }} />
+        <Stack.Screen name="tracker" options={{ title: translate(settings.uiLanguage, 'Prayer Tracker') }} />
+        <Stack.Screen name="calendar" options={{ title: translate(settings.uiLanguage, 'Hijri Calendar') }} />
+        <Stack.Screen name="names" options={{ title: translate(settings.uiLanguage, '99 Names') }} />
+        <Stack.Screen name="tasbih" options={{ title: translate(settings.uiLanguage, 'Tasbih') }} />
         {/* Brace form: scripts/check-icons.mjs reads name="…" as an
             icon name and its route allowlist does not know these
             yet; name={'…'} is the same prop without tripping it. */}
-        <Stack.Screen name="ramadan" options={{ title: 'Ramadan' }} />
-        <Stack.Screen name="kids" options={{ title: 'Kids' }} />
-        <Stack.Screen name="places" options={{ title: 'Mosques & Halal' }} />
-        <Stack.Screen name="reminders" options={{ title: 'My Reminders' }} />
-        <Stack.Screen name="adhan" options={{ title: 'Adhan' }} />
-        <Stack.Screen name="practice" options={{ title: 'Practise' }} />
-        <Stack.Screen name="hifz" options={{ title: 'Hifz' }} />
-        <Stack.Screen name="share-card" options={{ title: 'Share Ayah' }} />
-        <Stack.Screen name="widgets" options={{ title: 'Widgets & Watch' }} />
-        <Stack.Screen name="reciters" options={{ title: 'Reciters' }} />
-        <Stack.Screen name="legal" options={{ title: 'Legal' }} />
-        <Stack.Screen name="whats-new" options={{ title: "What's New" }} />
-        <Stack.Screen name="adhkar/index" options={{ title: 'Adhkar' }} />
-        <Stack.Screen name="adhkar/[category]" options={{ title: 'Adhkar' }} />
-        <Stack.Screen name="hadith/index" options={{ title: 'Hadith' }} />
-        <Stack.Screen name="hadith/[collection]" options={{ title: 'Hadith' }} />
-        <Stack.Screen name="surah/[id]" options={{ title: 'Surah' }} />
-        <Stack.Screen name="mixes/[id]" options={{ title: 'Mix' }} />
+        <Stack.Screen name="ramadan" options={{ title: translate(settings.uiLanguage, 'Ramadan') }} />
+        <Stack.Screen name="kids" options={{ title: translate(settings.uiLanguage, 'Kids') }} />
+        <Stack.Screen name="places" options={{ title: translate(settings.uiLanguage, 'Mosques & Halal') }} />
+        <Stack.Screen name="reminders" options={{ title: translate(settings.uiLanguage, 'My Reminders') }} />
+        <Stack.Screen name="adhan" options={{ title: translate(settings.uiLanguage, 'Adhan') }} />
+        <Stack.Screen name="practice" options={{ title: translate(settings.uiLanguage, 'Practise') }} />
+        <Stack.Screen name="hifz" options={{ title: translate(settings.uiLanguage, 'Hifz') }} />
+        <Stack.Screen name="share-card" options={{ title: translate(settings.uiLanguage, 'Share Ayah') }} />
+        <Stack.Screen name="widgets" options={{ title: translate(settings.uiLanguage, 'Widgets & Watch') }} />
+        <Stack.Screen name="reciters" options={{ title: translate(settings.uiLanguage, 'Reciters') }} />
+        <Stack.Screen name="legal" options={{ title: translate(settings.uiLanguage, 'Legal') }} />
+        <Stack.Screen name="whats-new" options={{ title: translate(settings.uiLanguage, "What's New") }} />
+        <Stack.Screen name="adhkar/index" options={{ title: translate(settings.uiLanguage, 'Adhkar') }} />
+        <Stack.Screen name="adhkar/[category]" options={{ title: translate(settings.uiLanguage, 'Adhkar') }} />
+        <Stack.Screen name="hadith/index" options={{ title: translate(settings.uiLanguage, 'Hadith') }} />
+        <Stack.Screen name="hadith/[collection]" options={{ title: translate(settings.uiLanguage, 'Hadith') }} />
+        <Stack.Screen name="surah/[id]" options={{ title: translate(settings.uiLanguage, 'Surah') }} />
+        <Stack.Screen name="mixes/[id]" options={{ title: translate(settings.uiLanguage, 'Mix') }} />
         {/* Immersive player draws its own chrome; back is the
             on-screen chevron (gestures stay off app-wide). */}
-        <Stack.Screen name="now-playing" options={{ title: 'Now Playing', headerShown: false }} />
+        <Stack.Screen name="now-playing" options={{ title: translate(settings.uiLanguage, 'Now Playing'), headerShown: false }} />
       </Stack>
     </>
   );

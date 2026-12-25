@@ -1,6 +1,8 @@
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Text, TextInput } from '../src/TText';
+import { Alert } from '../src/alert';
 import {
-  Alert, FlatList, Platform, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View,
+  FlatList, Platform, Pressable, ScrollView, Share, StyleSheet, View,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';

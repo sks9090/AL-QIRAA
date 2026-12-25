@@ -1,5 +1,10 @@
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Animated, AppState, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Text } from '../../src/TText';
+import { Alert } from '../../src/alert';
+import {
+  Animated, AppState, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, View,
+} from 'react-native';
+import { localeTag } from '../../src/i18n';
 import type { LayoutChangeEvent, NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -601,7 +606,7 @@ export default function Prayer() {
 
           {tomorrow && (
             <FadeIn delay={170}>
-              <SectionHeader grouped title={`Tomorrow · ${new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).toLocaleDateString('en-GB', { weekday: 'long' })}`} />
+              <SectionHeader grouped title={`Tomorrow · ${new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).toLocaleDateString(localeTag(settings.uiLanguage), { weekday: 'long' })}`} />
               <Group style={s.group}>
                 <View style={s.tomorrowStrip}>
                   {TOMORROW_PRAYERS.map((p, i) => (

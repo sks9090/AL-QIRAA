@@ -1,5 +1,9 @@
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Text } from '../src/TText';
+import {
+  Pressable, ScrollView, StyleSheet, View,
+} from 'react-native';
+import { localeTag } from '../src/i18n';
 import AsyncStorage from '../src/storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColors, useSettings } from '../src/store';
@@ -351,7 +355,7 @@ export default function Ramadan() {
           : 'May Allah accept your fast'
     : start
       ? `1 Ramadan ${hijri ? (hijri.monthNumber! > 9 ? hijri.yearNumber! + 1 : hijri.yearNumber) : ''} · `
-        + start.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+        + start.toLocaleDateString(localeTag(settings.uiLanguage), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
         + ' (moon sighting may shift it by a day)'
       : 'The month of the Quran, mercy and forgiveness';
 
@@ -455,7 +459,7 @@ export default function Ramadan() {
               <View style={[s.previewRow, { borderTopColor: colors.separator }]}>
                 <Icon name="calendar" size={16} color={colors.primary} weight="medium" />
                 <Text maxFontSizeMultiplier={1.6} style={[s.previewText, { color: colors.muted }]}>
-                  On 1 Ramadan ({preview.date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })})
+                  On 1 Ramadan ({preview.date.toLocaleDateString(localeTag(settings.uiLanguage), { day: 'numeric', month: 'short' })})
                   {' '}in {settings.city || 'your place'}: suhoor ends {fmt(preview.times.fajr)},
                   iftar {fmt(preview.times.maghrib)}.
                 </Text>

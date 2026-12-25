@@ -22,6 +22,7 @@
  * home/Lock Screen widget and iOS Live Activity (widgets/), which are
  * no-ops in Expo Go.
  */
+import { translate } from './i18n';
 import { Platform } from 'react-native';
 import { IS_REAL_BUILD } from './buildEnv';
 import * as Notifications from 'expo-notifications';
@@ -292,8 +293,8 @@ async function planNotifications(
       if (at > now) {
         planned.push({
           at,
-          title: `${name} prayer`,
-          body: `It is time for ${name}${inCity} (${formatInPlace(at, settings, place)}).`,
+          title: translate(settings.uiLanguage, `${name} prayer`),
+          body: translate(settings.uiLanguage, `It is time for ${name}${inCity} (${formatInPlace(at, settings, place)}).`),
           silent: mode === 'silent',
           reminder: false,
           prayer: name,
@@ -305,8 +306,8 @@ async function planNotifications(
         if (remindAt > now) {
           planned.push({
             at: remindAt,
-            title: `${name} in ${pre} minutes`,
-            body: `${name} is at ${formatInPlace(at, settings, place)}${inCity}.`,
+            title: translate(settings.uiLanguage, `${name} in ${pre} minutes`),
+            body: translate(settings.uiLanguage, `${name} is at ${formatInPlace(at, settings, place)}${inCity}.`),
             silent: mode === 'silent',
             reminder: true,
             prayer: name,
@@ -329,7 +330,7 @@ async function planNotifications(
   })) {
     planned.push({
       at,
-      title: reminder.title,
+      title: translate(settings.uiLanguage, reminder.title),
       body: reminder.note
         || (reminder.kind === 'prayer'
           ? `${reminder.offsetMinutes === 0 ? 'Time for' : reminder.offsetMinutes < 0
@@ -479,6 +480,8 @@ export function prayerNotificationSignature(settings: Settings, place: ScheduleP
     // Notification bodies embed formatted times: a 12h/24h switch must
     // rebuild them, or reminders keep the old format for up to a day.
     timeFormat: settings.timeFormat,
+    // v37: notification wording follows the app language.
+    uiLanguage: settings.uiLanguage,
     tz: resolveTimeZone(place.timezone ?? settings.timezone),
     deviceTz: Intl.DateTimeFormat().resolvedOptions().timeZone ?? '',
   });

@@ -1,5 +1,8 @@
 import React, { useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { Text, TextInput } from '../src/TText';
+import {
+  ScrollView, StyleSheet, useWindowDimensions, View,
+} from 'react-native';
 import { useRouter } from 'expo-router';
 import { useStore } from '../src/store';
 import { findReciter, RECITERS } from '../src/reciters';

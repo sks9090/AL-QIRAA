@@ -1,7 +1,8 @@
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Text, TextInput } from '../../src/TText';
+import { Alert } from '../../src/alert';
 import {
-  Alert, Animated, AppState, Easing, FlatList, KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable,
-  ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View,
+  Animated, AppState, Easing, FlatList, KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View,
 } from 'react-native';
 import AsyncStorage from '../../src/storage';
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';

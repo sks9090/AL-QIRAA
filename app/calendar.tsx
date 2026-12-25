@@ -1,5 +1,9 @@
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Text } from '../src/TText';
+import {
+  Pressable, ScrollView, StyleSheet, View,
+} from 'react-native';
+import { localeTag } from '../src/i18n';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from 'expo-router';
 import { fetchHijriMonth, HijriDay } from '../src/api';
@@ -83,7 +87,7 @@ function buildLocalMonth(hYear: number, hMonth: number, settings: Settings): Hij
       hijriDay: String(h.dayNumber),
       hijriMonth: HIJRI_MONTHS[hMonth - 1],
       hijriYear: String(hYear),
-      weekday: date.toLocaleDateString('en-GB', { weekday: 'long' }),
+      weekday: date.toLocaleDateString(localeTag(settings.uiLanguage), { weekday: 'long' }),
       fajr, maghrib,
     });
   }

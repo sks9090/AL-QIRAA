@@ -5,9 +5,10 @@
  * signed in. The photo itself stays on this device.
  */
 import React, { useEffect, useRef, useState } from 'react';
+import { Text, TextInput } from '../src/TText';
+import { Alert } from '../src/alert';
 import {
-  Alert, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView,
-  StyleSheet, Text, TextInput, View,
+  Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';

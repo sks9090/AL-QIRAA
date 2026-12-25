@@ -1,7 +1,7 @@
 import React, { memo, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { Text, TextInput } from './TText';
 import {
-  AccessibilityInfo, ActivityIndicator, Animated, AppState, Easing, Image, Platform, Pressable, StyleSheet, Text, TextInput, View,
-  type StyleProp, type TextStyle, type ViewStyle,
+  AccessibilityInfo, ActivityIndicator, Animated, AppState, Easing, Image, Platform, Pressable, StyleSheet, View, type StyleProp, type TextStyle, type ViewStyle,
 } from 'react-native';
 import { SymbolView } from 'expo-symbols';
 import { Image as ExpoImage } from 'expo-image';

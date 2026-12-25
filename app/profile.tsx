@@ -8,10 +8,11 @@
  * email, sync status, sign out, delete account.
  */
 import React, { useEffect, useRef, useState } from 'react';
+import { Text, TextInput } from '../src/TText';
+import { Alert } from '../src/alert';
 import { Image as ExpoImage } from 'expo-image';
 import {
-  ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet,
-  Text, TextInput, View,
+  ActivityIndicator, Pressable, ScrollView, StyleSheet, View,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
