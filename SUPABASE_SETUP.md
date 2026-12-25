@@ -18,12 +18,14 @@
 > ~5 minutes, needs Zakaria's Resend account/API key pasted into
 > Supabase dashboard (never in chat).
 >
-> **Still manual:** (1) Custom SMTP (step 5b). (2) Google OAuth
-> client (step 7). (3) Sign in with Apple (step 8, needs Apple
-> Developer account). (4) Facebook (step 8b, free Meta app).
-> Until each provider is enabled, its button shows a calm
-> "coming soon" notice in-app — never a raw error.
-> The steps below remain as the reference for how it was set up.
+> **Still manual (needs Zakaria's own accounts, all free except
+> Apple):** (1) Custom SMTP (step 5b). (2) Google OAuth client
+> (step 7, free). (3) Facebook (step 8b, free Meta app).
+> (4) Sign in with Apple (step 8) needs the paid Apple Developer
+> account — later, with the App Store account.
+> The app checks the backend live: a provider's button appears
+> automatically the moment it is enabled, and stays hidden until
+> then. No app update, no decor buttons, no cost.
 
 ALQIRAA is complete and free **without** an account. This guide turns on the
 optional account: sign in (email code, Apple, or Google) and your bookmarks,
@@ -193,15 +195,15 @@ in Expo Go during development. The app computes its redirect with
 `Linking.createURL('auth-callback')` (see `AUTH_REDIRECT_URL` in
 `src/auth.tsx`).
 
-## 7. Google sign-in (free)
+## 7. Google sign-in (free — needs Zakaria's Google account, ~10 min)
 
-1. Google Cloud Console → create/select a project → **APIs & Services →
-   OAuth consent screen**: External, app name `ALQIRAA`, your support
-   email. Scopes: just email/profile (defaults).
+1. https://console.cloud.google.com → create/select a project →
+   **APIs & Services → OAuth consent screen**: External, app name
+   `ALQIRAA`, your support email. Scopes: just email/profile
+   (defaults). Publish the consent screen (or add test users first).
 2. **Credentials → Create credentials → OAuth client ID → Web application**.
    Authorized redirect URI:
-   `https://abcdefghijkl.supabase.co/auth/v1/callback`
-   (your project ref instead of `abcdefghijkl`).
+   `https://hhisihhnrrwzviuowmfg.supabase.co/auth/v1/callback`
 3. Copy the **Client ID** and **Client secret** into Supabase →
    **Authentication → Sign In / Providers → Google**, enable it, save.
 
@@ -225,14 +227,15 @@ together. Two ways to make the Apple button work:
   `supabase.auth.signInWithIdToken({ provider: 'apple', token })`.
   Best UX; do it before App Store submission if you can.
 
-If Apple isn't configured yet, tapping the button shows an honest
-"not enabled yet" message — but **don't ship Google without Apple on
-iOS**, or App Review will reject under 4.8. Either configure both, or
-ship email-only first.
+Until Apple is configured its button stays hidden automatically.
+But **don't ship Google/Facebook without Apple on iOS**, or App
+Review will reject under 4.8 — enable Apple when the paid developer
+account exists, before App Store submission. Testing in Expo Go /
+Android meanwhile is fine.
 
-## 8b. Facebook sign-in (free)
+## 8b. Facebook sign-in (free — needs Zakaria's Meta account, ~10 min)
 
-1. developers.facebook.com -> Create App (Consumer) -> add
+1. https://developers.facebook.com -> Create App (Consumer) -> add
    **Facebook Login** product.
 2. Facebook Login -> Settings -> Valid OAuth Redirect URI:
    `https://hhisihhnrrwzviuowmfg.supabase.co/auth/v1/callback`

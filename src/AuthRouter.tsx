@@ -7,9 +7,11 @@
  *   5. Forgot password -> verification page -> verify -> into the app
  *
  * Honest states: phone is collected as profile info (SMS verification
- * needs a paid provider — never faked); social providers that the
- * backend has not enabled yet show a calm "coming soon" notice with
- * official logos, never a raw error. Continue without signing is the
+ * needs a paid provider — never faked); Continue with Google / Apple /
+ * Facebook buttons render ONLY when that provider is enabled on the
+ * backend (checked live), so a disabled provider is never decor.
+ * Enabling a provider in the dashboard makes its button appear
+ * automatically — no app update. Continue without signing is the
  * full app, remembered, never a gate.
  */
 import React, { useEffect, useRef, useState } from 'react';
@@ -21,8 +23,8 @@ import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColors, useSettings } from './store';
 import { useAuth, type OAuthProvider } from './auth';
-import { Card, FadeIn, haptic, Icon, PressScale, PrimaryButton } from './ui';
-import { radius, space, type as typeScale } from './theme';
+import { arabicText, Card, FadeIn, Group, haptic, HeroGradient, Icon, IconTile, PressScale, PrimaryButton, Row, SecondaryButton } from './ui';
+import { BISMILLAH, radius, space, type as typeScale } from './theme';
 import { suggestEmailFix } from './emailHint';
 
 const LOGO = require('../assets/logo.png');
@@ -54,8 +56,8 @@ export function FacebookLogo({ size = 22 }: { size?: number }) {
 
 /** Labelled field with a focus ring and an inline, calm error line —
  *  validation lives under the field it belongs to, not in a banner. */
-function AuthField({ label, value, onChangeText, inputProps, trailing, fieldError }: {
-  label: string; value: string; onChangeText: (t: string) => void;
+function AuthField({ label, icon, value, onChangeText, inputProps, trailing, fieldError }: {
+  label: string; icon: string; value: string; onChangeText: (t: string) => void;
   inputProps: Partial<React.ComponentProps<typeof TextInput>>;
   trailing?: React.ReactNode; fieldError?: string;
 }) {
@@ -65,10 +67,11 @@ function AuthField({ label, value, onChangeText, inputProps, trailing, fieldErro
     <View style={{ marginBottom: space.lg }}>
       <Text style={[s.label, { color: colors.text }]}>{label}</Text>
       <View style={[s.inputWrap, {
-        backgroundColor: colors.surface,
+        backgroundColor: colors.surface2,
         borderColor: fieldError ? colors.danger : focused ? colors.primary : colors.border,
         borderWidth: focused || fieldError ? 1.5 : 1,
       }]}>
+        <IconTile icon={icon} size={34} />
         <TextInput
           value={value}
           onChangeText={onChangeText}
@@ -284,6 +287,7 @@ export function AuthRouter({ onDone, firstLaunch = false }: {
     return (
       <View key={label}>
         <AuthField label={label} value={value} fieldError={fieldError}
+          icon={label.startsWith('Email') ? 'envelope.fill' : label.startsWith('Phone') ? 'phone.fill' : 'lock.fill'}
           onChangeText={t => {
             onChange(t); setError(null);
             const key = label.startsWith('Email') ? 'email'
@@ -361,7 +365,7 @@ export function AuthRouter({ onDone, firstLaunch = false }: {
     <>
       {!auth.configured && (
         <View accessibilityLiveRegion="polite" style={[s.banner, { backgroundColor: colors.primarySoft, borderColor: colors.primary }]}>
-          <Icon name="person.crop.circle.badge.clock" size={17} color={colors.primary} />
+          <IconTile icon="person.crop.circle.badge.clock" size={34} />
           <Text style={[s.bannerText, { color: colors.text }]}>
             Sign-in is not available right now. ALQIRAA is complete
             without an account — continue without signing and everything works.
@@ -370,13 +374,13 @@ export function AuthRouter({ onDone, firstLaunch = false }: {
       )}
       {!!notice && !error && (
         <View accessibilityLiveRegion="polite" style={[s.banner, { backgroundColor: colors.primarySoft, borderColor: colors.primary }]}>
-          <Icon name="checkmark.circle.fill" size={17} color={colors.primary} />
+          <IconTile icon="checkmark.circle.fill" size={34} />
           <Text style={[s.bannerText, { color: colors.text }]}>{notice}</Text>
         </View>
       )}
       {!!error && (
         <View accessibilityLiveRegion="polite" style={[s.banner, { backgroundColor: colors.surface, borderColor: colors.danger }]}>
-          <Icon name="exclamationmark.circle.fill" size={17} color={colors.danger} />
+          <IconTile icon="exclamationmark.circle.fill" size={34} danger />
           <Text style={[s.bannerText, { color: colors.text }]}>{error}</Text>
         </View>
       )}
@@ -387,13 +391,19 @@ export function AuthRouter({ onDone, firstLaunch = false }: {
     <FadeIn delay={30}>
       <Pressable onPress={() => go('splash')} hitSlop={8}
         accessibilityRole="button" accessibilityLabel="Back"
-        style={({ pressed }) => [s.back, pressed && { opacity: 0.5 }]}>
-        <Icon name="chevron.left" size={16} color={colors.text} weight="bold" />
-        <Text style={{ color: colors.text, fontSize: 16, fontWeight: '600' }}>Back</Text>
+        style={({ pressed }) => [s.back, { backgroundColor: colors.surface, borderColor: colors.border }, pressed && { opacity: 0.5 }]}>
+        <Icon name="chevron.left" size={15} color={colors.primary} weight="bold" />
+        <Text style={{ color: colors.primary, fontSize: 15, fontWeight: '600' }}>Back</Text>
       </Pressable>
-      <Image source={LOGO} style={s.logoSmall} resizeMode="contain" accessibilityLabel="ALQIRAA logo" />
-      <Text style={[s.title, { color: colors.text }]}>{title}</Text>
-      <Text style={[s.sub, { color: colors.muted }]}>{sub}</Text>
+      <HeroGradient style={s.formHero}>
+        <View style={s.formHeroRow}>
+          <Image source={LOGO} style={s.logoSmall} resizeMode="contain" accessibilityLabel="ALQIRAA logo" />
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text accessibilityRole="header" style={[s.title, { color: colors.heroText }]}>{title}</Text>
+            <Text style={[s.formSub, { color: colors.heroMuted }]}>{sub}</Text>
+          </View>
+        </View>
+      </HeroGradient>
     </FadeIn>
   );
 
@@ -407,15 +417,18 @@ export function AuthRouter({ onDone, firstLaunch = false }: {
       }} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive">
         {step === 'splash' && (
           <FadeIn delay={30}>
-            <View style={s.splash}>
-              <Image source={LOGO} style={s.logo} resizeMode="contain" accessibilityLabel="ALQIRAA logo" />
-              <Text style={[s.appName, { color: colors.text }]}>ALQIRAA</Text>
-              <Text style={[s.sub, s.subCentred, { color: colors.muted }]}>
-                The complete Quran, hadith, prayer times and adhkar — free
-                forever, no ads, no paywall. An account only syncs your
-                library across devices.
-              </Text>
-            </View>
+            <HeroGradient style={s.splashHero}>
+              <View style={s.splash}>
+                <Text accessibilityLanguage="ar" style={[arabicText(22), s.bismillah, { color: colors.heroGold }]}>{BISMILLAH}</Text>
+                <Image source={LOGO} style={s.logo} resizeMode="contain" accessibilityLabel="ALQIRAA logo" />
+                <Text style={[s.appName, { color: colors.heroText }]}>ALQIRAA</Text>
+                <Text style={[s.sub, s.subCentred, { color: colors.heroMuted }]}>
+                  The complete Quran, hadith, prayer times and adhkar — free
+                  forever, no ads, no paywall. An account only syncs your
+                  library across devices.
+                </Text>
+              </View>
+            </HeroGradient>
             {banners}
             {auth.user ? (
               <>
@@ -428,21 +441,13 @@ export function AuthRouter({ onDone, firstLaunch = false }: {
               <>
                 <PrimaryButton label="Sign in" icon="person.crop.circle.fill" onPress={() => go('signin')} />
                 <View style={{ height: space.md }} />
-                <PressScale onPress={() => go('signup')} accessibilityLabel="Sign up"
-                  style={[s.providerBtn, { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.primary }]}>
-                  <Icon name="person.crop.circle.badge.plus" size={19} color={colors.primary} weight="semibold" />
-                  <Text style={{ color: colors.primary, fontSize: 16, fontWeight: '700' }}>Sign up</Text>
-                </PressScale>
-                <Pressable onPress={() => { haptic('selection'); finish('guest'); }}
-                  accessibilityRole="button" accessibilityLabel="Continue without signing"
-                  style={({ pressed }) => [s.textButton, pressed && { opacity: 0.5 }]}>
-                  <Text style={{ color: colors.text, fontSize: 16, fontWeight: '600' }}>
-                    Continue without signing
-                  </Text>
-                </Pressable>
-                <Text style={[s.hint, { color: colors.muted, textAlign: 'center' }]}>
-                  Everything in ALQIRAA works without an account. You can sign in later from your profile.
-                </Text>
+                <SecondaryButton label="Sign up" icon="person.crop.circle.badge.plus" onPress={() => go('signup')} />
+                <Group style={s.guestGroup}>
+                  <Row icon="person.crop.circle.fill" title="Continue without signing"
+                    subtitle="Everything in ALQIRAA works without an account. You can sign in later from your profile."
+                    onPress={() => finish('guest')} last />
+                </Group>
+                {socialButtons}
               </>
             )}
           </FadeIn>
@@ -550,7 +555,7 @@ export function AuthRouter({ onDone, firstLaunch = false }: {
               style={s.codeBoxes}>
               {Array.from({ length: 6 }).map((_, i) => (
                 <View key={i} style={[s.codeBox, {
-                  backgroundColor: colors.surface,
+                  backgroundColor: code[i] ? colors.primarySoft : colors.surface2,
                   borderColor: i === code.length ? colors.primary : colors.border,
                   borderWidth: i === code.length ? 2 : 1,
                 }]}>
@@ -600,7 +605,7 @@ export function AuthRouter({ onDone, firstLaunch = false }: {
         <FadeIn delay={140}>
           <Card style={s.privacy}>
             <View style={s.privacyRow}>
-              <Icon name="lock.shield.fill" size={20} color={colors.primary} weight="medium" />
+              <IconTile icon="lock.shield.fill" size={38} />
               <Text style={[s.privacyTitle, { color: colors.text }]}>Your data stays yours</Text>
             </View>
             <Text style={[s.privacyBody, { color: colors.muted }]}>
@@ -621,28 +626,35 @@ const s = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', gap: 6,
     marginTop: -space.sm, marginBottom: space.md, paddingVertical: 4,
   },
-  splash: { alignItems: 'center', marginTop: space.xxl, marginBottom: space.xxxl },
-  logo: { width: 184, height: 192, marginBottom: space.xl },
-  logoSmall: { width: 72, height: 75, marginBottom: space.lg },
+  splashHero: { marginTop: space.md, marginBottom: space.xxl },
+  splash: { alignItems: 'center', paddingVertical: space.sm },
+  bismillah: { textAlign: 'center', marginBottom: space.lg },
+  guestGroup: { marginTop: space.lg, marginHorizontal: 0 },
+  formHero: { marginBottom: space.xxl },
+  formHeroRow: { flexDirection: 'row', alignItems: 'center', gap: space.lg },
+  formSub: { ...typeScale.subhead, lineHeight: 21, marginTop: space.xs },
+  logo: { width: 136, height: 142, borderRadius: 30, marginBottom: space.lg, borderWidth: 1, borderColor: 'rgba(227,200,120,0.55)' },
+  logoSmall: { width: 62, height: 65, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(227,200,120,0.55)' },
   appName: { ...typeScale.largeTitle, letterSpacing: 1, textAlign: 'center' },
   title: { fontSize: 28, lineHeight: 34, fontWeight: '700', letterSpacing: -0.5 },
   sub: { ...typeScale.subhead, lineHeight: 22, marginTop: space.sm, marginBottom: space.xxl },
   subCentred: { textAlign: 'center', marginBottom: 0 },
   back: {
     flexDirection: 'row', alignItems: 'center', gap: 2,
-    minHeight: 44, alignSelf: 'flex-start', marginBottom: space.md,
+    minHeight: 40, alignSelf: 'flex-start', marginBottom: space.lg,
+    paddingHorizontal: space.md, borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth,
   },
   label: { ...typeScale.subhead, fontWeight: '600', marginBottom: space.sm },
   fieldError: { ...typeScale.footnote, marginTop: space.sm },
   inputWrap: {
     flexDirection: 'row', alignItems: 'center',
-    borderWidth: 1, borderRadius: radius.lg, paddingHorizontal: space.lg, minHeight: 54,
+    borderWidth: 1, borderRadius: radius.lg, paddingHorizontal: space.md, minHeight: 60, gap: space.md,
   },
   input: { flex: 1, fontSize: 17, letterSpacing: -0.1, paddingVertical: space.md },
   eye: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   hint: { ...typeScale.footnote, marginBottom: space.lg, marginTop: space.md },
   banner: {
-    flexDirection: 'row', gap: space.sm, alignItems: 'flex-start',
+    flexDirection: 'row', gap: space.md, alignItems: 'center',
     borderWidth: 1, borderRadius: radius.lg, padding: space.lg, marginBottom: space.lg,
   },
   bannerText: { fontSize: 14, lineHeight: 20, flex: 1 },
@@ -666,7 +678,7 @@ const s = StyleSheet.create({
   codeDigit: { fontSize: 28, fontWeight: '700', fontVariant: ['tabular-nums'] },
   codeHiddenInput: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, opacity: 0 },
   privacy: { marginTop: space.xxl },
-  privacyRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginBottom: space.sm },
+  privacyRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, marginBottom: space.md },
   privacyTitle: { fontSize: 16, fontWeight: '600', letterSpacing: -0.2 },
   privacyBody: { fontSize: 14, lineHeight: 20 },
 });

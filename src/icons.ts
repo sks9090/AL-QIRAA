@@ -111,6 +111,8 @@ export const ANDROID_SYMBOL: Record<string, AndroidSymbol> = {
   'lock.shield': 'shield',
   'lock.shield.fill': 'shield',
   'lock.rotation': 'lock_reset',
+  'lock.fill': 'lock',
+  'phone.fill': 'call',
   'eye': 'visibility',
   'eye.fill': 'visibility',
   'eye.slash.fill': 'visibility_off',

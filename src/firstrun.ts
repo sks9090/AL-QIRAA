@@ -281,6 +281,14 @@ export type WhatsNewRelease = {
  */
 export const WHATS_NEW_RELEASES: WhatsNewRelease[] = [
   {
+    version: '2.26.0',
+    title: "What's New",
+    intro: 'A warmer welcome.',
+    items: [
+      { icon: 'person.crop.circle.fill', title: 'Beautiful sign-in pages', body: 'Sign in, sign up and verification now match the rest of ALQIRAA \u2014 the emerald hero, your logo, colourful icons and grouped cards, in every app language. Continuing without an account is unchanged: the full app, free.' },
+    ],
+  },
+  {
     version: '2.25.0',
     title: "What's New",
     intro: 'Prayer names, in full.',
