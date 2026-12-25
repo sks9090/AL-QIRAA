@@ -35,7 +35,7 @@ Every feature is available to every user, signed in or not. Optional accounts
 exist only so your bookmarks, streak and settings can follow you between
 devices — never as a gate.
 
-> Built by **Zakaria** under **Wiley**, for the ummah.
+> Built by **Zakaria**, for the ummah.
 
 ---
 
@@ -151,7 +151,7 @@ tracking, and respectful, accurate Islamic content with sources.
 ## 📄 Licence
 
 Released under the [MIT Licence](./LICENSE) — free to use, copy, modify and
-share. Copyright © 2026 Zakaria (Wiley).
+share. Copyright © 2026 Zakaria.
 
 Quranic text, translations, hadith and recitation remain the property of
 their respective sources and are credited in-app.
@@ -160,7 +160,7 @@ their respective sources and are credited in-app.
 
 <div align="center">
 
-**ALQIRAA** · Provided by **Wiley** · Made by **Zakaria**
+**ALQIRAA** · Made by **Zakaria**
 
 *Free for the ummah, forever. May it be a sadaqah jariyah for everyone who
 builds, shares and reads with it.* 🤲
