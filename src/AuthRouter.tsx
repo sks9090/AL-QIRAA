@@ -23,6 +23,7 @@ import { useColors, useSettings } from './store';
 import { useAuth, type OAuthProvider } from './auth';
 import { Card, FadeIn, haptic, Icon, PressScale, PrimaryButton } from './ui';
 import { radius, space, type as typeScale } from './theme';
+import { suggestEmailFix } from './emailHint';
 
 const LOGO = require('../assets/logo.png');
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -274,16 +275,36 @@ export function AuthRouter({ onDone, firstLaunch = false }: {
     props: Partial<React.ComponentProps<typeof TextInput>> = {},
     trailing?: React.ReactNode,
     fieldError?: string,
-  ) => (
-    <AuthField key={label} label={label} value={value} fieldError={fieldError}
-      onChangeText={t => {
-        onChange(t); setError(null);
-        const key = label.startsWith('Email') ? 'email'
-          : label.startsWith('Phone') ? 'phone' : 'password';
-        setFieldErrors(f => ({ ...f, [key]: undefined }));
-      }}
-      inputProps={props} trailing={trailing} />
-  );
+  ) => {
+    // A mistyped domain is the top cause of "the code never
+    // arrived" — offer the likely fix, never apply it silently.
+    const fix = label.startsWith('Email') ? suggestEmailFix(value) : null;
+    return (
+      <View key={label}>
+        <AuthField label={label} value={value} fieldError={fieldError}
+          onChangeText={t => {
+            onChange(t); setError(null);
+            const key = label.startsWith('Email') ? 'email'
+              : label.startsWith('Phone') ? 'phone' : 'password';
+            setFieldErrors(f => ({ ...f, [key]: undefined }));
+          }}
+          inputProps={props} trailing={trailing} />
+        {!!fix && (
+          <Pressable onPress={() => { haptic('selection'); onChange(fix); }}
+            accessibilityRole="button"
+            accessibilityLabel={`Use ${fix} instead`}
+            hitSlop={8}
+            style={({ pressed }) => [s.emailFix, pressed && { opacity: 0.6 }]}>
+            <Icon name="envelope.badge.fill" size={15} color={colors.primary} weight="semibold" />
+            <Text maxFontSizeMultiplier={1.5} style={{ color: colors.muted, fontSize: 14 }}>
+              Did you mean{' '}
+              <Text style={{ color: colors.primary, fontWeight: '700' }}>{fix}</Text>?
+            </Text>
+          </Pressable>
+        )}
+      </View>
+    );
+  };
 
   const passwordField = (label = 'Password') => input(label, password, setPassword, {
     ref: passwordRef,
@@ -594,6 +615,10 @@ export function AuthRouter({ onDone, firstLaunch = false }: {
 }
 
 const s = StyleSheet.create({
+  emailFix: {
+    flexDirection: 'row', alignItems: 'center', gap: 6,
+    marginTop: -space.sm, marginBottom: space.md, paddingVertical: 4,
+  },
   splash: { alignItems: 'center', marginTop: space.xxl, marginBottom: space.xxxl },
   logo: { width: 184, height: 192, marginBottom: space.xl },
   logoSmall: { width: 72, height: 75, marginBottom: space.lg },

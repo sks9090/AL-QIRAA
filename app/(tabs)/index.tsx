@@ -441,6 +441,8 @@ export default function Home() {
           onPress={() => lastRead ? router.push(`/surah/${lastRead.surah}?ayah=${lastRead.ayah}`) : router.push('/surah/1')} />
         <Row icon="hands.sparkles.fill" title="Adhkar" subtitle="Morning, evening and daily duas"
           onPress={() => router.push('/adhkar')} />
+        <Row icon="graduationcap.fill" title="Hifz" subtitle="Memorise a little every day, revise on time"
+          onPress={() => router.push('/hifz')} />
         <Row icon="text.bubble.fill" title="Ask ALQIRAA" subtitle="Answers from the Quran, hadith and duas"
           onPress={() => router.push('/ask')} />
         <Row icon="bell.badge.fill" title="My reminders" subtitle="By clock or by prayer — yours to set" last

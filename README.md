@@ -58,15 +58,18 @@ devices — never as a gate.
 | 🔍 **Powerful Search** | Search the translation *and* the Arabic text (offline, diacritic-insensitive), jump straight to a reference like `2:255` or a mushaf page like `page 293`. Spelling does not need to be exact: type a surah or reciter how it sounds (`kaf`, `yasin`, `mishari`) and forgiving fuzzy search finds it — even badly misspelled, the closest matches appear with “Did you mean…?” instead of an empty screen — hadith and 99 Names search forgive typos too. |
 | 🕋 **Prayer Times & Qibla** | Times calculated on-device for your saved place worldwide — its own timezone and DST, auto-suggested regional method (23 calculation methods, Hanafi/Standard Asr) — live countdown to the next prayer, gentle reminders, and a beautifully themed qibla compass with true-north heading, declination correction, tilt compensation and calibration guidance. |
 | 📜 **Hadith Library** | Bukhari, Muslim, Abu Dawud, Tirmidhi, Nasa'i, Ibn Majah, Muwatta Malik, 40 Nawawi and 40 Qudsi — Arabic + English, searchable, with gradings where the source provides them. |
-| 🤲 **Adhkar & Duas** | Morning and evening remembrances and daily duas with Arabic, transliteration, translation, sources and smooth tap counters — plus a standalone tasbih. |
+| 🤲 **Adhkar & Duas** | **16 occasions** — morning, evening, after prayer, sleep, travel, distress, illness, family & children, work & provision, gratitude and more — Arabic, transliteration, translation and sources with smooth tap counters, a standalone tasbih, and search by need (“debt”, “parents”, “anxiety”). |
 | 📿 **Habit Tracking** | Daily reading goal, honest streaks, khatmah progress, and a prayer & fasting tracker with qada counting — designed with mercy, never guilt. |
-| ⬇️ **Offline First** | Download surahs (text + audio) and keep reading and listening without a connection. Calm, honest offline states — never a raw error. |
-| 👤 **Optional Accounts** | Sign in to sync bookmarks, notes, highlights and settings across devices. Edit your profile and photo. Or continue as a guest with the full app. |
+| ⬇️ **Offline Packs** | One tap saves a whole set — **Juz Amma, Daily essentials, Before sleep, Ramadan nights, Traveller** — text plus recitation together, resuming whatever is already saved. Per-surah downloads too. Calm, honest offline states — never a raw error. |
+| 🎓 **Hifz Memorisation** | A daily portion at your pace (3, 5 or 10 ayahs — Juz Amma first or from Al-Faatiha) with spaced revision returning after 1, 3, 7, 14 and 30 days, streaks and a finish-date at your pace. |
+| 🖼️ **Share Ayah Cards** | Tap any ayah → Share card: Emerald, Midnight or Ivory designs with Arabic, translation and reference, ready to pass on. |
+| 📱 **Widgets & Watch** | Next-prayer Home Screen and Lock Screen widgets, Live Activity countdown and a watch-ready timeline — built and syncing, appearing in the installed store build (Expo Go cannot host widgets). |
+| 👤 **Optional Accounts** | Sign in to sync bookmarks, notes, highlights and settings across devices. Email codes auto-verify on the sixth digit, and a mistyped domain (gmial.com) is caught with a gentle one-tap fix before the code goes astray. Edit your profile and photo — or continue as a guest with the full app. |
 | 🌗 **Beautiful by Design** | Native iOS/Android tab bars and back buttons, light & dark themes built from the ALQIRAA green, Scheherazade New Arabic type, Dynamic Type and VoiceOver support. |
 | 🔒 **Private by Default** | No ads, no analytics, no tracking. Precise location never leaves your phone; prayer times are calculated on-device. |
 
 Also included: 99 Names of Allah, Hijri calendar, Friday Jumu'ah & Surah
-Al-Kahf, notes & highlights, memorisation (hifz) mode with repeat and
+Al-Kahf, notes & highlights, reader hifz mode with repeat and
 hide/reveal, verse & hadith of the day, and a first-run experience that
 explains every permission before asking.
 

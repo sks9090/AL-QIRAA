@@ -438,6 +438,9 @@ export default function More() {
         <SectionHeader grouped title="Library" />
         <Group>
           <Row icon="hands.sparkles.fill" title="Adhkar" subtitle="Morning, evening and daily duas with counters" onPress={() => router.push('/adhkar')} />
+          <Row icon="graduationcap.fill" title="Hifz memorisation"
+            subtitle="Daily portion and spaced revision, at your pace"
+            onPress={() => router.push('/hifz')} />
           {bookmarks.length === 0 ? (
             <Row icon="bookmark.fill" title="No bookmarks yet" last
               subtitle="Tap any ayah while reading and choose Bookmark." />
@@ -720,6 +723,9 @@ export default function More() {
           <Row icon="bell.badge.fill" title="My reminders"
             subtitle="Your own reminders — by clock or by prayer"
             onPress={() => router.push('/reminders')} />
+          <Row icon="app.badge" title="Widgets & watch"
+            subtitle="Next prayer on your Home and Lock Screen"
+            onPress={() => router.push('/widgets')} />
           <Row icon="speaker.wave.2.fill" title="Adhan"
             subtitle="Voice, Fajr voice, volume and each prayer"
             value={settings.adhanEnabled ? 'On' : 'Off'}

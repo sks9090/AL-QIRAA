@@ -281,6 +281,19 @@ export type WhatsNewRelease = {
  */
 export const WHATS_NEW_RELEASES: WhatsNewRelease[] = [
   {
+    version: '2.19.0',
+    title: "What's New",
+    intro: 'Memorise, download, share — and a more beautiful app.',
+    items: [
+      { icon: 'graduationcap.fill', title: 'Hifz memorisation plan', body: 'A daily portion at your pace — Juz Amma first or from Al-Faatiha — with revision that returns after 1, 3, 7, 14 and 30 days so nothing you memorise goes stale. Find it on Home and in More.' },
+      { icon: 'arrow.down.circle.fill', title: 'Offline packs', body: 'Juz Amma, Daily essentials, Before sleep, Ramadan nights and Traveller — one tap in Downloads saves text and recitation together, ready for flights and quiet masjids.' },
+      { icon: 'hands.sparkles.fill', title: 'A bigger dua library', body: 'Family & children, Work & provision and Gratitude join the library — 16 occasions in all — and you can now search every dua by need: try “debt” or “parents”.' },
+      { icon: 'square.and.arrow.up', title: 'Share ayah cards', body: 'Tap any ayah, choose Share card, pick Emerald, Midnight or Ivory, and pass the ayah on beautifully.' },
+      { icon: 'app.badge', title: 'Widgets & watch, ready', body: 'Next-prayer Home and Lock Screen widgets, Live Activity and watch timeline are built and syncing — they appear in the installed store version. More → Widgets & watch explains it all honestly.' },
+      { icon: 'envelope.badge.fill', title: 'Sign-in that catches typos', body: 'Type gmial.com and ALQIRAA gently offers the fix before the code goes to the wrong inbox. Codes still auto-verify the moment the sixth digit lands.' },
+    ],
+  },
+  {
     version: '2.18.0',
     title: "What's New",
     intro: 'Faster everywhere, on iPhone and Android.',

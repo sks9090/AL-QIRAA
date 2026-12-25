@@ -544,10 +544,13 @@ export const SectionHeader = memo(function SectionHeader({ title, action, onActi
   const colors = useColors();
   return (
     <View style={grouped ? s.groupedHeader : s.sectionHeader}>
-      <Text accessibilityRole="header" maxFontSizeMultiplier={1.5}
-        style={grouped
-          ? [s.groupedTitle, { color: colors.muted }]
-          : [s.sectionTitle, { color: colors.text }]}>{grouped ? title.toUpperCase() : title}</Text>
+      <View style={s.sectionTitleWrap}>
+        {!grouped && <View style={[s.sectionAccent, { backgroundColor: colors.gold }]} />}
+        <Text accessibilityRole="header" maxFontSizeMultiplier={1.5}
+          style={grouped
+            ? [s.groupedTitle, { color: colors.muted }]
+            : [s.sectionTitle, { color: colors.text }]}>{grouped ? title.toUpperCase() : title}</Text>
+      </View>
       {!!action && (
         <Pressable onPress={() => { haptic('selection'); onAction?.(); }}
           accessibilityRole="button" accessibilityLabel={`${action}, ${title}`}
@@ -1242,10 +1245,14 @@ const s = StyleSheet.create({
     paddingHorizontal: space.lg, minHeight: 44, alignSelf: 'flex-start',
   },
   sectionHeader: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline',
+    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
     paddingHorizontal: space.gutter, marginTop: space.xxxl, marginBottom: space.md,
   },
   sectionTitle: { fontSize: 20, lineHeight: 25, fontWeight: '700', letterSpacing: -0.35 },
+  // A short brass rule before content headings — the house mark,
+  // tying every screen to the logo's gold without decoration creep.
+  sectionTitleWrap: { flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 1 },
+  sectionAccent: { width: 4, height: 20, borderRadius: 2 },
   groupedHeader: {
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline',
     paddingHorizontal: space.gutter + 2, marginTop: 28, marginBottom: 8,

@@ -163,6 +163,10 @@ export const ANDROID_SYMBOL: Record<string, AndroidSymbol> = {
   'arrow.up.circle.fill': 'arrow_circle_up',
   'questionmark.circle.fill': 'help',
   'star.fill': 'star',
+  'graduationcap.fill': 'school',
+  'briefcase.fill': 'work',
+  'gift.fill': 'redeem',
+  'brain.fill': 'psychology',
 };
 
 /** Material name for an SF name; never undefined, so never blank. */

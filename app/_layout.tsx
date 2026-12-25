@@ -113,6 +113,9 @@ function RootStack() {
         <Stack.Screen name="reminders" options={{ title: 'My Reminders' }} />
         <Stack.Screen name="adhan" options={{ title: 'Adhan' }} />
         <Stack.Screen name="practice" options={{ title: 'Practise' }} />
+        <Stack.Screen name="hifz" options={{ title: 'Hifz' }} />
+        <Stack.Screen name="share-card" options={{ title: 'Share Ayah' }} />
+        <Stack.Screen name="widgets" options={{ title: 'Widgets & Watch' }} />
         <Stack.Screen name="reciters" options={{ title: 'Reciters' }} />
         <Stack.Screen name="legal" options={{ title: 'Legal' }} />
         <Stack.Screen name="whats-new" options={{ title: "What's New" }} />

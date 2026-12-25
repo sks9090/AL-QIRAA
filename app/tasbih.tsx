@@ -192,22 +192,25 @@ export default function Tasbih() {
             accessibilityValue={{ min: 0, max: target, now: Math.min(count, target),
               text: complete ? `Round complete, ${count} of ${target}` : `${count} of ${target}` }}
             accessibilityHint={complete ? 'Double tap to start the next round' : 'Double tap to count one'}
-            android_ripple={{ color: colors.primarySoft, borderless: false }}
             style={({ pressed }) => [s.circle, {
               width: size - stroke * 2 - 8, height: size - stroke * 2 - 8,
               borderRadius: radius.pill,
-              backgroundColor: complete ? colors.primarySoft : colors.surface,
+              // Background-only press feedback: fading the whole
+              // circle ghosted the count digits on every tap.
+              backgroundColor: pressed ? colors.primarySoft
+                : complete ? colors.primarySoft : colors.surface,
               borderColor: complete ? colors.primary : colors.border,
-              opacity: pressed ? 0.85 : 1,
             }]}>
             <Text accessibilityLanguage="ar" maxFontSizeMultiplier={1.2} numberOfLines={1}
               style={[arabicText(32), s.arabic, { color: colors.goldLight }]}>
               {PHRASES[phrase].arabic}
             </Text>
-            <Text maxFontSizeMultiplier={1.15}
-              style={[s.count, { color: complete ? colors.primary : colors.text }]}>
-              {count}
-            </Text>
+            <View style={s.countBox}>
+              <Text maxFontSizeMultiplier={1.15} numberOfLines={1}
+                style={[s.count, { color: complete ? colors.primary : colors.text }]}>
+                {count}
+              </Text>
+            </View>
             <Text style={[s.meta, { color: colors.muted }]}>
               {complete ? 'Round complete — mashaAllah' : `of ${target}`}
             </Text>
@@ -332,9 +335,16 @@ const s = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center', padding: space.xxl,
   },
   arabic: { textAlign: 'center', lineHeight: 54 },
+  // Fixed box + tabular numerals: the count swaps cleanly in
+  // place — no layout shift, no overlap, no flicker, 0→1→2→33.
+  countBox: {
+    width: 200, height: 92, alignItems: 'center', justifyContent: 'center',
+  },
   count: {
-    fontSize: 80, fontWeight: '300', lineHeight: 88, minWidth: 180,
-    textAlign: 'center', letterSpacing: 0, fontVariant: ['tabular-nums'],
+    fontSize: 80, fontWeight: '300', lineHeight: 88,
+    textAlign: 'center', textAlignVertical: 'center',
+    includeFontPadding: false,
+    letterSpacing: 0, fontVariant: ['tabular-nums'],
   },
   meta: { ...type.subhead, fontVariant: ['tabular-nums'] },
   roundsPill: {

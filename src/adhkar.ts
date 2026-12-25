@@ -636,7 +636,152 @@ export const ADHKAR_CATEGORIES: AdhkarCategory[] = [
       },
     ],
   },
+  {
+    id: 'family', title: 'Family & children', subtitle: 'For parents, spouse and little ones',
+    icon: 'person.2.fill',
+    items: [
+      {
+        title: 'For parents',
+        arabic: 'رَّبِّ ارْحَمْهُمَا كَمَا رَبَّيَانِي صَغِيرًا',
+        transliteration: 'Rabbir-hamhuma kama rabbayani saghira.',
+        translation: 'My Lord, have mercy on them as they raised me when I was small.',
+        count: 1, source: 'Quran 17:24',
+      },
+      {
+        title: 'Coolness of our eyes',
+        arabic: 'رَبَّنَا هَبْ لَنَا مِنْ أَزْوَاجِنَا وَذُرِّيَّاتِنَا قُرَّةَ أَعْيُنٍ وَاجْعَلْنَا لِلْمُتَّقِينَ إِمَامًا',
+        transliteration: 'Rabbana hab lana min azwajina wa dhurriyyatina qurrata a-yunin waj-alna lil-muttaqina imama.',
+        translation: 'Our Lord, grant us from our spouses and offspring comfort to our eyes, and make us leaders of the righteous.',
+        count: 1, source: 'Quran 25:74',
+      },
+      {
+        title: 'Righteous offspring',
+        arabic: 'رَبِّ هَبْ لِي مِن لَّدُنكَ ذُرِّيَّةً طَيِّبَةً ۖ إِنَّكَ سَمِيعُ الدُّعَاءِ',
+        transliteration: 'Rabbi hab li min ladunka dhurriyyatan tayyibah, innaka Sami-ud-du-a.',
+        translation: 'My Lord, grant me from Yourself a good offspring. Indeed, You are the Hearer of supplication.',
+        count: 1, source: 'Quran 3:38',
+      },
+      {
+        title: 'Keep us and our children in prayer',
+        arabic: 'رَبِّ اجْعَلْنِي مُقِيمَ الصَّلَاةِ وَمِن ذُرِّيَّتِي ۚ رَبَّنَا وَتَقَبَّلْ دُعَاءِ',
+        transliteration: 'Rabbij-alni muqimas-salati wa min dhurriyyati, Rabbana wa taqabbal du-a.',
+        translation: 'My Lord, make me an establisher of prayer, and many from my descendants. Our Lord, accept my supplication.',
+        count: 1, source: 'Quran 14:40',
+      },
+      {
+        title: 'Forgive me and my parents',
+        arabic: 'رَبَّنَا اغْفِرْ لِي وَلِوَالِدَيَّ وَلِلْمُؤْمِنِينَ يَوْمَ يَقُومُ الْحِسَابُ',
+        transliteration: 'Rabbanagh-fir li wa liwalidayya wa lil-mu-minina yawma yaqumul-hisab.',
+        translation: 'Our Lord, forgive me and my parents and the believers on the Day the account is established.',
+        count: 1, source: 'Quran 14:41',
+      },
+      {
+        title: 'Protection for children',
+        arabic: 'أُعِيذُكُمَا بِكَلِمَاتِ اللَّهِ التَّامَّةِ مِنْ كُلِّ شَيْطَانٍ وَهَامَّةٍ، وَمِنْ كُلِّ عَيْنٍ لَامَّةٍ',
+        transliteration: 'U-idhukuma bi-kalimatillahit-tammati min kulli shaytanin wa hammah, wa min kulli aynin lammah.',
+        translation: 'I seek protection for you both in the perfect words of Allah from every devil and poisonous creature, and from every harmful eye. (The Prophet ﷺ would say this for Al-Hasan and Al-Husayn.)',
+        count: 1, source: 'Al-Bukhari',
+      },
+    ],
+  },
+  {
+    id: 'provision', title: 'Work & provision', subtitle: 'Halal rizq, debts and honest effort',
+    icon: 'briefcase.fill',
+    items: [
+      {
+        title: 'Enough of what You made halal',
+        arabic: 'اللَّهُمَّ اكْفِنِي بِحَلَالِكَ عَنْ حَرَامِكَ، وَأَغْنِنِي بِفَضْلِكَ عَمَّنْ سِوَاكَ',
+        transliteration: 'Allahummak-fini bi-halalika an haramik, wa aghnini bi-fadlika amman siwak.',
+        translation: 'O Allah, suffice me with what You have made halal over what You have made haram, and enrich me by Your bounty over all besides You.',
+        count: 1, source: 'At-Tirmidhi',
+      },
+      {
+        title: 'Beneficial knowledge and good provision',
+        arabic: 'اللَّهُمَّ إِنِّي أَسْأَلُكَ عِلْمًا نَافِعًا، وَرِزْقًا طَيِّبًا، وَعَمَلًا مُتَقَبَّلًا',
+        transliteration: 'Allahumma inni as-aluka ilman nafi-an, wa rizqan tayyiban, wa amalan mutaqabbala.',
+        translation: 'O Allah, I ask You for beneficial knowledge, good provision, and deeds that are accepted.',
+        count: 1, source: 'Ibn Majah',
+      },
+      {
+        title: 'Blessing in the early morning',
+        arabic: 'اللَّهُمَّ بَارِكْ لِأُمَّتِي فِي بُكُورِهَا',
+        transliteration: 'Allahumma barik li-ummati fi bukuriha.',
+        translation: 'O Allah, bless my ummah in its early mornings.',
+        count: 1, source: 'Abu Dawud, At-Tirmidhi, Ibn Majah',
+      },
+      {
+        title: 'Against anxiety, laziness and debt',
+        arabic: 'اللَّهُمَّ إِنِّي أَعُوذُ بِكَ مِنَ الْهَمِّ وَالْحَزَنِ، وَالْعَجْزِ وَالْكَسَلِ، وَالْبُخْلِ وَالْجُبْنِ، وَضَلَعِ الدَّيْنِ وَغَلَبَةِ الرِّجَالِ',
+        transliteration: 'Allahumma inni a-udhu bika minal-hammi wal-hazan, wal-ajzi wal-kasal, wal-bukhli wal-jubn, wa dala-id-dayni wa ghalabatir-rijal.',
+        translation: 'O Allah, I seek refuge in You from anxiety and sorrow, weakness and laziness, miserliness and cowardice, the burden of debt and being overpowered by men.',
+        count: 1, source: 'Al-Bukhari',
+      },
+      {
+        title: 'Ease in every matter',
+        arabic: 'اللَّهُمَّ لَا سَهْلَ إِلَّا مَا جَعَلْتَهُ سَهْلًا، وَأَنْتَ تَجْعَلُ الْحَزْنَ إِذَا شِئْتَ سَهْلًا',
+        transliteration: 'Allahumma la sahla illa ma ja-altahu sahla, wa Anta taj-alul-hazna idha shi-ta sahla.',
+        translation: 'O Allah, there is no ease except what You make easy, and You make the difficult easy if You wish.',
+        count: 1, source: 'Ibn Hibban',
+      },
+      {
+        title: 'Good of this world and the next',
+        arabic: 'رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الْآخِرَةِ حَسَنَةً وَقِنَا عَذَابَ النَّارِ',
+        transliteration: 'Rabbana atina fid-dunya hasanatan wa fil-akhirati hasanatan wa qina adhaban-nar.',
+        translation: 'Our Lord, give us good in this world and good in the Hereafter, and shield us from the punishment of the Fire.',
+        count: 1, source: 'Quran 2:201',
+      },
+    ],
+  },
+  {
+    id: 'gratitude', title: 'Gratitude', subtitle: 'Thanking Allah for every blessing',
+    icon: 'gift.fill',
+    items: [
+      {
+        title: 'All praise, always',
+        arabic: 'الْحَمْدُ لِلَّهِ الَّذِي بِنِعْمَتِهِ تَتِمُّ الصَّالِحَاتُ',
+        transliteration: 'Alhamdu lillahil-ladhi bi-ni-matihi tatimmus-salihat.',
+        translation: 'All praise is for Allah, by whose blessing good deeds are completed.',
+        count: 1, source: 'Ibn Majah',
+      },
+      {
+        title: 'Help me to thank You',
+        arabic: 'اللَّهُمَّ أَعِنِّي عَلَى ذِكْرِكَ وَشُكْرِكَ وَحُسْنِ عِبَادَتِكَ',
+        transliteration: 'Allahumma a-inni ala dhikrika wa shukrika wa husni ibadatik.',
+        translation: 'O Allah, help me to remember You, thank You, and worship You excellently.',
+        count: 1, source: 'Abu Dawud, An-Nasa’i',
+      },
+      {
+        title: 'Praise for food and drink',
+        arabic: 'الْحَمْدُ لِلَّهِ الَّذِي أَطْعَمَنِي هَذَا وَرَزَقَنِيهِ مِنْ غَيْرِ حَوْلٍ مِنِّي وَلَا قُوَّةٍ',
+        transliteration: 'Alhamdu lillahil-ladhi at-amani hadha wa razaqanihi min ghayri hawlin minni wa la quwwah.',
+        translation: 'All praise is for Allah who fed me this and provided it for me, with no power or strength from myself.',
+        count: 1, source: 'Abu Dawud, At-Tirmidhi, Ibn Majah',
+      },
+      {
+        title: 'Contentment with what Allah gave',
+        arabic: 'اللَّهُمَّ قَنِّعْنِي بِمَا رَزَقْتَنِي، وَبَارِكْ لِي فِيهِ، وَاخْلُفْ عَلَيَّ كُلَّ غَائِبَةٍ لِي بِخَيْرٍ',
+        transliteration: 'Allahumma qanni-ni bima razaqtani, wa barik li fih, wakhluf alayya kulla gha-ibatin li bi-khayr.',
+        translation: 'O Allah, make me content with what You have provided me, bless it for me, and replace every loss of mine with good.',
+        count: 1, source: 'Al-Hakim',
+      },
+      {
+        title: 'Two blessings people waste',
+        arabic: 'اللَّهُمَّ إِنِّي أَسْأَلُكَ الْعَفْوَ وَالْعَافِيَةَ فِي الدِّينِ وَالدُّنْيَا وَالْأَهْلِ وَالْمَالِ',
+        transliteration: 'Allahumma inni as-alukal-afwa wal-afiyata fid-dini wad-dunya wal-ahli wal-mal.',
+        translation: 'O Allah, I ask You for pardon and well-being in my religion, my world, my family and my wealth.',
+        count: 1, source: 'Abu Dawud, Ibn Majah',
+      },
+      {
+        title: 'Glory and praise, a hundred times',
+        arabic: 'سُبْحَانَ اللَّهِ وَبِحَمْدِهِ',
+        transliteration: 'Subhanallahi wa bihamdihi.',
+        translation: 'Glory is to Allah and praise is to Him.',
+        count: 100, source: 'Al-Bukhari, Muslim',
+      },
+    ],
+  },
 ];
+
 
 const byId = (id: string): Dhikr[] =>
   ADHKAR_CATEGORIES.find(c => c.id === id)?.items ?? [];

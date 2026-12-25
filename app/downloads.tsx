@@ -16,9 +16,11 @@ import {
   Library, loadLibrary, subscribeLibrary,
 } from '../src/notes';
 import { RECITERS, TRANSLATIONS, findReciter, useTheme, useSettings } from '../src/store';
+import { OFFLINE_PACKS, OfflinePack, packProgress } from '../src/offlinePacks';
+import { BUNDLED_SURAHS } from '../src/surahMeta';
 import {
   AnimatedProgress, arabicText, Chip, EmptyState, haptic, Icon,
-  PressScale, PrimaryButton, ScreenSub, SearchField, SectionHeader,
+  IconTile, PressScale, PrimaryButton, ScreenSub, SearchField, SectionHeader,
   Segmented, SkeletonRows, type ThemeColors,
 } from '../src/ui';
 import { radius, space, type as typeScale } from '../src/theme';
@@ -269,6 +271,46 @@ export default function Downloads() {
     }
   }, [runJob, translation, reciter]);
 
+
+  /* ---------------- offline packs ---------------- */
+  const ayahCounts = useMemo(
+    () => Object.fromEntries(BUNDLED_SURAHS.map(s => [s.number, s.numberOfAyahs])),
+    []);
+  const packJob = useCallback((pack: OfflinePack) => {
+    const names = new Map(BUNDLED_SURAHS.map(s => [s.number, s.englishName]));
+    runJob(`Downloading ${pack.title}`, async (signal, report) => {
+      // Units are surahs; text then audio per surah, skipping
+      // whatever is already saved so re-running a pack resumes.
+      let bytes = 0; let failed = 0;
+      for (let i = 0; i < pack.surahs.length; i++) {
+        if (signal.aborted) break;
+        const n = pack.surahs[i];
+        report(i, pack.surahs.length, bytes, names.get(n));
+        try {
+          if (!listTextDownloads(translation).has(n)) {
+            bytes += await downloadSurahText(n, translation, signal);
+          }
+          const existing = listAudioDownloads(reciter).get(n);
+          if (!existing || existing.files < (ayahCounts[n] ?? 0)) {
+            const res = await downloadSurahAudio(n, reciter, translation,
+              p => report(i, pack.surahs.length, bytes + p.bytes, names.get(n)), signal);
+            bytes += res.bytes;
+            if (res.failed) failed++;
+          } else {
+            bytes += existing.bytes;
+          }
+        } catch {
+          if (signal.aborted) break;
+          failed++;
+        }
+        report(i + 1, pack.surahs.length, bytes, names.get(n));
+      }
+      return failed
+        ? `${pack.title} saved with ${failed} surahs incomplete — run the pack again to resume just those.`
+        : `${pack.title} is on this phone — text and recitation, ready offline.`;
+    });
+  }, [ayahCounts, reciter, runJob, translation]);
+
   const confirmDelete = useCallback((title: string, body: string, onDelete: () => void) => {
     Alert.alert(title, body, [
       { text: 'Cancel', style: 'cancel' },
@@ -470,6 +512,53 @@ export default function Downloads() {
                   Anything downloaded opens with no connection — plane, masjid
                   basement, anywhere.
                 </Text>
+              </View>
+
+
+              <SectionTitle title="Offline packs" />
+              <Text style={[styles.help, { color: colors.muted }]}>
+                One tap saves a whole set — text plus {findReciter(reciter)?.label ?? 'recitation'} audio.
+                Already-saved surahs are skipped, so a pack also resumes itself.
+              </Text>
+              <View style={{ gap: space.sm }}>
+                {OFFLINE_PACKS.map(pack => {
+                  const prog = packProgress(pack, textMap, audioMap, ayahCounts);
+                  const estAyahs = pack.surahs.reduce((a, n) => a + (ayahCounts[n] ?? 0), 0);
+                  return (
+                    <View key={pack.id} style={[styles.packCard,
+                      { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                      <IconTile icon={pack.icon} size={44} />
+                      <View style={{ flex: 1, minWidth: 0 }}>
+                        <Text maxFontSizeMultiplier={1.5} numberOfLines={1}
+                          style={[styles.cardTitle, { color: colors.text }]}>{pack.title}</Text>
+                        <Text maxFontSizeMultiplier={1.6} numberOfLines={2}
+                          style={{ color: colors.muted, fontSize: 13, lineHeight: 18, marginTop: 2 }}>
+                          {pack.subtitle}
+                        </Text>
+                        <Text maxFontSizeMultiplier={1.6}
+                          style={{ color: prog.complete ? colors.primary : colors.muted,
+                            fontSize: 12, fontWeight: '600', marginTop: 4, fontVariant: ['tabular-nums'] }}>
+                          {prog.complete
+                            ? 'Saved on this phone — ready offline'
+                            : `${pack.surahs.length} surahs · audio ≈ ${formatBytes(EST_AUDIO_PER_AYAH_BYTES * estAyahs)} · text ${prog.textDone}/${prog.total} · audio ${prog.audioDone}/${prog.total}`}
+                        </Text>
+                      </View>
+                      <PressScale disabled={!!job} onPress={() => packJob(pack)} haptic="selection"
+                        accessibilityLabel={prog.complete
+                          ? `Re-check ${pack.title} offline pack`
+                          : `Download ${pack.title} offline pack`}
+                        style={[styles.miniBtn,
+                          { backgroundColor: prog.complete ? colors.primarySoft : colors.primary }]}>
+                        <Icon name={prog.complete ? 'checkmark' : 'arrow.down.circle.fill'} size={15}
+                          color={prog.complete ? colors.primary : colors.onPrimary} weight="semibold" />
+                        <Text style={[styles.miniBtnText,
+                          { color: prog.complete ? colors.primary : colors.onPrimary }]}>
+                          {prog.complete ? 'Saved' : 'Get'}
+                        </Text>
+                      </PressScale>
+                    </View>
+                  );
+                })}
               </View>
 
               <SectionTitle title="Quran text" />
@@ -717,6 +806,10 @@ const styles = StyleSheet.create({
   noteCard: {
     borderRadius: radius.card, borderWidth: StyleSheet.hairlineWidth,
     padding: space.lg, marginBottom: space.md,
+  },
+  packCard: {
+    flexDirection: 'row', alignItems: 'center', gap: space.md,
+    borderRadius: radius.card, borderWidth: StyleSheet.hairlineWidth, padding: space.lg,
   },
   versePill: { borderRadius: radius.pill, paddingHorizontal: space.md, paddingVertical: space.xs },
   verseKey: { fontSize: 13, fontWeight: '700', fontVariant: ['tabular-nums'] },

@@ -7,7 +7,7 @@ import { ADHKAR_CATEGORIES, AdhkarCategory } from '../../src/adhkar';
 import { useColors } from '../../src/store';
 import { radius, space, type } from '../../src/theme';
 import {
-  FadeIn, Group, Header, Icon, IconTile, PressScale, SectionHeader,
+  FadeIn, Group, Header, Icon, IconTile, PressScale, SearchField, SectionHeader,
   type ThemeColors,
 } from '../../src/ui';
 
@@ -24,6 +24,8 @@ const TILE: Record<string, string> = {
   morning: '#B45309', evening: '#14532D', 'after-prayer': '#0B6B4F',
   sleep: '#24425C', waking: '#9A7B2D', home: '#9A3412',
   masjid: '#0E7490', travel: '#5B4A8A', food: '#9D2C4A',
+  distress: '#5B4A8A', illness: '#0E7490', istighfar: '#14532D',
+  general: '#9A7B2D', family: '#BE185D', provision: '#1D4ED8', gratitude: '#B45309',
 };
 
 /** Stored counts are user-device data: never trust their shape. */
@@ -78,6 +80,7 @@ export default function Adhkar() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const [counts, setCounts] = useState<Record<string, number>>({});
+  const [query, setQuery] = useState('');
 
   // Refresh done-badges whenever the tab regains focus (counts are
   // edited on the pushed category screen). Yesterday's counts are
@@ -115,6 +118,21 @@ export default function Adhkar() {
   // under "All categories" was pure duplication.
   const rest = useMemo(
     () => ADHKAR_CATEGORIES.filter(c => c.id !== suggested.id), [suggested.id]);
+  // Search every dua by title, translation or category — "debt",
+  // "parents", "anxiety" should land straight on the right set.
+  const q = query.trim().toLowerCase();
+  const matches = useMemo(() => {
+    if (!q) return null;
+    return ADHKAR_CATEGORIES
+      .map(cat => ({
+        cat,
+        hits: cat.items.filter(d =>
+          d.title.toLowerCase().includes(q)
+          || d.translation.toLowerCase().includes(q)
+          || d.transliteration.toLowerCase().includes(q)),
+      }))
+      .filter(x => x.hits.length > 0 || x.cat.title.toLowerCase().includes(q));
+  }, [q]);
   const open = useCallback((id: string) => router.push(`/adhkar/${id}`), [router]);
   const openSuggested = useCallback(() => open(suggested.id), [open, suggested.id]);
   const openTasbih = useCallback(() => router.push('/tasbih'), [router]);
@@ -130,6 +148,31 @@ export default function Adhkar() {
             : period === 'evening'
               ? 'Close the day remembering Allah'
               : 'End the night remembering Allah'} />
+      <View style={{ paddingHorizontal: space.gutter, marginBottom: space.sm }}>
+        <SearchField value={query} onChangeText={setQuery}
+          placeholder={`Search ${totalItems} duas — try “debt” or “parents”`} />
+      </View>
+      {matches ? (
+        <FadeIn>
+          <SectionHeader title={matches.length ? 'Matching duas' : 'No matches'} />
+          {matches.length === 0 ? (
+            <Group>
+              <CategoryRow cat={suggested} done={suggestedDone} colors={colors}
+                last onOpen={open} />
+            </Group>
+          ) : (
+            <Group>
+              {matches.map(({ cat, hits }, i) => (
+                <CategoryRow key={cat.id} colors={colors} onOpen={open}
+                  cat={{ ...cat, subtitle: hits.length
+                    ? hits.slice(0, 2).map(h => h.title).join(' · ')
+                    : cat.subtitle }}
+                  done={doneIn(cat)} last={i === matches.length - 1} />
+              ))}
+            </Group>
+          )}
+        </FadeIn>
+      ) : (
       <FadeIn>
         <SectionHeader title={period === 'morning' ? 'For this morning'
           : period === 'evening' ? 'For this evening' : 'For tonight'} />
@@ -201,6 +244,7 @@ export default function Adhkar() {
           Counts reset each day, and every remembrance shows its source.
         </Text>
       </FadeIn>
+      )}
     </ScrollView>
   );
 }

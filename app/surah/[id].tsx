@@ -1,7 +1,7 @@
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert, Animated, AppState, Easing, FlatList, KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable,
-  ScrollView, Share, StyleSheet, Text, TextInput, useWindowDimensions, View,
+  ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View,
 } from 'react-native';
 import AsyncStorage from '../../src/storage';
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
@@ -2014,13 +2014,19 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
   }, [selected, openActions]);
 
   const shareAyah = useCallback((ayah: Ayah) => {
-    const arabic = stripBismillahText(surahNo, ayah);
-    Share.share({
-      message: ayah.translation
-        ? `${arabic}\n\n"${ayah.translation}"\n— Quran ${surahNo}:${ayah.numberInSurah} (${metaRef.current?.englishName ?? ''})\nvia ALQIRAA`
-        : `${arabic}\n\n— Quran ${surahNo}:${ayah.numberInSurah} (${metaRef.current?.englishName ?? ''})\nvia ALQIRAA`,
-    }).catch(() => {});
-  }, [surahNo]);
+    // Beautiful card first (style picker + preview); the share
+    // sheet sends readable text from there.
+    router.push({
+      pathname: '/share-card',
+      params: {
+        surah: String(surahNo),
+        ayah: String(ayah.numberInSurah),
+        name: metaRef.current?.englishName ?? '',
+        arabic: stripBismillahText(surahNo, ayah),
+        translation: ayah.translation ?? '',
+      },
+    });
+  }, [router, surahNo]);
 
   const stripBismillah = useCallback(
     (a: Ayah) => stripBismillahText(surahNo, a), [surahNo]);
@@ -2767,7 +2773,7 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
                   icon: 'waveform', label: 'Practise', active: false,
                   onPress: () => { const a = selected; setSelected(null); onPracticeRow(a); },
                 },
-                { icon: 'square.and.arrow.up', label: 'Share', active: false, onPress: () => shareAyah(selected) },
+                { icon: 'square.and.arrow.up', label: 'Share card', active: false, onPress: () => shareAyah(selected) },
               ].map(a => (
                 <PressScale key={a.label} onPress={a.onPress} accessibilityLabel={a.label}
                   haptic="selection"
