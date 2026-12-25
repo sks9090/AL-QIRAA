@@ -45,6 +45,14 @@ need(player.includes("from '@react-native-community/slider'"),
 const store = read('src/store.tsx');
 need(store.includes('alqiraa:playlists') && store.includes('savePlaylist'),
   'playlist persistence missing');
+need(detail.includes('ReciterAvatar id={reciter.id}'),
+  'playlist reciter row must show the reciter face, not a generic icon');
+need(!detail.includes('<Row icon="person.fill" title="Reciter"'),
+  'generic person icon on playlist reciter row');
+need(detail.includes('action="Add surahs"') && detail.includes('rowPlayText'),
+  'Add/Play clarity missing');
+need(detail.includes('headerTitle') && detail.includes("editing ? (headerTitle"),
+  'header title must stay frozen while typing (ghosting)');
 const sync = read('src/sync.ts');
 need(sync.includes('mergePlaylists') && sync.includes('playlistsForSync'),
   'playlist sync missing');

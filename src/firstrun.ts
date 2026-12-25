@@ -281,6 +281,16 @@ export type WhatsNewRelease = {
  */
 export const WHATS_NEW_RELEASES: WhatsNewRelease[] = [
   {
+    version: '2.29.0',
+    title: "What's New",
+    intro: 'Playlists, clearer.',
+    items: [
+      { icon: 'person.crop.circle.fill', title: 'See your reciter', body: 'Your playlist now shows the reciter\u2019s face beside their name, not a generic person icon.' },
+      { icon: 'music.note.list', title: 'Clear Add and Play', body: 'Adding surahs is a clear labelled button, and every surah row has a labelled Play button so it is obvious what tapping does.' },
+      { icon: 'checkmark.circle.fill', title: 'No ghosting title', body: 'Renaming a playlist no longer makes the header title double or overlap while you type.' },
+    ],
+  },
+  {
     version: '2.28.0',
     title: "What's New",
     intro: 'Clean, exact navigation.',

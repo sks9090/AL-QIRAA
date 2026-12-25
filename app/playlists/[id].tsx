@@ -59,6 +59,9 @@ export default function PlaylistDetail() {
   const [query, setQuery] = useState('');
   const [reciterQuery, setReciterQuery] = useState('');
   const [picking, setPicking] = useState(false);
+  // Header title is frozen while editing: feeding every keystroke to
+  // the native header made iOS cross-fade old/new titles (ghosting).
+  const [headerTitle, setHeaderTitle] = useState<string | null>(null);
 
   const playlist = visiblePlaylists(playlists).find(p => p.id === id);
   const reciter = playlist?.reciterId
@@ -121,7 +124,7 @@ export default function PlaylistDetail() {
 
   const menu = () => {
     Alert.alert(playlist.title, undefined, [
-      { text: 'Edit Playlist', onPress: () => setEditing(true) },
+      { text: 'Edit Playlist', onPress: () => { setHeaderTitle(playlist.title); setEditing(true); } },
       {
         text: 'Duplicate Playlist',
         onPress: () => {
@@ -188,10 +191,13 @@ export default function PlaylistDetail() {
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.bg }}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Stack.Screen options={{
-        title: playlist.title,
+        title: editing ? (headerTitle ?? 'Edit Playlist') : playlist.title,
         headerRight: () => (
           <View style={s.headerRow}>
-            <Pressable onPress={() => setEditing(e => !e)} hitSlop={8}
+            <Pressable onPress={() => {
+                if (editing) { setHeaderTitle(null); setEditing(false); }
+                else { setHeaderTitle(playlist.title); setEditing(true); }
+              }} hitSlop={8}
               accessibilityRole="button"
               accessibilityLabel={editing ? 'Done editing' : 'Edit playlist'}
               style={({ pressed }) => [s.headerBtn,
@@ -299,13 +305,17 @@ export default function PlaylistDetail() {
 
         <Group style={{ marginTop: space.xl }}
           footnote="The playlist plays in its own reciter. Choose “Follow app” to always use your selected voice.">
-          <Row icon="person.fill" title="Reciter"
+          <Row leading={reciter
+              ? <ReciterAvatar id={reciter.id} label={reciter.label}
+                  arabic={reciter.arabic} photo={reciter.photo} size={44} />
+              : <IconTile icon="person.fill" size={44} />}
+            title="Reciter"
             subtitle={playlist.reciterId ? reciter?.label : `Follow app · ${reciter?.label ?? ''}`}
             onPress={() => setReciterOpen(true)} last />
         </Group>
 
         <SectionHeader title={editing ? 'Surahs — reorder freely' : 'In this playlist'}
-          action="Add" onAction={() => setAddOpen(true)} />
+          action="Add surahs" onAction={() => setAddOpen(true)} />
         {playlist.items.length === 0 ? (
           <EmptyState icon="music.note.list" title="No surahs yet"
             message="Add the surahs you love. You can reorder them and choose ayah ranges."
@@ -340,8 +350,9 @@ export default function PlaylistDetail() {
                     {surahArabic(item.surah)}
                   </Text>
                   {!editing && (
-                    <View style={[s.rowPlay, { backgroundColor: colors.primarySoft }]}>
-                      <Icon name="play.fill" size={13} color={colors.primary} weight="bold" solid />
+                    <View style={[s.rowPlay, { backgroundColor: colors.primary }]}>
+                      <Icon name="play.fill" size={12} color="#FFFFFF" weight="bold" solid />
+                      <Text maxFontSizeMultiplier={1.2} style={s.rowPlayText}>Play</Text>
                     </View>
                   )}
                 </Pressable>
@@ -559,9 +570,11 @@ const s = StyleSheet.create({
   rowName: { fontSize: 16, fontWeight: '600' },
   rowMeta: { ...type.footnote, lineHeight: 19, marginTop: 2, fontVariant: ['tabular-nums'] },
   rowPlay: {
-    width: 36, height: 36, borderRadius: 18,
+    minWidth: 64, height: 38, borderRadius: 19, paddingHorizontal: space.md,
+    flexDirection: 'row', gap: 5,
     alignItems: 'center', justifyContent: 'center',
   },
+  rowPlayText: { color: '#FFFFFF', fontSize: 14, fontWeight: '700' },
   editRow: { flexDirection: 'row', gap: space.sm, paddingVertical: space.sm },
   smallBtn: {
     width: 44, height: 44, borderRadius: 22,

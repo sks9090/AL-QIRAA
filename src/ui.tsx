@@ -526,9 +526,14 @@ export const SectionHeader = memo(function SectionHeader({ title, action, onActi
       {!!action && (
         <Pressable onPress={() => { haptic('selection'); onAction?.(); }}
           accessibilityRole="button" accessibilityLabel={`${action}, ${title}`}
-          hitSlop={{ top: 14, bottom: 14, left: 10, right: 10 }}
-          style={({ pressed }) => pressed && { backgroundColor: 'rgba(127,127,127,0.16)' }}>
-          <Text style={[s.sectionAction, { color: colors.primary }]}>{action}</Text>
+          hitSlop={{ top: 10, bottom: 10, left: 8, right: 8 }}
+          style={({ pressed }) => [s.sectionActionPill,
+            { backgroundColor: pressed ? colors.pressed : colors.primarySoft }]}>
+          {action.startsWith('Add') && (
+            <Icon name="plus" size={13} color={colors.primary} weight="bold" solid />
+          )}
+          <Text maxFontSizeMultiplier={1.3}
+            style={[s.sectionAction, { color: colors.primary }]}>{action}</Text>
         </Pressable>
       )}
     </View>
@@ -731,14 +736,15 @@ export const Group = memo(function Group({ children, style, footnote }: {
  * separator is inset to the title, like UIKit. Press feedback is
  * the native grouped-list highlight, not a scale.
  */
-export const Row = memo(function Row({ icon, iconBg, title, subtitle, value, arabic, onPress, last, danger, right }: {
-  icon?: string; iconBg?: string; title: string; subtitle?: string; value?: string;
+export const Row = memo(function Row({ icon, iconBg, leading, title, subtitle, value, arabic, onPress, last, danger, right }: {
+  icon?: string; iconBg?: string; leading?: React.ReactNode;
+  title: string; subtitle?: string; value?: string;
   arabic?: string; onPress?: () => void; last?: boolean; danger?: boolean; right?: React.ReactNode;
 }) {
   const colors = useColors();
   const inner = (
     <View style={s.row}>
-      {!!icon && <IconTile icon={icon} color={iconBg} danger={danger} />}
+      {leading ?? (!!icon && <IconTile icon={icon} color={iconBg} danger={danger} />)}
       <View style={s.rowBody}>
         <Text maxFontSizeMultiplier={1.6} style={[s.rowTitle, { color: danger ? colors.danger : colors.text }]} numberOfLines={2}>{title}</Text>
         {!!subtitle && <Text maxFontSizeMultiplier={1.6} style={[s.rowSub, { color: colors.muted }]} numberOfLines={2}>{subtitle}</Text>}
@@ -750,7 +756,7 @@ export const Row = memo(function Row({ icon, iconBg, title, subtitle, value, ara
       {!last && (
         <View pointerEvents="none" style={[s.rowSeparator, {
           backgroundColor: colors.separator,
-          left: icon ? 66 : space.lg,
+          left: icon || leading ? 66 : space.lg,
         }]} />
       )}
     </View>
@@ -1234,7 +1240,11 @@ const s = StyleSheet.create({
     paddingHorizontal: space.gutter + 2, marginTop: 8,
     fontSize: 13, lineHeight: 18, letterSpacing: -0.05,
   },
-  sectionAction: { fontSize: 15, lineHeight: 20, fontWeight: '600', letterSpacing: -0.1 },
+  sectionAction: { fontSize: 15, lineHeight: 20, fontWeight: '700', letterSpacing: -0.1 },
+  sectionActionPill: {
+    flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 36,
+    borderRadius: 18, paddingHorizontal: 14,
+  },
   heroOuter: { borderRadius: radius.xl, ...shadow.hero },
   heroInner: { borderRadius: radius.xl, overflow: 'hidden', padding: space.xl },
   progressTrack: { overflow: 'hidden' },
