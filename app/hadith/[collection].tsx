@@ -8,6 +8,7 @@ import { COLLECTIONS, fetchHadithSection, Hadith, isCollectionId } from '../../s
 import { useStore } from '../../src/store';
 import { arabicText, EmptyState, ErrorBox, ScreenSub, Icon, PressScale, PrimaryButton, SearchField, SkeletonRows, type ThemeColors } from '../../src/ui';
 import { space, type as typeScale } from '../../src/theme';
+import { fuzzyTextMatch } from '../../src/fuzzy';
 
 
 const HadithCard = memo(function HadithCard({ item, collectionName, saved, arabicSize, translationSize, colors, onToggleSave, onShare }: {
@@ -144,11 +145,14 @@ export default function HadithReader() {
       .replace(/[\u0300-\u036f]/g, '');
     const q = fold(query.trim());
     if (!q) return hadiths;
-    return hadiths.filter(h =>
+    const exact = hadiths.filter(h =>
       fold(h.text ?? '').includes(q)
       || (h.arabic ?? '').includes(query.trim())
       || (h.grades ?? []).some(g => fold(g).includes(q))
       || String(h.number) === q);
+    if (exact.length) return exact;
+    // Forgiving fallback: typos in the typed words still match.
+    return hadiths.filter(h => fuzzyTextMatch(query, h.text ?? ''));
   }, [hadiths, query]);
 
   const renderItem = useCallback(({ item }: { item: Hadith }) => (
@@ -166,7 +170,7 @@ export default function HadithReader() {
     <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: 8 }}>
       <Stack.Screen options={{ title: meta?.name ?? 'Hadith' }} />
       <ScreenSub text={sub} />
-      <SearchField value={query} onChangeText={setQuery} placeholder="Search in this book" />
+      <SearchField value={query} onChangeText={setQuery} placeholder="Search in this book — typos OK" />
       <View style={{ height: 20 }} />
       {error && <ErrorBox message={error} onRetry={validRoute ? load : undefined} />}
       {loading ? <SkeletonRows /> : (
@@ -178,7 +182,7 @@ export default function HadithReader() {
             query.trim() ? (
               <View>
                 <EmptyState icon="magnifyingglass" title="No results"
-                  message={`Nothing in this book matches “${query.trim()}”.`} />
+                  message={`Nothing in this book matches “${query.trim()}”, even allowing for spelling. Try a different word.`} />
                 <View style={{ marginHorizontal: space.gutter }}>
                   <PrimaryButton label="Clear search" icon="xmark.circle.fill"
                     onPress={() => setQuery('')} />

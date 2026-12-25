@@ -12,10 +12,9 @@ import {
 import { useStore } from '../../src/store';
 import { arabicText, EmptyState, ErrorBox, FadeIn, haptic, Header, Icon, Medallion, PressScale, SearchField, Segmented, SkeletonRows } from '../../src/ui';
 import { radius, space, type } from '../../src/theme';
+import { didYouMean, fuzzyRank, SURAH_ALIASES } from '../../src/fuzzy';
 
 const revelationLabel = (t: string) => (t === 'Meccan' ? 'Makki' : t === 'Medinan' ? 'Madani' : t);
-/** "Al-Kahf" / "al kahf" / "alkahf" are the same search. */
-const normalise = (x: string) => x.toLowerCase().replace(/[^a-z0-9]/g, '');
 const ROW_H = 82;
 /** Results render a page at a time; the full set is already on the
  *  device, so "show more" is instant and there is no result ceiling. */
@@ -354,17 +353,28 @@ export default function Quran() {
     setVisibleCount(c => (c >= matches.length ? c : Math.min(c + SEARCH_PAGE, matches.length)));
   }, [matches.length]);
 
+  // Forgiving surah search: typos and transliteration variants
+  // ("kaf", "yasin", "baqarah") rank their surah first instead of
+  // returning nothing. Exact hits keep mushaf order.
+  const surahNames = useCallback((s: SurahMeta) => [
+    s.englishName, s.englishNameTranslation, s.name,
+    ...(SURAH_ALIASES[s.number] ?? []),
+  ], []);
   const visible = useMemo(() => {
     const q = query.trim();
-    const nq = normalise(q);
-    return surahs.filter(s =>
-      (juz === null || juzSurahs.length === 0 || juzSurahs.includes(s.number)) &&
-      (mode === 'search' || q === '' ||
-        (nq.length > 0 && (normalise(s.englishName).includes(nq) ||
-          normalise(s.englishNameTranslation).includes(nq))) ||
-        s.name.includes(q) ||
-        String(s.number) === q));
-  }, [surahs, query, juz, juzSurahs, mode]);
+    const inJuz = surahs.filter(s =>
+      juz === null || juzSurahs.length === 0 || juzSurahs.includes(s.number));
+    if (mode === 'search' || q === '') return inJuz;
+    const byNumber = inJuz.filter(s => String(s.number) === q);
+    if (byNumber.length) return byNumber;
+    return fuzzyRank(q, inJuz, surahNames).map(h => h.item);
+  }, [surahs, query, juz, juzSurahs, mode, surahNames]);
+  const suggestion = useMemo(() => {
+    const q = query.trim();
+    if (mode === 'search' || q.length < 3 || reference || pageJump) return null;
+    const top = didYouMean(q, surahs, surahNames);
+    return top && visible[0]?.number === top.number ? top : null;
+  }, [query, mode, reference, pageJump, surahs, surahNames, visible]);
 
   const juzSeqRef = useRef(0);
   const pickJuz = useCallback(async (j: number | null) => {
@@ -503,6 +513,20 @@ export default function Quran() {
       <View style={{ height: space.lg }} />
       <SearchField value={query} onChangeText={q => { setQuery(q); setPageError(false); }}
         placeholder={mode === 'search' ? 'Search, or jump: 2:255 · page 293' : 'Search surah, or jump: 2:255 · page 293'} />
+      {!!suggestion && (
+        <Pressable onPress={() => openSurah(suggestion.number)} accessibilityRole="button"
+          accessibilityLabel={`Did you mean Surah ${suggestion.englishName}? Tap to open`}
+          style={({ pressed }) => [s.indexRow, pressed && { opacity: 0.6 }]}>
+          <Icon name="sparkles" size={15} color={colors.primary} weight="semibold" />
+          <Text style={{ color: colors.muted, ...type.footnote }}>
+            Did you mean{' '}
+            <Text style={{ color: colors.primary, fontWeight: '700' }}>
+              Surah {suggestion.englishName}
+            </Text>
+            ? Tap to open
+          </Text>
+        </Pressable>
+      )}
 
       {/* Hidden while degraded: the results banner / empty state
           already carries that message with its own retry. */}
@@ -784,7 +808,7 @@ export default function Quran() {
         <View style={{ flex: 1 }} />
       ) : visible.length === 0 && !reference && !pageJump ? (
         <EmptyState icon="book.closed.fill" title="No surahs found"
-          message="No surah matches that search. Try a name, an Arabic name, or a number from 1 to 114."
+          message="No surah matches that search — spelling does not need to be exact, so try how it sounds, an Arabic name, or a number from 1 to 114."
           actionLabel="Clear search" onAction={() => setQuery('')} />
       ) : visible.length === 0 ? (
         <View style={{ flex: 1 }} />

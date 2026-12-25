@@ -5,6 +5,7 @@ import { useStore } from '../src/store';
 import { findReciter, RECITERS } from '../src/reciters';
 import { Chip, Icon, PressScale, ReciterAvatar, ScreenSub } from '../src/ui';
 import { radius, space } from '../src/theme';
+import { didYouMean, fuzzyRank } from '../src/fuzzy';
 
 /** Every reciter, one entry per person — tap a face, listen. */
 export default function Reciters() {
@@ -12,11 +13,16 @@ export default function Reciters() {
   const router = useRouter();
   const { width } = useWindowDimensions();
   const [query, setQuery] = useState('');
+  const reciterNames = (r: (typeof RECITERS)[number]) =>
+    [r.label, r.arabic, r.style ?? '', ...(r.styles?.map(st => st.label) ?? [])];
   const shown = useMemo(() => {
-    const q = query.trim().toLowerCase();
     const list = [...RECITERS].sort((a, b) => Number(!!b.photo) - Number(!!a.photo));
-    return q ? list.filter(r => `${r.label} ${r.arabic} ${r.style ?? ''}`.toLowerCase().includes(q)) : list;
+    // Forgiving: "mishari", "sudais", "dosari" find their reciter.
+    return query.trim() ? fuzzyRank(query, list, reciterNames).map(h => h.item) : list;
   }, [query]);
+  const suggestion = useMemo(
+    () => (query.trim().length >= 3 ? didYouMean(query, RECITERS, reciterNames) : null),
+    [query]);
   const cols = width >= 700 ? 4 : 3;
   const cell = (width - space.gutter * 2 - space.md * (cols - 1)) / cols;
   const face = Math.min(96, cell - 16);
@@ -26,7 +32,7 @@ export default function Reciters() {
       <ScreenSub text="41 reciters, 46 voices counting styles — free forever. Tap a face and listen; your choice is remembered everywhere." />
       <View style={[s.search, { backgroundColor: colors.surface2 }]}>
         <Icon name="magnifyingglass" size={17} color={colors.muted} weight="semibold" />
-        <TextInput value={query} onChangeText={setQuery} placeholder="Search reciters…"
+        <TextInput value={query} onChangeText={setQuery} placeholder="Search reciters — spelling can be rough…"
           placeholderTextColor={colors.muted} autoCapitalize="none" autoCorrect={false}
           accessibilityLabel="Search reciters" style={[s.searchInput, { color: colors.text }]} />
         {!!query && (
@@ -67,8 +73,13 @@ export default function Reciters() {
           );
         })}
       </View>
+      {!!suggestion && shown[0]?.id === suggestion.id && (
+        <Text style={[s.empty, { color: colors.muted }]}>
+          Did you mean <Text style={{ color: colors.primary, fontWeight: '700' }}>{suggestion.label}</Text>?
+        </Text>
+      )}
       {shown.length === 0 && (
-        <Text style={[s.empty, { color: colors.muted }]}>No reciter matches “{query}”.</Text>
+        <Text style={[s.empty, { color: colors.muted }]}>No reciter matches “{query}” — try how the name sounds.</Text>
       )}
     </ScrollView>
   );

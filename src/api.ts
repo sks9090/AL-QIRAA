@@ -3,6 +3,7 @@ import { Directory, File, Paths } from 'expo-file-system';
 import { readLocalSurah } from './downloads';
 import { fetchWithTimeout } from './net';
 import { reciterAudioUrl } from './reciters';
+import { fuzzyRank, SURAH_ALIASES } from './fuzzy';
 import {
   computePrayerDay, DEFAULT_CALC_OPTIONS, hijriFromDate, qiblaBearing, toHHMM,
   PrayerCalcOptions,
@@ -822,7 +823,11 @@ export function parseReference(query: string, surahs: SurahMeta[]): AyahReferenc
       const surah = surahs.find(s =>
         normaliseName(s.englishName) === wanted
         || normaliseName(s.englishNameTranslation) === wanted)
-        ?? surahs.find(s => normaliseName(s.englishName).startsWith(wanted));
+        ?? surahs.find(s => normaliseName(s.englishName).startsWith(wanted))
+        // Forgiving: "kaf 10" / "yasin 5" still jump.
+        ?? fuzzyRank(named[1], surahs, s => [
+          s.englishName, s.englishNameTranslation, ...(SURAH_ALIASES[s.number] ?? []),
+        ]).find(h => h.score >= 0.7)?.item;
       return check(surah, Number(named[2]));
     }
   }

@@ -6,6 +6,7 @@ import { fetchNames, Name99 } from '../src/api';
 import { useStore } from '../src/store';
 import { arabicText, EmptyState, ErrorBox, PrimaryButton, ScreenSub, SearchField, SkeletonRows, type ThemeColors } from '../src/ui';
 import { ARABIC_FONT_BOLD, radius, space } from '../src/theme';
+import { fuzzyRank } from '../src/fuzzy';
 
 const CELL_H = 196;
 const GAP = 14;
@@ -95,13 +96,18 @@ export default function Names() {
   ), [settings.showTransliteration, colors]);
 
   const visible = useMemo(() => {
+    if (!query.trim()) return names;
+    const byNumber = names.filter(n => String(n.number) === query.trim());
+    if (byNumber.length) return byNumber;
     const q = normaliseSearch(query);
-    if (!q) return names;
-    return names.filter(n =>
+    const exact = names.filter(n =>
       normaliseSearch(n.transliteration).includes(q)
       || normaliseSearch(n.meaning).includes(q)
-      || normaliseSearch(n.name).includes(q)
-      || String(n.number) === q);
+      || normaliseSearch(n.name).includes(q));
+    if (exact.length) return exact;
+    // Forgiving: "rahman", "ghafoor", "raheem" all land.
+    return fuzzyRank(query, names, n => [n.transliteration, n.meaning, n.name])
+      .map(h => h.item);
   }, [names, query]);
 
   return (

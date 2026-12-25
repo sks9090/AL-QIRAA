@@ -281,6 +281,15 @@ export type WhatsNewRelease = {
  */
 export const WHATS_NEW_RELEASES: WhatsNewRelease[] = [
   {
+    version: '2.10.0',
+    title: "What's New",
+    intro: 'Search that understands you.',
+    items: [
+      { icon: 'magnifyingglass', title: 'Spelling does not need to be exact', body: 'Type a surah how it sounds — kaf, yasin, baqarah — and ALQIRAA finds it, with a “Did you mean…?” when it is guessing. References work too: try “kaf 10”.' },
+      { icon: 'person.2.fill', title: 'Reciters, forgiving too', body: 'Mishari, Sudais, Dosari — rough spellings find the right sheikh. Hadith and 99 Names search forgive typos the same way.' },
+    ],
+  },
+  {
     version: '2.9.0',
     title: "What's New",
     intro: 'Direction you can trust. Recitation that flows.',
