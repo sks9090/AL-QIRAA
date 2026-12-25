@@ -281,6 +281,15 @@ export type WhatsNewRelease = {
  */
 export const WHATS_NEW_RELEASES: WhatsNewRelease[] = [
   {
+    version: '2.31.0',
+    title: "What's New",
+    intro: 'Only your playlists.',
+    items: [
+      { icon: 'music.note.list', title: 'No premade playlists', body: 'Ready-made playlists are gone. Your Playlists holds only playlists you create yourself — your surahs, your order, your picture.' },
+      { icon: 'person.2.fill', title: 'More real faces', body: 'Seven more reciters now show their real face, found with a free licence and credited. Where no freely-shareable portrait exists, we keep unique artwork rather than use a photo we have no right to share.' },
+    ],
+  },
+  {
     version: '2.30.1',
     title: "What's New",
     intro: 'Small fix, clear edges.',
@@ -293,7 +302,7 @@ export const WHATS_NEW_RELEASES: WhatsNewRelease[] = [
     title: "What's New",
     intro: 'Your Playlists, plain and clear.',
     items: [
-      { icon: 'music.note.list', title: 'Your Playlists', body: 'The playlist rail is now called Your Playlists everywhere. Your own playlists come first, and the ready-made ones are clearly labelled Curated mixes.' },
+      { icon: 'music.note.list', title: 'Your Playlists', body: 'Your Playlists is only playlists you create. Nothing premade — your surahs, your order, your picture.' },
       { icon: 'person.2.fill', title: '97 reciters, every one pictured', body: 'The reciter library grew from 41 to 97 voices, each with a picture and no duplicates. Voices with a freely-shareable portrait show their real face; the rest have unique artwork. Some voices are whole-surah recordings and are labelled Whole surah.' },
       { icon: 'play.circle.fill', title: 'Mini-player stays out of the way', body: 'The mini-player no longer covers buttons on sign-in or sign-up, and every screen now has room to scroll clear of it.' },
       { icon: 'chevron.left', title: 'Native back button', body: 'Back is the real native header button everywhere — no custom pill.' },
@@ -323,7 +332,7 @@ export const WHATS_NEW_RELEASES: WhatsNewRelease[] = [
     title: "What's New",
     intro: 'Your playlists, your way.',
     items: [
-      { icon: 'music.note.list', title: 'Playlists you can adjust', body: 'Create your own playlists or copy any mix and adjust everything \u2014 title, description, cover picture, colour, icon, reciter, surahs, ayah ranges and order. Play or shuffle with the native player, and your playlists sync with your account.' },
+      { icon: 'music.note.list', title: 'Playlists you can adjust', body: 'Create your own playlists and adjust everything \u2014 title, description, cover picture, colour, icon, reciter, surahs, ayah ranges and order. Play or shuffle with the native player, and your playlists sync with your account.' },
       { icon: 'checkmark.circle.fill', title: 'Numbers stay sharp', body: 'Tapping a card or counter no longer makes numbers and text blurry \u2014 press feedback is a gentle highlight only, and counters like the adhkar 3/3 stay crystal clear.' },
     ],
   },
@@ -593,7 +602,6 @@ export const WHATS_NEW_RELEASES: WhatsNewRelease[] = [
     title: "What's New",
     intro: 'A more beautiful ALQIRAA, made for you.',
     items: [
-      { icon: 'sparkles', title: 'Curated mixes', body: 'Sleep, For Study, Morning and more — curated listening with a beautiful full-screen player.' },
       { icon: 'moon.stars.fill', title: 'Sky that tells the time', body: 'The prayer card shifts from dawn to day to dusk to night, so the time of day reads at a glance.' },
       { icon: 'book.pages.fill', title: 'Tajweed colours', body: 'Coloured letters in the reader to help your pronunciation, with a clear legend.' },
       { icon: 'waveform', title: 'Practise your recitation', body: 'Listen, record yourself, and compare side by side, word by word.' },

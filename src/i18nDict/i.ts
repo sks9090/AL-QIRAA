@@ -24,7 +24,12 @@ export const I = {
     "-day streak · keep the flame alive": "-يوم سلسلة · حافظ على الشعلة",
     "Time (local time)": "الوقت (التوقيت المحلي)",
     "Tap to choose any minute": "اضغط لاختيار أي دقيقة",
-    "Choose reminder time": "اختر وقت التذكير"
+    "Choose reminder time": "اختر وقت التذكير",
+    "Only your playlists.": "قوائم التشغيل الخاصة بك فقط.",
+    "No premade playlists": "لا قوائم جاهزة",
+    "Ready-made playlists are gone. Your Playlists holds only playlists you create yourself — your surahs, your order, your picture.": "اختفت القوائم الجاهزة. قوائمك تحتوي فقط على ما تنشئه بنفسك — سورك، ترتيبك، صورتك.",
+    "More real faces": "المزيد من الوجوه الحقيقية",
+    "Seven more reciters now show their real face, found with a free licence and credited. Where no freely-shareable portrait exists, we keep unique artwork rather than use a photo we have no right to share.": "سبعة قرّاء آخرون يظهرون وجههم الحقيقي، بترخيص حر مع ذكر المصدر. وحيث لا توجد صورة حرة، نبقي عملًا فنيًا فريدًا بدل صورة لا حق لنا في مشاركتها."
   },
   "ur": {
     "See all": "سب دیکھیں",
@@ -51,7 +56,12 @@ export const I = {
     "-day streak · keep the flame alive": "-دن اسٹریک · شعلہ زندہ رکھیں",
     "Time (local time)": "وقت (مقامی وقت)",
     "Tap to choose any minute": "کسی بھی منٹ کے لیے تھپتھپائیں",
-    "Choose reminder time": "یاد دہانی کا وقت منتخب کریں"
+    "Choose reminder time": "یاد دہانی کا وقت منتخب کریں",
+    "Only your playlists.": "صرف آپ کی پلے لسٹس۔",
+    "No premade playlists": "کوئی تیار پلے لسٹ نہیں",
+    "Ready-made playlists are gone. Your Playlists holds only playlists you create yourself — your surahs, your order, your picture.": "تیار پلے لسٹس ختم۔ آپ کی پلے لسٹس میں صرف وہی ہیں جو آپ بنائیں — آپ کی سورتیں، ترتیب، تصویر۔",
+    "More real faces": "مزید اصل چہرے",
+    "Seven more reciters now show their real face, found with a free licence and credited. Where no freely-shareable portrait exists, we keep unique artwork rather than use a photo we have no right to share.": "سات مزید قاری اصل چہرہ دکھاتے ہیں، مفت لائسنس اور حوالے کے ساتھ۔ جہاں آزاد تصویر نہیں، وہاں منفرد آرٹ ورک رکھتے ہیں۔"
   },
   "fr": {
     "See all": "Tout voir",
@@ -78,7 +88,12 @@ export const I = {
     "-day streak · keep the flame alive": " jours de série · garde la flamme",
     "Time (local time)": "Heure (heure locale)",
     "Tap to choose any minute": "Touche pour choisir la minute",
-    "Choose reminder time": "Choisir l'heure du rappel"
+    "Choose reminder time": "Choisir l'heure du rappel",
+    "Only your playlists.": "Uniquement vos playlists.",
+    "No premade playlists": "Aucune playlist préfabriquée",
+    "Ready-made playlists are gone. Your Playlists holds only playlists you create yourself — your surahs, your order, your picture.": "Les playlists toutes faites ont disparu. Vos playlists ne contient que celles que vous créez — vos sourates, votre ordre, votre image.",
+    "More real faces": "Plus de vrais visages",
+    "Seven more reciters now show their real face, found with a free licence and credited. Where no freely-shareable portrait exists, we keep unique artwork rather than use a photo we have no right to share.": "Sept récitateurs de plus montrent leur vrai visage, sous licence libre et crédité. Sans portrait librement partageable, nous gardons une illustration unique."
   },
   "es": {
     "See all": "Ver todo",
@@ -105,7 +120,12 @@ export const I = {
     "-day streak · keep the flame alive": " días de racha · mantén la llama",
     "Time (local time)": "Hora (hora local)",
     "Tap to choose any minute": "Toca para elegir el minuto",
-    "Choose reminder time": "Elige la hora del recordatorio"
+    "Choose reminder time": "Elige la hora del recordatorio",
+    "Only your playlists.": "Solo tus listas.",
+    "No premade playlists": "Sin listas prefabricadas",
+    "Ready-made playlists are gone. Your Playlists holds only playlists you create yourself — your surahs, your order, your picture.": "Las listas prefabricadas desaparecieron. Tus listas solo contiene las que creas tú: tus suras, tu orden, tu imagen.",
+    "More real faces": "Más rostros reales",
+    "Seven more reciters now show their real face, found with a free licence and credited. Where no freely-shareable portrait exists, we keep unique artwork rather than use a photo we have no right to share.": "Siete recitadores más muestran su rostro real, con licencia libre y crédito. Sin retrato libremente compartible, mantenemos una ilustración única."
   },
   "tr": {
     "See all": "Tümünü gör",
@@ -132,7 +152,12 @@ export const I = {
     "-day streak · keep the flame alive": " günlük seri · alevi canlı tut",
     "Time (local time)": "Saat (yerel saat)",
     "Tap to choose any minute": "Herhangi bir dakika için dokun",
-    "Choose reminder time": "Hatırlatma saatini seç"
+    "Choose reminder time": "Hatırlatma saatini seç",
+    "Only your playlists.": "Yalnızca sizin listeleriniz.",
+    "No premade playlists": "Hazır liste yok",
+    "Ready-made playlists are gone. Your Playlists holds only playlists you create yourself — your surahs, your order, your picture.": "Hazır listeler kaldırıldı. Listeleriniz yalnızca kendinizin oluşturduklarını içerir — sureleriniz, sıranız, resminiz.",
+    "More real faces": "Daha fazla gerçek yüz",
+    "Seven more reciters now show their real face, found with a free licence and credited. Where no freely-shareable portrait exists, we keep unique artwork rather than use a photo we have no right to share.": "Yedi okuyucu daha gerçek yüzünü gösteriyor; ücretsiz lisans ve kaynak belirtildi. Özgürce paylaşılabilen portre yoksa benzersiz çizimi koruyoruz."
   },
   "id": {
     "See all": "Lihat semua",
@@ -159,7 +184,12 @@ export const I = {
     "-day streak · keep the flame alive": " hari rangkaian · jaga apinya",
     "Time (local time)": "Waktu (waktu setempat)",
     "Tap to choose any minute": "Ketuk untuk memilih menit",
-    "Choose reminder time": "Pilih waktu pengingat"
+    "Choose reminder time": "Pilih waktu pengingat",
+    "Only your playlists.": "Hanya playlist Anda.",
+    "No premade playlists": "Tidak ada playlist bawaan",
+    "Ready-made playlists are gone. Your Playlists holds only playlists you create yourself — your surahs, your order, your picture.": "Playlist bawaan sudah dihapus. Playlist Anda hanya berisi yang Anda buat sendiri — surah, urutan, gambar Anda.",
+    "More real faces": "Lebih banyak wajah asli",
+    "Seven more reciters now show their real face, found with a free licence and credited. Where no freely-shareable portrait exists, we keep unique artwork rather than use a photo we have no right to share.": "Tujuh qari lagi menampilkan wajah aslinya, lisensi bebas dan dicantumkan sumbernya. Tanpa potret bebas, kami mempertahankan karya unik."
   },
   "ms": {
     "See all": "Lihat semua",
@@ -186,7 +216,12 @@ export const I = {
     "-day streak · keep the flame alive": " hari rentetan · kekalkan api",
     "Time (local time)": "Masa (waktu tempatan)",
     "Tap to choose any minute": "Ketik untuk memilih minit",
-    "Choose reminder time": "Pilih masa peringatan"
+    "Choose reminder time": "Pilih masa peringatan",
+    "Only your playlists.": "Hanya senarai main anda.",
+    "No premade playlists": "Tiada senarai main siap",
+    "Ready-made playlists are gone. Your Playlists holds only playlists you create yourself — your surahs, your order, your picture.": "Senarai main siap telah dibuang. Senarai anda hanya yang anda cipta sendiri — surah, susunan, gambar anda.",
+    "More real faces": "Lebih banyak wajah sebenar",
+    "Seven more reciters now show their real face, found with a free licence and credited. Where no freely-shareable portrait exists, we keep unique artwork rather than use a photo we have no right to share.": "Tujuh qari lagi menunjukkan wajah sebenar, lesen bebas dan dikreditkan. Tanpa potret bebas dikongsi, kami kekalkan karya unik."
   },
   "so": {
     "See all": "Dhammaan arag",
@@ -213,6 +248,11 @@ export const I = {
     "-day streak · keep the flame alive": "-maalin streak · ololka noolee",
     "Time (local time)": "Waqtiga (waqtiga maxalliga ah)",
     "Tap to choose any minute": "Taabo si aad u doorato daqiiqad kasta",
-    "Choose reminder time": "Dooro waqtiga xusuusinta"
+    "Choose reminder time": "Dooro waqtiga xusuusinta",
+    "Only your playlists.": "Kaliya playlist-yadaada.",
+    "No premade playlists": "Playlist diyaarsan ma jiraan",
+    "Ready-made playlists are gone. Your Playlists holds only playlists you create yourself — your surahs, your order, your picture.": "Playlist-yadii diyaarsanaa waa tageen. Kuwaagu waa oo keliya kuwa aad samaysato — suuradahaaga, nidaamkaaga, sawirkaaga.",
+    "More real faces": "Wajiyo dhab ah oo dheeraad ah",
+    "Seven more reciters now show their real face, found with a free licence and credited. Where no freely-shareable portrait exists, we keep unique artwork rather than use a photo we have no right to share.": "Toddoba qari oo kale ayaa muujinaya wajigooda dhabta ah, ruqsad xor ah lana sheegay isha. Sawir xor ah la'aan, farshaxan gaar ah ayaan haynaa."
   }
 };

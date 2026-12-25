@@ -21,9 +21,9 @@ import { localAudioUri } from '../src/downloads';
 import { BUNDLED_SURAHS } from '../src/surahMeta';
 import { friendlyMessage } from '../src/net';
 import {
-  globalAyah, itemAyahCount, itemFrom, itemMeta, itemTo, mixById,
-  type MixItem,
-} from '../src/mixes';
+  globalAyah, itemAyahCount, itemFrom, itemMeta, itemTo,
+  type QueueItem,
+} from '../src/queue';
 import {
   PLAYLIST_PALETTES, playlistQueue, visiblePlaylists,
 } from '../src/playlists';
@@ -43,8 +43,8 @@ import { radius, space, type } from '../src/theme';
 /*                                                                     */
 /* Plays a queue of surahs / ayah ranges ayah by ayah through the     */
 /* same per-ayah recitation as the reader, in the reciter last        */
-/* selected in settings. Entry points: a curated mix             */
-/* (?mix=sleep&start=1) or a single surah (?surah=36&ayah=1).          */
+/* selected in settings. Entry points: a user playlist           */
+/* (?playlist=id) or a single surah (?surah=36&ayah=1).                */
 /* ------------------------------------------------------------------ */
 
 const fmtTime = (seconds: number) => {
@@ -59,17 +59,17 @@ const fmtTime = (seconds: number) => {
  *  so expanding from the mini-player re-adopts the live session. */
 export default function NowPlaying() {
   const params = useLocalSearchParams<{
-    mix?: string; playlist?: string; shuffle?: string;
+    playlist?: string; shuffle?: string;
     surah?: string; start?: string; ayah?: string;
   }>();
   const key = params.playlist ? `playlist:${params.playlist}:${params.shuffle ?? ''}`
-    : params.mix ? `mix:${params.mix}` : `surah:${params.surah ?? 0}`;
+    : `surah:${params.surah ?? 0}`;
   return <NowPlayingScreen key={key} params={params} />;
 }
 
 function NowPlayingScreen({ params }: {
   params: {
-    mix?: string; playlist?: string; shuffle?: string;
+    playlist?: string; shuffle?: string;
     surah?: string; start?: string; ayah?: string;
   };
 }) {
@@ -77,17 +77,15 @@ function NowPlayingScreen({ params }: {
   const insets = useSafeAreaInsets();
   const { colors, settings, recordAyahsRead, playlists } = useStore();
 
-  const mix = mixById(params.mix);
   const playlist = params.playlist
     ? visiblePlaylists(playlists).find(p => p.id === params.playlist) : undefined;
-  const singleSurah = !mix && !playlist && params.surah
+  const singleSurah = !playlist && params.surah
     ? Math.min(114, Math.max(1, Number(params.surah) || 1)) : null;
 
   const singleName = singleSurah
     ? BUNDLED_SURAHS.find(s => s.number === singleSurah) : undefined;
-  const initialQueue: MixItem[] = useMemo(() => {
+  const initialQueue: QueueItem[] = useMemo(() => {
     if (playlist) return playlistQueue(playlist, params.shuffle === '1');
-    if (mix) return mix.items;
     if (singleSurah) {
       return [{
         surah: singleSurah,
@@ -96,16 +94,16 @@ function NowPlayingScreen({ params }: {
       }];
     }
     return [];
-  }, [playlist, params.shuffle, mix, singleSurah, singleName]);
+  }, [playlist, params.shuffle, singleSurah, singleName]);
   // Stateful so continuous playback can append the next surah ahead
   // of time (see continueNext below) instead of stopping at the end.
-  const [queue, setQueue] = useState<MixItem[]>(initialQueue);
+  const [queue, setQueue] = useState<QueueItem[]>(initialQueue);
 
   const queueKey = playlist ? `playlist:${playlist.id}`
-    : mix ? `mix:${mix.id}` : `surah:${singleSurah ?? 0}`;
+    : `surah:${singleSurah ?? 0}`;
   const palette: [string, string, string] = playlist
     ? (PLAYLIST_PALETTES[playlist.palette] ?? PLAYLIST_PALETTES[0])
-    : mix?.palette ?? [colors.heroFrom, colors.heroTo, colors.heroGold];
+    : [colors.heroFrom, colors.heroTo, colors.heroGold];
   // A playlist's own reciter wins; otherwise the app selection.
   const reciter = findReciter(playlist?.reciterId ?? settings.reciter) ?? RECITERS[0];
 
@@ -222,16 +220,16 @@ function NowPlayingScreen({ params }: {
    *  the surah (stable across ayahs), ayah rides in the album line,
    *  and the reciter portrait is the artwork. */
   const lockMetadataFor = useCallback((
-    target: MixItem, ayahNo: number, reciterId: string,
+    target: QueueItem, ayahNo: number, reciterId: string,
   ): AudioMetadata => {
     const rec = findReciter(reciterId);
     return {
       title: target.name,
       artist: rec?.label ?? 'ALQIRAA',
-      albumTitle: `${playlist?.title ?? mix?.title ?? 'ALQIRAA'} · ${rec?.surahAudio ? 'Whole surah' : `Ayah ${ayahNo}`}`,
+      albumTitle: `${playlist?.title ?? 'ALQIRAA'} · ${rec?.surahAudio ? 'Whole surah' : `Ayah ${ayahNo}`}`,
       artworkUrl: rec?.photo,
     };
-  }, [mix?.title, playlist?.title]);
+  }, [playlist?.title]);
 
   /** The ONLY writer of playing state. Keeps the ref, the icon, the
    *  live session and (while minimised) the mini-player in step. */
@@ -415,15 +413,15 @@ function NowPlayingScreen({ params }: {
       title: it?.name ?? 'ALQIRAA',
       subtitle: `${rec.label} · ${rec.surahAudio ? 'Whole surah' : `Ayah ${a}`}${isPlaying ? '' : ' · Paused'}`,
       playing: isPlaying,
-      photo: rec.photo, label: rec.label, arabic: rec.arabic,
+      photo: rec.photo, photoFocus: rec.photoFocus, label: rec.label, arabic: rec.arabic,
       surahNo: it?.surah,
-      expandRoute: mix
-        ? `/now-playing?mix=${mix.id}&start=${ii}`
+      expandRoute: playlist
+        ? `/now-playing?playlist=${playlist.id}&start=${ii}`
         : `/now-playing?surah=${it?.surah ?? 1}&ayah=${a}`,
       toggle: () => togglePlayRef.current(),
       stop: () => { stopPlayerRef.current(); setMiniPlayer(null); },
     });
-  }, [mix]);
+  }, [playlist]);
   publishMiniRef.current = publishMini;
 
 
@@ -1022,7 +1020,7 @@ function NowPlayingScreen({ params }: {
         playerRef.current = sess.player;
         prefetchRef.current = sess.prefetch;
         let adoptedQueue = stateRef.current.queue;
-        if (!mix && sess.queueSurahs?.length) {
+        if (!playlist && sess.queueSurahs?.length) {
           adoptedQueue = sess.queueSurahs.map(n => {
             const meta = BUNDLED_SURAHS.find(x => x.number === n);
             return {
@@ -1171,7 +1169,7 @@ function NowPlayingScreen({ params }: {
     }
   }, [ayah, itemIndex, progress.current, queue, reciter.surahAudio]);
 
-  /** Seek anywhere in the whole surah/mix timeline: the slider maps
+  /** Seek anywhere in the whole playlist/surah timeline: the slider maps
    *  to an ayah, and the remainder of the drag maps inside it. */
   const seekTimeline = useCallback((fraction: number) => {
     // Whole-surah voice: the slider is this surah file itself.
@@ -1308,7 +1306,7 @@ function NowPlayingScreen({ params }: {
         }}
         showsVerticalScrollIndicator={false}>
         <Stack.Screen options={{
-          title: playlist?.title ?? mix?.title ?? 'Now Playing', headerShown: false,
+          title: playlist?.title ?? 'Now Playing', headerShown: false,
         }} />
         <View style={s.topRow}>
           <PressScale
@@ -1318,13 +1316,13 @@ function NowPlayingScreen({ params }: {
           </PressScale>
           <View style={{ flex: 1, alignItems: 'center' }}>
             <Text maxFontSizeMultiplier={1.3} style={s.eyebrow}>
-              {playlist ? 'Your Playlist' : mix ? 'Curated mix' : 'Now Playing'}
+              {playlist ? 'Your Playlist' : 'Now Playing'}
             </Text>
             <Text maxFontSizeMultiplier={1.3} numberOfLines={1} style={s.topTitle}>
-              {playlist?.title ?? mix?.title ?? item.name}
+              {playlist?.title ?? item.name}
             </Text>
           </View>
-          {!mix && !playlist && (
+          {!playlist && (
             <PressScale
               onPress={toggleContinueNext}
               accessibilityLabel={continueNext
@@ -1342,7 +1340,7 @@ function NowPlayingScreen({ params }: {
               setRepeat(next);
               // Repeating a single surah means this surah, not the
               // next one continuous playback had queued behind it.
-              if (next && !mix && !playlist) {
+              if (next && !playlist) {
                 setQueue(q => (q.length > itemIndex + 1 ? q.slice(0, itemIndex + 1) : q));
               }
             }}
@@ -1356,7 +1354,7 @@ function NowPlayingScreen({ params }: {
         <View style={s.artWrap}>
           {playlist
             ? <PlaylistCover playlist={playlist} height={300} radius={0} />
-            : <MosqueArtwork palette={palette} seed={mix?.id ?? `surah-${item.surah}`} height={300} />}
+            : <MosqueArtwork palette={palette} seed={`surah-${item.surah}`} height={300} />}
           {!!item.arabic && (
             <Text accessibilityLanguage="ar" maxFontSizeMultiplier={1.2}
               style={[arabicText(40), s.artArabic]}>{item.arabic}</Text>
@@ -1382,8 +1380,6 @@ function NowPlayingScreen({ params }: {
                 ? `Whole-surah audio · ${itemTo(item)} ayahs`
               : playlist
                 ? `Ayah ${queuePosition} of ${totalAyahs} in this playlist`
-              : mix
-                ? `Ayah ${queuePosition} of ${totalAyahs} in this mix`
                 : continueNext && queue[itemIndex + 1]
                   ? `Continues into ${queue[itemIndex + 1].name}`
                   : `Ayah ${ayah} of ${itemTo(item)} in this surah`}
@@ -1407,7 +1403,7 @@ function NowPlayingScreen({ params }: {
             thumbSize={18}
             onValueChange={v => setScrub(v)}
             onSlidingComplete={v => { haptic('selection'); setScrub(null); seekTimeline(v); }}
-            accessibilityLabel={`Whole ${playlist ? 'playlist' : mix ? 'mix' : 'surah'} timeline. Ayah ${queuePosition} of ${totalAyahs}. Drag to seek.`}
+            accessibilityLabel={`Whole ${playlist ? 'playlist' : 'surah'} timeline. Ayah ${queuePosition} of ${totalAyahs}. Drag to seek.`}
             style={{ height: 36 }}
           />
           <View style={s.timeRow}>
@@ -1463,7 +1459,7 @@ function NowPlayingScreen({ params }: {
             playlist ? `/playlists/${playlist.id}` : '/reciters')}
             accessibilityLabel={`Reciter ${reciter.label}. Choose reciter`}
             style={s.actionBtn}>
-            <ReciterAvatar id={reciter.id} label={reciter.label} arabic={reciter.arabic} photo={reciter.photo} size={28} />
+            <ReciterAvatar id={reciter.id} label={reciter.label} arabic={reciter.arabic} photo={reciter.photo} focus={reciter.photoFocus} size={28} />
             <Text maxFontSizeMultiplier={1.3} numberOfLines={1} style={s.actionTextMuted}>
               {reciter.label}
             </Text>

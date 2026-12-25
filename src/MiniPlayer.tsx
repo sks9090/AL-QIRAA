@@ -35,7 +35,7 @@ export function MiniPlayer() {
           backgroundColor: colors.surface, borderColor: colors.border,
           shadowColor: colors.shadow,
         }]}>
-        <ReciterAvatar label={mini.label} arabic={mini.arabic} photo={mini.photo} size={40} />
+        <ReciterAvatar label={mini.label} arabic={mini.arabic} photo={mini.photo} focus={mini.photoFocus} size={40} />
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text numberOfLines={1} maxFontSizeMultiplier={1.4}
             style={[styles.title, { color: colors.text }]}>{mini.title}</Text>

@@ -12,7 +12,6 @@ import { useStore, useColors, findReciter } from '../../src/store';
 import { useAuth } from '../../src/auth';
 import { AnimatedProgress, arabicText, Card, ErrorBox, FadeIn, Icon, PatternWatermark, PressScale, ReciterAvatar, Group, Row, SectionHeader, SkeletonRows, SkyHero } from '../../src/ui';
 import { LinearGradient } from 'expo-linear-gradient';
-import { MIXES, mixAyahCount, type Mix } from '../../src/mixes';
 import {
   createPlaylist, playlistAyahCount, visiblePlaylists, type Playlist,
 } from '../../src/playlists';
@@ -80,42 +79,7 @@ const PrayerStripCell = memo(function PrayerStripCell({ name, label, time, isNex
   );
 });
 
-/** One curated mix in the Your Playlists rail: drawn mosque artwork in
- *  the mix's own night palette, title beneath, and a play button
- *  that starts the full-screen player without opening the mix. */
-const MixCard = memo(function MixCard({ mix, onOpen, onPlay }: {
-  mix: Mix; onOpen: (mix: Mix) => void; onPlay: (mix: Mix) => void;
-}) {
-  return (
-    <PressScale onPress={() => onOpen(mix)} haptic="light"
-      accessibilityLabel={`${mix.title} mix. ${mix.tagline}. ${mix.items.length} surahs, ${mixAyahCount(mix)} ayahs.`}
-      style={s.mixCard}>
-      <LinearGradient colors={[mix.palette[0], mix.palette[1]]}
-        start={{ x: 0, y: 0 }} end={{ x: 0.3, y: 1 }} style={s.mixCardInner}>
-        <View>
-          <MosqueArtwork palette={mix.palette} seed={mix.id} height={104} />
-          <Text accessibilityLanguage="ar" maxFontSizeMultiplier={1.2}
-            style={[arabicText(24), s.mixArabic]}>{mix.arabic}</Text>
-          <PressScale onPress={() => onPlay(mix)} haptic="light" hitSlop={6}
-            accessibilityLabel={`Play ${mix.title} mix now`}
-            style={[s.mixPlay, { backgroundColor: mix.palette[2] }]}>
-            <Icon name="play.fill" size={15} color={mix.palette[1]} weight="bold" solid />
-          </PressScale>
-        </View>
-        <View style={s.mixText}>
-          <View style={s.mixTitleRow}>
-            <Icon name={mix.icon} size={14} color={mix.palette[2]} weight="semibold" solid />
-            <Text maxFontSizeMultiplier={1.35} numberOfLines={1} style={s.mixTitle}>{mix.title}</Text>
-          </View>
-          <Text maxFontSizeMultiplier={1.4} numberOfLines={2} style={s.mixTagline}>{mix.tagline}</Text>
-          <Text maxFontSizeMultiplier={1.4} style={s.mixMeta}>
-            Curated mix · {mix.items.length} surahs · {mixAyahCount(mix).toLocaleString()} ayahs
-          </Text>
-        </View>
-      </LinearGradient>
-    </PressScale>
-  );
-});
+
 
 /** One of the user's own playlists in the Your Playlists rail:
  *  their cover picture (or drawn cover), their title, gold play. */
@@ -126,20 +90,20 @@ const PlaylistCard = memo(function PlaylistCard({ playlist, onOpen, onPlay }: {
   return (
     <PressScale onPress={() => onOpen(playlist)} haptic="light"
       accessibilityLabel={`${playlist.title} playlist. ${playlist.items.length} surahs, ${playlistAyahCount(playlist)} ayahs.`}
-      style={s.mixCard}>
+      style={s.playlistCard}>
       <View>
         <PlaylistCover playlist={playlist} height={104} radius={radius.card} />
         <PressScale onPress={() => onPlay(playlist)} haptic="light" hitSlop={6}
           accessibilityLabel={`Play ${playlist.title} playlist now`}
-          style={[s.mixPlay, { backgroundColor: '#E3C878' }]}>
+          style={[s.playlistPlay, { backgroundColor: '#E3C878' }]}>
           <Icon name="play.fill" size={15} color="#052E20" weight="bold" solid />
         </PressScale>
       </View>
       <View style={s.playlistText}>
-        <View style={s.mixTitleRow}>
+        <View style={s.playlistTitleRow}>
           <Icon name={playlist.icon} size={14} color="#9A7B2D" weight="semibold" solid />
           <Text maxFontSizeMultiplier={1.35} numberOfLines={1}
-            style={[s.mixTitle, { color: colors.text }]}>{playlist.title}</Text>
+            style={[s.playlistTitle, { color: colors.text }]}>{playlist.title}</Text>
         </View>
         <Text maxFontSizeMultiplier={1.4} numberOfLines={2}
           style={[s.playlistMeta, { color: colors.muted }]}>
@@ -311,11 +275,9 @@ export default function Home() {
   // Friday: Dhuhr is Jumu‘ah, and the day carries Surah Al-Kahf —
   // the pattern leading Quran apps surface on the home screen.
   const isFriday = now.getDay() === 5;
-  // The voice every mix and the player use: whichever reciter was
+  // The voice the player uses: whichever reciter was
   // last selected (settings.reciter is the single source of truth).
   const reciter = findReciter(settings.reciter) ?? RECITERS[0];
-  const openMix = useCallback((mix: Mix) => router.push(`/mixes/${mix.id}`), [router]);
-  const playMix = useCallback((mix: Mix) => router.push(`/now-playing?mix=${mix.id}`), [router]);
   const displayName = (name: string) => (isFriday && name === 'Dhuhr' ? 'Jumu‘ah' : name);
 
   // After Isha, count down to tomorrow's real Fajr (the Prayer tab
@@ -457,7 +419,7 @@ export default function Home() {
             style={s.duoCardWrap}>
             <Card style={s.duoCardPlain}>
               <View style={s.reciterTopRow}>
-                <ReciterAvatar id={reciter.id} label={reciter.label} arabic={reciter.arabic} photo={reciter.photo} size={38} />
+                <ReciterAvatar id={reciter.id} label={reciter.label} arabic={reciter.arabic} photo={reciter.photo} focus={reciter.photoFocus} size={38} />
                 <View style={[s.reciterPlay, { backgroundColor: colors.primary }]}>
                   <Icon name="play.fill" size={14} color={colors.onPrimary} weight="bold" solid />
                 </View>
@@ -502,7 +464,7 @@ export default function Home() {
               onPress={() => { update({ reciter: r.id }); router.push(`/now-playing?surah=${lastRead?.surah ?? 1}&ayah=${lastRead?.ayah ?? 1}`); }}
               style={s.voiceItem}>
               <View style={[s.voiceRing, active && { borderColor: colors.primary, borderWidth: 2.5 }]}>
-                <ReciterAvatar id={r.id} label={r.label} arabic={r.arabic} photo={r.photo} size={80} />
+                <ReciterAvatar id={r.id} label={r.label} arabic={r.arabic} photo={r.photo} focus={r.photoFocus} size={80} />
               </View>
               <Text maxFontSizeMultiplier={1.3} numberOfLines={2}
                 style={[s.voiceName, { color: active ? colors.primary : colors.text }]}>{r.label}</Text>
@@ -517,7 +479,7 @@ export default function Home() {
           onAction={() => router.push('/playlists')} />
         <ScrollView horizontal showsHorizontalScrollIndicator={false}
           decelerationRate="fast" snapToInterval={180}
-          contentContainerStyle={s.mixRail}>
+          contentContainerStyle={s.playlistRail}>
           {visiblePlaylists(playlists).map(p => (
             <PlaylistCard key={p.id} playlist={p}
               onOpen={pl => router.push(`/playlists/${pl.id}`)}
@@ -529,22 +491,19 @@ export default function Home() {
               savePlaylist(p);
               router.push(`/playlists/${p.id}?edit=1`);
             }}
-            style={s.mixCard}>
+            style={s.playlistCard}>
             <View style={[s.newPlaylistCover, { backgroundColor: colors.primarySoft }]}>
               <Icon name="plus" size={34} color={colors.primary} weight="bold" solid />
             </View>
             <View style={s.playlistText}>
               <Text maxFontSizeMultiplier={1.35} numberOfLines={1}
-                style={[s.mixTitle, { color: colors.primary }]}>New Playlist</Text>
+                style={[s.playlistTitle, { color: colors.primary }]}>New Playlist</Text>
               <Text maxFontSizeMultiplier={1.4} numberOfLines={2}
                 style={[s.playlistMeta, { color: colors.muted }]}>
                 Your surahs, your order, your picture
               </Text>
             </View>
           </PressScale>
-          {MIXES.map(mix => (
-            <MixCard key={mix.id} mix={mix} onOpen={openMix} onPlay={playMix} />
-          ))}
         </ScrollView>
       </FadeIn>
 
@@ -771,25 +730,18 @@ const s = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center',
   },
   // Your Playlists rail: dark premium cards, drawn artwork, gold play.
-  mixRail: { paddingHorizontal: space.gutter, gap: space.md, paddingBottom: space.xs },
-  mixCard: { width: 168 },
-  mixCardInner: { borderRadius: radius.card, overflow: 'hidden', flex: 1 },
-  mixArabic: {
-    position: 'absolute', top: space.sm, left: 0, right: 0,
-    textAlign: 'center', color: 'rgba(255,255,255,0.92)',
-  },
-  mixPlay: {
+  playlistRail: { paddingHorizontal: space.gutter, gap: space.md, paddingBottom: space.xs },
+  playlistCard: { width: 168 },
+  playlistCardInner: { borderRadius: radius.card, overflow: 'hidden', flex: 1 },
+  playlistPlay: {
     position: 'absolute', right: space.md, bottom: -16, zIndex: 2,
     width: 38, height: 38, borderRadius: 19,
     alignItems: 'center', justifyContent: 'center',
     shadowColor: '#000000', shadowOpacity: 0.35, shadowRadius: 8,
     shadowOffset: { width: 0, height: 3 }, elevation: 4,
   },
-  mixText: { padding: space.lg, paddingTop: space.xl },
-  mixTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  mixTitle: { fontSize: 16, fontWeight: '700', letterSpacing: -0.2, color: '#FFFFFF', flexShrink: 1 },
-  mixTagline: { ...type.footnote, color: 'rgba(255,255,255,0.78)', marginTop: 3, minHeight: 36 },
-  mixMeta: { ...type.caption, color: 'rgba(255,255,255,0.55)', marginTop: space.sm },
+  playlistTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  playlistTitle: { fontSize: 16, fontWeight: '700', letterSpacing: -0.2, color: '#FFFFFF', flexShrink: 1 },
   playlistText: { paddingTop: space.xl },
   playlistMeta: { ...type.footnote, color: '#6E675C', marginTop: 3, minHeight: 36 },
   newPlaylistCover: {

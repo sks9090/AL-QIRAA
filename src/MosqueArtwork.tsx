@@ -4,7 +4,7 @@ import Svg, { Circle, Defs, LinearGradient as SvgGradient, Mask, Path, Rect, Sto
 import { PatternWatermark } from './ui';
 import { radius } from './theme';
 
-/* v32: extracted from now-playing so Home/mixes don't import the whole
+/* v32: extracted from now-playing so Home don't import the whole
  * player screen (audio, slider) for this artwork. */
 /* ------------------------------------------------------------------ */
 /* Drawn artwork — ALQIRAA's own mosque scene, in code.                */
@@ -12,8 +12,8 @@ import { radius } from './theme';
 /* A pointed arch framing a domed mosque with two minarets, a         */
 /* crescent and a seeded star field, all vector shapes in the         */
 /* logo-green family. No copied or hotlinked imagery anywhere: the    */
-/* same component paints the home mix cards, the mix screen hero      */
-/* and this player, tinted per mix so each queue has its own night.   */
+/* same component paints the player      */
+/* and this player, tinted so each queue has its own night.   */
 /* ------------------------------------------------------------------ */
 
 function hashSeed(seed: string): number {
@@ -22,7 +22,7 @@ function hashSeed(seed: string): number {
   return h >>> 0;
 }
 
-/** Deterministic star field — same mix, same sky, every launch. */
+/** Deterministic star field — same seed, same sky, every launch. */
 function stars(seed: string, count: number) {
   let state = hashSeed(seed) || 1;
   const next = () => {

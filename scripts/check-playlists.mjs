@@ -14,7 +14,7 @@ const fails = [];
 const need = (c, m) => { if (!c) fails.push(m); };
 
 const playlists = read('src/playlists.ts');
-for (const fn of ['createPlaylist', 'playlistFromMix', 'sanitizePlaylists',
+for (const fn of ['createPlaylist', 'sanitizePlaylists',
   'mergePlaylists', 'playlistsForSync', 'moveItem', 'playlistQueue']) {
   need(playlists.includes(`function ${fn}`) || playlists.includes(`const ${fn}`),
     `playlists.ts missing ${fn}`);
@@ -34,9 +34,6 @@ need(index.includes('New Playlist') && index.includes('visiblePlaylists'),
 const home = read('app/(tabs)/index.tsx');
 need(home.includes('PlaylistCard') && home.includes('New Playlist'),
   'home rail missing user playlists');
-const mix = read('app/mixes/[id].tsx');
-need(mix.includes('playlistFromMix') && mix.includes('Make It Yours'),
-  'mix copy-to-editable missing');
 const player = read('app/now-playing.tsx');
 need(player.includes('playlistQueue') && player.includes('PlaylistCover')
   && player.includes('Your Playlist'), 'player playlist support missing');
@@ -53,11 +50,10 @@ need(detail.includes('action="Add surahs"') && detail.includes('rowPlayText'),
   'Add/Play clarity missing');
 need(detail.includes('headerTitle') && detail.includes("editing ? (headerTitle"),
   'header title must stay frozen while typing (ghosting)');
-need(home.includes('title="Your Playlists"') && home.includes('Curated mix'),
-  'home rail must be Your Playlists with Curated mix labels');
-need(index.includes('title="Curated mixes"'), 'curated mixes section missing');
-for (const f of ['app/(tabs)/index.tsx','app/playlists/index.tsx','app/mixes/[id].tsx','app/now-playing.tsx','src/firstrun.ts','README.md']) {
+need(home.includes('title="Your Playlists"'), 'home rail must be Your Playlists');
+for (const f of ['app/(tabs)/index.tsx','app/playlists/index.tsx','app/now-playing.tsx','src/firstrun.ts','README.md']) {
   need(!read(f).includes('Made For You'), `${f} still says Made For You`);
+  need(!/Curated mix|MIXES|mixById|playlistFromMix/.test(read(f)), `${f} still has premade playlists`);
 }
 const sync = read('src/sync.ts');
 need(sync.includes('mergePlaylists') && sync.includes('playlistsForSync'),

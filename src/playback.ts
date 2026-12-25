@@ -17,7 +17,7 @@ import { IS_REAL_BUILD } from './buildEnv';
 /**
  * Single-player guarantee. Exactly one audio player in the whole app
  * may be audible at a time: claiming playback hard-kills EVERY other
- * claimant (reader vs Now Playing/mixes vs kids vs previews vs
+ * claimant (reader vs Now Playing vs kids vs previews vs
  * practice), so two recitations can never overlap and echo.
  *
  * The registry tracks *all* live claimants, not just the latest one.
@@ -300,7 +300,7 @@ export function killPlayer(player: { pause: () => void; remove: () => void } | n
  *  keeps going and this describes it for the bar above the tab bar. */
 export type MiniPlayerState = {
   title: string; subtitle: string; playing: boolean;
-  photo?: string; label: string; arabic?: string;
+  photo?: string; photoFocus?: string; label: string; arabic?: string;
   /** Surah this mini belongs to, so it can hide only while that
    *  surah's own reader bar is on screen (not every reader). */
   surahNo?: number;

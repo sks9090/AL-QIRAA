@@ -94,7 +94,7 @@ export default function Reciters() {
             onPress={() => { update({ reciter: r.id }); router.push(`/now-playing?surah=${lastRead?.surah ?? 1}&ayah=${lastRead?.ayah ?? 1}`); }}
             style={[s.cell, { width: cell, backgroundColor: colors.surface, borderColor: active ? colors.primary : colors.border }]}>
             <View>
-              <ReciterAvatar id={r.id} label={r.label} arabic={r.arabic} photo={r.photo} size={face} />
+              <ReciterAvatar id={r.id} label={r.label} arabic={r.arabic} photo={r.photo} focus={r.photoFocus} size={face} />
               <View style={[s.badge, { backgroundColor: active ? colors.primary : colors.primarySoft, borderColor: colors.surface }]}>
                 <Icon name={active ? 'checkmark' : 'play.fill'} size={11} color={active ? colors.onPrimary : colors.primary} weight="bold" solid />
               </View>

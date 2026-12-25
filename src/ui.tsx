@@ -936,8 +936,8 @@ function reciterThumb(photo: string): string {
   const m = photo.match(/^(https:\/\/upload\.wikimedia\.org\/wikipedia\/commons)\/([0-9a-f]\/[0-9a-f]{2})\/(.+)$/);
   return m ? `${m[1]}/thumb/${m[2]}/${m[3]}/250px-${m[3]}` : photo;
 }
-export const ReciterAvatar = memo(function ReciterAvatar({ id, label, arabic, size = 40, photo }: {
-  id?: string; label: string; arabic?: string; size?: number; photo?: string;
+export const ReciterAvatar = memo(function ReciterAvatar({ id, label, arabic, size = 40, photo, focus }: {
+  id?: string; label: string; arabic?: string; size?: number; photo?: string; focus?: string;
 }) {
   const colors = useColors();
   const [broken, setBroken] = useState(false);
@@ -955,7 +955,7 @@ export const ReciterAvatar = memo(function ReciterAvatar({ id, label, arabic, si
     return (
       <ExpoImage source={{ uri: thumbBroken ? photo : reciterThumb(photo) }} accessible={false} cachePolicy="memory-disk"
         recyclingKey={id ?? label}
-        onError={() => (thumbBroken ? setBroken(true) : setThumbBroken(true))} contentFit="cover" contentPosition={{ top: '6%', left: '50%' }}
+        onError={() => (thumbBroken ? setBroken(true) : setThumbBroken(true))} contentFit="cover" contentPosition={{ top: '6%', left: (focus ?? '50%') as `${number}%` }}
         style={{
           width: size, height: size, borderRadius: size / 2,
           borderWidth: 1.5, borderColor: colors.gold, backgroundColor: g1,

@@ -1069,7 +1069,7 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
       title: metaRef.current?.englishName ?? `Surah ${engineSurahRef.current}`,
       subtitle: `${reciter?.label ?? 'ALQIRAA'} · Ayah ${ayahNo}${isPaused ? ' · Paused' : ''}`,
       playing: !isPaused,
-      photo: reciter?.photo, label: reciter?.label ?? 'ALQIRAA',
+      photo: reciter?.photo, photoFocus: reciter?.photoFocus, label: reciter?.label ?? 'ALQIRAA',
       arabic: reciter?.arabic,
       surahNo: engineSurahRef.current,
       fromReader: true,
@@ -2805,7 +2805,7 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
           <ReciterAvatar id={externalMini ? undefined : reciter?.id}
             label={externalMini?.label ?? reciterLabel}
             arabic={externalMini?.arabic ?? reciter?.arabic}
-            photo={externalMini?.photo ?? reciter?.photo} size={40} />
+            photo={externalMini?.photo ?? reciter?.photo} focus={externalMini?.photoFocus ?? reciter?.photoFocus} size={40} />
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={[s.pillTitle, { color: colors.text }]}
               numberOfLines={1} maxFontSizeMultiplier={1.4}>
@@ -3332,7 +3332,7 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
               accessibilityRole="radio" accessibilityLabel={r.label}
               accessibilityState={{ selected: findReciter(settings.reciter)?.id === r.id }}
               style={({ pressed }) => [s.reciterRow, pressed && { backgroundColor: colors.pressed }]}>
-              <ReciterAvatar id={r.id} label={r.label} arabic={r.arabic} photo={r.photo} size={36} />
+              <ReciterAvatar id={r.id} label={r.label} arabic={r.arabic} photo={r.photo} focus={r.photoFocus} size={36} />
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text numberOfLines={1} style={{ color: colors.text, ...type.subhead, fontWeight: findReciter(settings.reciter)?.id === r.id ? '700' : '500' }}>
                   {r.label}

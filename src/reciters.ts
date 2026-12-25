@@ -19,6 +19,8 @@ export type ReciterStyle = { id: string; label: string; bitrate: number };
 export type Reciter = {
   id: string; label: string; arabic: string;
   bitrate: number; style?: string; photo?: string;
+  /** Horizontal focus for group photos (e.g. '25%'). */
+  photoFocus?: string;
   /** Whole-surah files only (no per-ayah files exist for this voice). */
   surahAudio?: boolean;
   /** Same person, other recitation styles — one entry per person. */
@@ -77,7 +79,7 @@ export const RECITERS: Reciter[] = [
   { id: 'ar.tawfeeqassayegh', label: 'Tawfeeq as-Sayegh', arabic: 'توفيق الصايغ', bitrate: 128, style: 'Whole surah', surahAudio: true },
   { id: 'ar.muhammadalluhaidan', label: 'Muhammad al-Luhaidan', arabic: 'محمد اللحيدان', bitrate: 128, style: 'Whole surah', surahAudio: true },
   { id: 'ar.yasseralmazroyee', label: 'Yasser al-Mazroyee', arabic: 'ياسر المزروعي', bitrate: 128, style: 'Whole surah', surahAudio: true },
-  { id: 'ar.salahbaothman', label: 'Salah Ba-Othman', arabic: 'صلاح باعثمان', bitrate: 128, style: 'Whole surah', surahAudio: true },
+  { id: 'ar.salahbaothman', label: 'Salah Ba-Othman', arabic: 'صلاح باعثمان', bitrate: 128, style: 'Whole surah', surahAudio: true, photo: `${WM}/e/ef/%D8%B5%D9%84%D8%A7%D8%AD_%D8%A8%D8%A7%D8%B9%D8%AB%D9%85%D8%A7%D9%86.jpg` },
   { id: 'ar.abdulmohsenalharthy', label: 'Abdul Mohsen al-Harthy', arabic: 'عبد المحسن الحارثي', bitrate: 128, style: 'Whole surah', surahAudio: true },
   { id: 'ar.abdullahkhulaifi', label: 'Abdullah al-Khulaifi', arabic: 'عبد الله الخليفي', bitrate: 128, style: 'Whole surah', surahAudio: true },
   { id: 'ar.abdulazizazzahrani', label: 'Abdul Aziz az-Zahrani', arabic: 'عبد العزيز الزهراني', bitrate: 128, style: 'Whole surah', surahAudio: true },
@@ -93,25 +95,25 @@ export const RECITERS: Reciter[] = [
   { id: 'ar.abdulwadoodhaneef', label: 'Abdul Wadood Haneef', arabic: 'عبد الودود حنيف', bitrate: 128, style: 'Whole surah', surahAudio: true },
   { id: 'ar.abdurrasheedsufiabialhaarithanalkasaaee', label: 'Abdur-Rasheed Sufi', arabic: 'عبد الرشيد صوفي', bitrate: 128, style: 'Whole surah', surahAudio: true },
   { id: 'ar.abubakraldhabi', label: 'Abu Bakr adh-Dhabi', arabic: 'أبو بكر الذهبي', bitrate: 128, style: 'Whole surah', surahAudio: true },
-  { id: 'ar.ahmadalhawashy', label: 'Ahmad al-Hawashy', arabic: 'أحمد الحواشي', bitrate: 128, style: 'Whole surah', surahAudio: true },
+  { id: 'ar.ahmadalhawashy', label: 'Ahmad al-Hawashy', arabic: 'أحمد الحواشي', bitrate: 128, style: 'Whole surah', surahAudio: true, photo: `${WM}/c/cd/Alhawashi.jpg` },
   { id: 'ar.ahmedalhammad', label: 'Ahmed al-Hammad', arabic: 'أحمد الحماد', bitrate: 128, style: 'Whole surah', surahAudio: true },
-  { id: 'ar.ahmedamir', label: 'Ahmed Amir', arabic: 'أحمد عامر', bitrate: 128, style: 'Whole surah', surahAudio: true },
-  { id: 'ar.alzainmohamedahmed', label: 'Al-Zain Mohamed Ahmed', arabic: 'الزين محمد أحمد', bitrate: 128, style: 'Whole surah', surahAudio: true },
+  { id: 'ar.ahmedamir', label: 'Ahmed Amir', arabic: 'أحمد عامر', bitrate: 128, style: 'Whole surah', surahAudio: true, photo: `${WM}/a/a8/Ahmad_Mohammad_Amer_in_International_Quran_Competition%27s_participants_Meeting_With_Ali_Khamenei_2013_010.jpg` },
+  { id: 'ar.alzainmohamedahmed', label: 'Al-Zain Mohamed Ahmed', arabic: 'الزين محمد أحمد', bitrate: 128, style: 'Whole surah', surahAudio: true, photo: `${WM}/9/9e/%D8%A7%D9%84%D8%B2%D9%8A%D9%86_%D9%85%D8%AD%D9%85%D8%AF_%D8%A3%D8%AD%D9%85%D8%AF.png` },
   { id: 'ar.emadalmansary', label: 'Emad al-Mansary', arabic: 'عماد المنصري', bitrate: 128, style: 'Whole surah', surahAudio: true },
   { id: 'ar.fouadalkhamiri', label: 'Fouad al-Khamiri', arabic: 'فؤاد الخامري', bitrate: 128, style: 'Whole surah', surahAudio: true },
   { id: 'ar.hamadsinan', label: 'Hamad Sinan', arabic: 'حمد سنان', bitrate: 128, style: 'Whole surah', surahAudio: true },
   { id: 'ar.hatemfarid', label: 'Hatem Farid', arabic: 'حاتم فريد', bitrate: 128, style: 'Whole surah', surahAudio: true },
-  { id: 'ar.imadzuhairhafez', label: 'Imad Zuhair Hafez', arabic: 'عماد زهير حافظ', bitrate: 128, style: 'Whole surah', surahAudio: true },
+  { id: 'ar.imadzuhairhafez', label: 'Imad Zuhair Hafez', arabic: 'عماد زهير حافظ', bitrate: 128, style: 'Whole surah', surahAudio: true, photo: `${WM}/7/7d/%D8%A7%D9%84%D8%B4%D9%8A%D8%AE_%D8%B9%D9%85%D8%A7%D8%AF_%D8%B2%D9%87%D9%8A%D8%B1_%D8%AD%D8%A7%D9%81%D8%B8.jpg` },
   { id: 'ar.jamaanalosaimi', label: 'Jamaan al-Osaimi', arabic: 'جمعان العصيمي', bitrate: 128, style: 'Whole surah', surahAudio: true },
   { id: 'ar.khaledbarakat', label: 'Khaled Barakat', arabic: 'خالد بركات', bitrate: 128, style: 'Whole surah', surahAudio: true },
-  { id: 'ar.khalidalmohanna', label: 'Khalid al-Mohanna', arabic: 'خالد المهنا', bitrate: 128, style: 'Whole surah', surahAudio: true },
+  { id: 'ar.khalidalmohanna', label: 'Khalid al-Mohanna', arabic: 'خالد المهنا', bitrate: 128, style: 'Whole surah', surahAudio: true, photo: `${WM}/c/ca/Khalid_al-Muhanna.png` },
   { id: 'ar.mahmoudelsheimy', label: 'Mahmoud el-Sheimy', arabic: 'محمود الشيمي', bitrate: 128, style: 'Whole surah', surahAudio: true },
   { id: 'ar.mohamedhassan', label: 'Mohamed Hassan', arabic: 'محمد حسان', bitrate: 128, style: 'Whole surah', surahAudio: true },
   { id: 'ar.mohammadismaeelalmuqaddim', label: 'Mohammad Ismaeel al-Muqaddim', arabic: 'محمد إسماعيل المقدم', bitrate: 128, style: 'Whole surah', surahAudio: true },
   { id: 'ar.musabilal', label: 'Musa Bilal', arabic: 'موسى بلال', bitrate: 128, style: 'Whole surah', surahAudio: true },
   { id: 'ar.mustafaallahouni', label: 'Mustafa al-Lahouni', arabic: 'مصطفى اللاهوني', bitrate: 128, style: 'Whole surah', surahAudio: true },
   { id: 'ar.neamahalhassan', label: 'Neamah al-Hassan', arabic: 'نعمة الحسن', bitrate: 128, style: 'Whole surah', surahAudio: true },
-  { id: 'ar.saberabdulhakam', label: 'Saber Abdul-Hakam', arabic: 'صابر عبد الحكم', bitrate: 128, style: 'Whole surah', surahAudio: true },
+  { id: 'ar.saberabdulhakam', label: 'Saber Abdul-Hakam', arabic: 'صابر عبد الحكم', bitrate: 128, style: 'Whole surah', surahAudio: true, photo: `${WM}/8/89/%D8%A7%D9%84%D9%85%D9%82%D8%B1%D8%A6_%D8%B5%D8%A7%D8%A8%D8%B1_%D8%B9%D8%A8%D8%AF_%D8%A7%D9%84%D8%AD%D9%83%D9%85_%D8%A3%D9%8A%D9%85%D9%86_%D8%B0%D9%88_%D8%A7%D9%84%D8%BA%D9%86%D9%89.jpg`, photoFocus: '25%' },
   { id: 'ar.sadaqatali', label: 'Sadaqat Ali', arabic: 'صداقت علي', bitrate: 128, style: 'Whole surah', surahAudio: true },
   { id: 'ar.saidalshaalan', label: 'Said ash-Shaalan', arabic: 'سعيد الشعلان', bitrate: 128, style: 'Whole surah', surahAudio: true },
   { id: 'ar.salahalhashem', label: 'Salah al-Hashem', arabic: 'صلاح الهاشم', bitrate: 128, style: 'Whole surah', surahAudio: true },

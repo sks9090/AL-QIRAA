@@ -1,12 +1,12 @@
 /**
  * User playlists — Your Playlists, truly yours (v41).
- * Curated mixes are only starting points: copy one and every part
- * (title, description, cover picture, colour, reciter, surahs,
- * order) is the user's to change. Persisted on-device and synced
+ * Only playlists the user creates exist — nothing premade.
+ * Every part (title, description, cover picture, colour, reciter,
+ * surahs, order) is the user's to change. Persisted on-device and synced
  * with the optional account; the cover photo file itself stays on
  * the device that picked it (a local path means nothing elsewhere).
  */
-import { AYAH_COUNTS, itemAyahCount, type Mix, type MixItem } from './mixes';
+import { AYAH_COUNTS, itemAyahCount, type QueueItem } from './queue';
 import { BUNDLED_SURAHS } from './surahMeta';
 
 export type PlaylistItem = {
@@ -130,28 +130,6 @@ export function createPlaylist(title = 'My Playlist'): Playlist {
   };
 }
 
-/** Copy a curated mix into a fully editable user playlist. */
-export function playlistFromMix(mix: Mix): Playlist {
-  const now = Date.now();
-  const palette = PLAYLIST_PALETTES.findIndex(
-    p => p[0] === mix.palette[0] && p[2] === mix.palette[2]);
-  return {
-    id: newId('playlist'),
-    title: mix.title,
-    description: mix.description,
-    palette: palette >= 0 ? palette : 0,
-    icon: PLAYLIST_ICONS.includes(mix.icon) ? mix.icon : PLAYLIST_ICONS[0],
-    reciterId: null,
-    items: mix.items.map(it => ({
-      id: newId('item'), surah: it.surah,
-      from: it.from ?? 1, to: it.to ?? AYAH_COUNTS[it.surah - 1],
-      ...(it.name && it.name !== surahName(it.surah) ? { name: it.name } : {}),
-      ...(it.note ? { note: it.note } : {}),
-    })),
-    createdAt: now, updatedAt: now,
-  };
-}
-
 export const surahName = (n: number) =>
   BUNDLED_SURAHS[n - 1]?.englishName ?? `Surah ${n}`;
 export const surahArabic = (n: number) =>
@@ -162,7 +140,7 @@ export const playlistAyahCount = (p: Playlist) =>
   p.items.reduce((sum, it) => sum + Math.max(0, it.to - it.from + 1), 0);
 
 /** Queue items for the player, in playlist order (or shuffled). */
-export function playlistQueue(p: Playlist, shuffle = false): MixItem[] {
+export function playlistQueue(p: Playlist, shuffle = false): QueueItem[] {
   const items = p.items.map(it => ({
     surah: it.surah, name: itemTitle(it), arabic: surahArabic(it.surah),
     from: it.from, to: it.to, ...(it.note ? { note: it.note } : {}),
@@ -176,7 +154,7 @@ export function playlistQueue(p: Playlist, shuffle = false): MixItem[] {
   return out;
 }
 
-export const queueAyahCount = (q: MixItem[]) =>
+export const queueAyahCount = (q: QueueItem[]) =>
   q.reduce((sum, it) => sum + itemAyahCount(it), 0);
 
 /** Move one item; returns a new array (no-op at the edges). */

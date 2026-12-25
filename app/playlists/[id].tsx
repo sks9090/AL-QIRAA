@@ -15,7 +15,7 @@ import {
   playlistAyahCount, surahArabic, surahName, visiblePlaylists,
   type Playlist, type PlaylistItem,
 } from '../../src/playlists';
-import { AYAH_COUNTS, itemMeta } from '../../src/mixes';
+import { AYAH_COUNTS, itemMeta } from '../../src/queue';
 import { BUNDLED_SURAHS } from '../../src/surahMeta';
 import { fuzzyRank } from '../../src/fuzzy';
 import { findReciter, RECITERS } from '../../src/reciters';
@@ -307,7 +307,7 @@ export default function PlaylistDetail() {
           footnote="The playlist plays in its own reciter. Choose “Follow app” to always use your selected voice.">
           <Row leading={reciter
               ? <ReciterAvatar id={reciter.id} label={reciter.label}
-                  arabic={reciter.arabic} photo={reciter.photo} size={44} />
+                  arabic={reciter.arabic} photo={reciter.photo} focus={reciter.photoFocus} size={44} />
               : <IconTile icon="person.fill" size={44} />}
             title="Reciter"
             subtitle={playlist.reciterId ? reciter?.label : `Follow app · ${reciter?.label ?? ''}`}
@@ -497,7 +497,7 @@ export default function PlaylistDetail() {
                       borderBottomColor: colors.separator,
                     },
                     pressed && { backgroundColor: 'rgba(127,127,127,0.12)' }]}>
-                  <ReciterAvatar id={r.id} label={r.label} arabic={r.arabic} photo={r.photo} size={44} />
+                  <ReciterAvatar id={r.id} label={r.label} arabic={r.arabic} photo={r.photo} focus={r.photoFocus} size={44} />
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <Text maxFontSizeMultiplier={1.4} numberOfLines={1}
                       style={[s.rowName, { color: colors.text }]}>{r.label}</Text>

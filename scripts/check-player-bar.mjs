@@ -34,7 +34,7 @@ for (const mini of [miniFromReader, miniFromNowPlaying, miniOtherSurah]) {
 eq(shouldShowMiniPlayer('/now-playing', miniFromNowPlaying), false, 'mini hidden in now-playing');
 eq(shouldShowMiniPlayer('/now-playing?surah=18&ayah=19', miniFromNowPlaying), false, 'now-playing query');
 // Everywhere else: mini shows (Spotify-style persistence).
-for (const path of ['/', '/quran', '/prayer', '/ask', '/more', '/adhkar', '/mixes/sleep', '/reciters']) {
+for (const path of ['/', '/quran', '/prayer', '/ask', '/more', '/adhkar', '/playlists', '/reciters']) {
   eq(shouldShowMiniPlayer(path, miniFromNowPlaying), true, `mini shows on ${path}`);
 }
 // Auth: mini never covers Sign up / Sign in buttons.

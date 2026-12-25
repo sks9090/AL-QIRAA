@@ -8,14 +8,13 @@ import {
   createPlaylist, playlistAyahCount, visiblePlaylists,
 } from '../../src/playlists';
 import { PlaylistCover } from '../../src/PlaylistCover';
-import { MIXES } from '../../src/mixes';
 import {
-  EmptyState, Group, Icon, IconTile, PressScale, Row, SectionHeader,
+  EmptyState, Icon, IconTile, PressScale,
 } from '../../src/ui';
 import { radius, space, type } from '../../src/theme';
 
 /** Your playlists — fully yours to create and adjust, Apple Music
- *  style. Curated mixes below are only starting points. */
+ *  style. Only playlists the user creates — nothing premade. */
 export default function Playlists() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -83,14 +82,6 @@ export default function Playlists() {
         </View>
       )}
 
-      <SectionHeader title="Curated mixes" />
-      <Group footnote="Curated starting points. Open one and make it yours — your copy is fully editable.">
-        {MIXES.map((mix, i) => (
-          <Row key={mix.id} icon={mix.icon} title={mix.title} subtitle={mix.tagline}
-            last={i === MIXES.length - 1}
-            onPress={() => router.push(`/mixes/${mix.id}`)} />
-        ))}
-      </Group>
     </ScrollView>
   );
 }

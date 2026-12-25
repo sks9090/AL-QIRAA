@@ -125,7 +125,7 @@ function Picker<T extends string | number>({ icon, title, options, value, open, 
           <View style={[s.optionRow, !(last && i === shown.length - 1) && {
             borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.separator,
           }]}>
-            {!!avatars && <ReciterAvatar id={String(o.id)} label={o.label} arabic={o.arabic} photo={(o as any).photo} size={38} />}
+            {!!avatars && <ReciterAvatar id={String(o.id)} label={o.label} arabic={o.arabic} photo={(o as any).photo} focus={(o as any).photoFocus} size={38} />}
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text maxFontSizeMultiplier={1.6} numberOfLines={1}
                 style={[s.optionTitle, { color: colors.text }]}>{o.label}</Text>

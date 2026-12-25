@@ -141,7 +141,6 @@ function RootStack() {
         <Stack.Screen name="hadith/index" options={{ title: translate(settings.uiLanguage, 'Hadith') }} />
         <Stack.Screen name="hadith/[collection]" options={{ title: translate(settings.uiLanguage, 'Hadith') }} />
         <Stack.Screen name="surah/[id]" options={{ title: translate(settings.uiLanguage, 'Surah') }} />
-        <Stack.Screen name="mixes/[id]" options={{ title: translate(settings.uiLanguage, 'Mix') }} />
         <Stack.Screen name="playlists/index" options={{ title: translate(settings.uiLanguage, 'Your Playlists') }} />
         <Stack.Screen name="playlists/[id]" options={{ title: translate(settings.uiLanguage, 'Playlist') }} />
         {/* Immersive player draws its own chrome; back is the
