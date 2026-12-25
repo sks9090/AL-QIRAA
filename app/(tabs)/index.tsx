@@ -290,7 +290,7 @@ export default function Home() {
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: colors.bg }}
-      contentContainerStyle={{ paddingTop: insets.top + space.sm, paddingBottom: space.xxxl }}
+      contentContainerStyle={{ paddingTop: insets.top + space.sm, paddingBottom: 168 }}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}>
       <View style={s.topRow}>
         <View style={{ flex: 1 }}>
@@ -331,7 +331,7 @@ export default function Home() {
       {loading && !prayer && <SkeletonRows count={4} />}
 
       {prayer && (
-        <FadeIn delay={40}>
+        <View>
           <PressScale onPress={() => router.push('/prayer')}
             accessibilityLabel={`Next prayer ${displayName(nextName)} at ${formatTiming(next ? prayer.timings[nextName] : tomorrow?.timings.Fajr, settings.timeFormat)}. ${PRAYERS.map(n => `${displayName(n)} ${formatTiming(prayer.timings[n], settings.timeFormat)}`).join(', ')}. Open prayer times.`}
             haptic="light" style={s.heroWrap}>
@@ -377,7 +377,7 @@ export default function Home() {
               </View>
             </SkyHero>
           </PressScale>
-        </FadeIn>
+        </View>
       )}
 
       <FadeIn delay={90}>
@@ -602,7 +602,7 @@ const s = StyleSheet.create({
   heroWrap: { marginHorizontal: space.gutter },
   topRow: {
     flexDirection: 'row', alignItems: 'center', gap: space.md,
-    paddingHorizontal: space.gutter, paddingTop: space.sm, paddingBottom: space.lg,
+    paddingHorizontal: space.gutter, paddingTop: space.sm, paddingBottom: space.xl,
   },
   topDate: { ...type.title },
   topSub: { ...type.subhead, marginTop: 2 },

@@ -837,7 +837,7 @@ export const ReciterAvatar = memo(function ReciterAvatar({ id, label, arabic, si
   if (photo && !broken) {
     return (
       <ExpoImage source={{ uri: photo }} accessible={false} cachePolicy="memory-disk"
-        onError={() => setBroken(true)} contentFit="cover"
+        onError={() => setBroken(true)} contentFit="cover" contentPosition={{ top: '6%', left: '50%' }}
         style={{
           width: size, height: size, borderRadius: size / 2,
           borderWidth: 1.5, borderColor: colors.gold, backgroundColor: g1,

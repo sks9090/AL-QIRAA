@@ -7,9 +7,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
 import Slider from '@react-native-community/slider';
-import { claimAudio, IS_REAL_BUILD, killPlayer, setMiniPlayer, tunePlayer } from '../src/playback';
+import { claimAudio, getPlayerSession, IS_REAL_BUILD, killPlayer, setMiniPlayer, setPlayerSession, tunePlayer } from '../src/playback';
 import Svg, { Circle, Defs, LinearGradient as SvgGradient, Mask, Path, Rect, Stop } from 'react-native-svg';
-import { audioUrl, fetchSurahs } from '../src/api';
+import { audioUrl } from '../src/api';
+import { BUNDLED_SURAHS } from '../src/surahMeta';
 import { friendlyMessage } from '../src/net';
 import {
   globalAyah, itemAyahCount, itemFrom, itemMeta, itemTo, mixById,
@@ -61,7 +62,7 @@ export const MosqueArtwork = memo(function MosqueArtwork({
 }) {
   const [deep, deeper, accent] = palette;
   const gid = useMemo(() => `sky${hashSeed(seed) % 100000}`, [seed]);
-  const starField = useMemo(() => stars(seed, height < 150 ? 18 : 42), [seed, height]);
+  const starField = useMemo(() => stars(seed, height < 150 ? 12 : 24), [seed, height]);
   const silhouette = '#02120B';
   return (
     <View pointerEvents="none" accessibilityElementsHidden
@@ -164,31 +165,21 @@ export default function NowPlaying() {
   const singleSurah = !mix && params.surah
     ? Math.min(114, Math.max(1, Number(params.surah) || 1)) : null;
 
-  const [singleName, setSingleName] = useState<{ name: string; arabic: string } | null>(null);
-  useEffect(() => {
-    if (!singleSurah) return;
-    let alive = true;
-    fetchSurahs()
-      .then(list => {
-        const meta = list.find(s => s.number === singleSurah);
-        if (alive && meta) setSingleName({ name: meta.englishName, arabic: meta.name });
-      })
-      .catch(() => { /* placeholder name below still reads fine offline */ });
-    return () => { alive = false; };
-  }, [singleSurah]);
-
+  const singleName = singleSurah
+    ? BUNDLED_SURAHS.find(s => s.number === singleSurah) : undefined;
   const queue: MixItem[] = useMemo(() => {
     if (mix) return mix.items;
     if (singleSurah) {
       return [{
         surah: singleSurah,
-        name: singleName?.name ?? `Surah ${singleSurah}`,
-        arabic: singleName?.arabic ?? '',
+        name: singleName?.englishName ?? `Surah ${singleSurah}`,
+        arabic: singleName?.name ?? '',
       }];
     }
     return [];
   }, [mix, singleSurah, singleName]);
 
+  const queueKey = mix ? `mix:${mix.id}` : `surah:${singleSurah ?? 0}`;
   const palette: [string, string, string] = mix?.palette
     ?? [colors.heroFrom, colors.heroTo, colors.heroGold];
   const reciter = RECITERS.find(r => r.id === settings.reciter) ?? RECITERS[0];
@@ -241,6 +232,7 @@ export default function NowPlaying() {
     prefetchRef.current.clear();
     setPlaying(false);
     setBuffering(false);
+    if (getPlayerSession()?.player === playerRef.current) setPlayerSession(null);
   }, []);
 
   const failCalmly = useCallback((e: unknown) => {
@@ -258,6 +250,36 @@ export default function NowPlaying() {
     if (i + 1 < q.length) return { i: i + 1, a: itemFrom(q[i + 1]) };
     return wrap && q.length > 0 ? { i: 0, a: itemFrom(q[0]) } : null;
   }, []);
+
+
+  const handleStatus = useCallback((i: number, clampedAyah: number, player: AudioPlayer, status: any) => {
+    const target = stateRef.current.queue[i];
+    if (!target) return;
+    if (status.error) { failCalmly(new Error('network request failed')); return; }
+    if (status.isLoaded) {
+      if (watchdogRef.current) { clearTimeout(watchdogRef.current); watchdogRef.current = null; }
+      setBuffering(!!status.isBuffering);
+      setProgress({ current: status.currentTime ?? 0, duration: status.duration ?? 0 });
+      if (status.duration > 0) durationsRef.current.push(status.duration);
+    }
+    const earlySwap = !status.didJustFinish && status.isLoaded
+      && status.duration > 1.5
+      && (status.currentTime ?? 0) >= status.duration - 0.25
+      && !!nextPosition(i, clampedAyah, stateRef.current.repeat);
+    if ((!status.didJustFinish && !earlySwap) || finishedPlayerRef.current === player) return;
+    finishedPlayerRef.current = player;
+    recordAyahsRead(target.surah, [clampedAyah], status.duration ?? 0);
+    const next = nextPosition(i, clampedAyah, stateRef.current.repeat);
+    if (next) {
+      startAtRef.current(next.i, next.a);
+    } else {
+      stopPlayer();
+      setFinished(true);
+      setProgress(p => ({ current: p.duration, duration: p.duration }));
+    }
+  }, [failCalmly, nextPosition, recordAyahsRead, stopPlayer]);
+  const handleStatusRef = useRef(handleStatus);
+  handleStatusRef.current = handleStatus;
 
   const startAt = useCallback((i: number, a: number) => {
     const { queue: q, reciterId } = stateRef.current;
@@ -332,39 +354,18 @@ export default function NowPlaying() {
 
     player.addListener('playbackStatusUpdate', (status: any) => {
       if (playerRef.current !== player) return;
-      if (status.error) { failCalmly(new Error('network request failed')); return; }
-      if (status.isLoaded) {
-        if (watchdogRef.current) { clearTimeout(watchdogRef.current); watchdogRef.current = null; }
-        setBuffering(!!status.isBuffering);
-        setProgress({
-          current: status.currentTime ?? 0,
-          duration: status.duration ?? 0,
-        });
-        if (status.duration > 0) durationsRef.current.push(status.duration);
-      }
-      // Gapless swap ~0.25s before the file ends (trailing silence),
-      // when a next ayah exists — continuous recitation, no breath gap.
-      const earlySwap = !status.didJustFinish && status.isLoaded
-        && status.duration > 1.5
-        && (status.currentTime ?? 0) >= status.duration - 0.25
-        && !!nextPosition(i, clampedAyah, stateRef.current.repeat);
-      if ((!status.didJustFinish && !earlySwap) || finishedPlayerRef.current === player) return;
-      finishedPlayerRef.current = player;
-      // Listened to completion counts, once per day per ayah — the
-      // same honest measure the reader uses.
-      recordAyahsRead(target.surah, [clampedAyah], status.duration ?? 0);
-      const next = nextPosition(i, clampedAyah, stateRef.current.repeat);
-      if (next) {
-        startAtRef.current(next.i, next.a);
-      } else {
-        stopPlayer();
-        setFinished(true);
-        setProgress(p => ({ current: p.duration, duration: p.duration }));
-      }
+      const sess = getPlayerSession();
+      if (sess && sess.player === player && sess.onStatus) sess.onStatus(status, i, clampedAyah, player);
+      else handleStatusRef.current(i, clampedAyah, player, status);
+    });
+    setPlayerSession({
+      key: queueKey, player, prefetch: prefetchRef.current,
+      itemIndex: i, ayah: clampedAyah,
+      onStatus: (status, si, sa, sp) => handleStatusRef.current(si, sa, sp, status),
     });
     claimAudio(() => killPlayer(player));
     try { player.play(); } catch (e) { failCalmly(e); }
-  }, [failCalmly, mix?.title, nextPosition, recordAyahsRead, stopPlayer]);
+  }, [failCalmly, mix?.title, nextPosition, queueKey, recordAyahsRead, stopPlayer]);
   startAtRef.current = startAt;
 
   // Autoplay the tapped queue once, and set the audio session the
@@ -379,7 +380,24 @@ export default function NowPlaying() {
     }).catch(() => {});
     if (!startedRef.current && queue.length > 0) {
       startedRef.current = true;
-      startAtRef.current(itemIndex, ayah);
+      const sess = getPlayerSession();
+      if (sess && sess.key === queueKey && sess.player) {
+        // Expand from mini-player: adopt the live player exactly
+        // where it is — same ayah, same second, no restart.
+        playerRef.current = sess.player;
+        prefetchRef.current = sess.prefetch;
+        sess.onStatus = (status, si, sa, sp) => handleStatusRef.current(si, sa, sp, status);
+        setItemIndex(sess.itemIndex);
+        setAyah(sess.ayah);
+        setPlaying(!!sess.player.playing);
+        setProgress({
+          current: sess.player.currentTime ?? 0,
+          duration: sess.player.duration ?? 0,
+        });
+        setMiniPlayer(null);
+      } else {
+        startAtRef.current(itemIndex, ayah);
+      }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [queue.length]);
@@ -466,6 +484,13 @@ export default function NowPlaying() {
 
   const minimize = useCallback(() => {
     minimizedRef.current = true;
+    if (playerRef.current) {
+      setPlayerSession({
+        key: queueKey, player: playerRef.current, prefetch: prefetchRef.current,
+        itemIndex, ayah,
+        onStatus: getPlayerSession()?.onStatus,
+      });
+    }
     const publish = (isPlaying: boolean) => setMiniPlayer({
       title: item?.name ?? 'ALQIRAA',
       subtitle: `${reciter.label} · Ayah ${ayah}`,
@@ -481,7 +506,7 @@ export default function NowPlaying() {
     });
     publish(playing);
     if (router.canGoBack()) router.back(); else router.replace('/');
-  }, [ayah, item, itemIndex, mix, playing, reciter, router, stopPlayer]);
+  }, [ayah, item, itemIndex, mix, playing, queueKey, reciter, router, stopPlayer]);
 
   if (!item) {
     return (
@@ -578,10 +603,11 @@ export default function NowPlaying() {
             minimumTrackTintColor={palette[2]}
             maximumTrackTintColor="rgba(255,255,255,0.25)"
             thumbTintColor={palette[2]}
+            thumbSize={18}
             onValueChange={v => setScrub(v)}
             onSlidingComplete={v => { haptic('selection'); setScrub(null); seekTimeline(v); }}
             accessibilityLabel={`Whole ${mix ? 'mix' : 'surah'} timeline. Ayah ${queuePosition} of ${totalAyahs}. Drag to seek.`}
-            style={{ height: 44 }}
+            style={{ height: 36 }}
           />
           <View style={s.timeRow}>
             <Text maxFontSizeMultiplier={1.3} style={s.timeText}>{fmtTime(elapsedSeconds)}</Text>

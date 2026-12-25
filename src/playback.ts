@@ -69,3 +69,17 @@ export function tunePlayer<T extends { volume: number }>(player: T): T {
   try { player.volume = 0.92; } catch { /* noop */ }
   return player;
 }
+
+/** Live player session: minimising keeps the exact player alive;
+ *  expanding re-adopts it — same ayah, same second, never a restart. */
+export type PlayerSession = {
+  key: string;
+  player: any;
+  prefetch: Map<string, any>;
+  itemIndex: number;
+  ayah: number;
+  onStatus?: (status: any, i: number, a: number, player: any) => void;
+};
+let session: PlayerSession | null = null;
+export function setPlayerSession(s: PlayerSession | null): void { session = s; }
+export function getPlayerSession(): PlayerSession | null { return session; }
