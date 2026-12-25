@@ -342,7 +342,7 @@ export default function Home() {
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: colors.bg }}
-      contentContainerStyle={{ paddingTop: insets.top + space.sm, paddingBottom: 248 }}
+      contentContainerStyle={{ paddingTop: insets.top + space.sm, paddingBottom: 148 }}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}>
       <View style={s.topRow}>
         <View style={{ flex: 1 }}>
@@ -650,14 +650,23 @@ export default function Home() {
           : `${readToday} of ${settings.dailyGoal} ayahs read today${streak > 0 ? `, ${streak}-day streak` : ''}`}
         accessibilityValue={{ min: 0, max: settings.dailyGoal, now: Math.min(readToday, settings.dailyGoal) }}>
         <View style={s.goalLabels}>
-          <Text maxFontSizeMultiplier={1.6} style={[s.progressLabel, { color: readToday >= settings.dailyGoal ? colors.primary : colors.muted, fontWeight: readToday >= settings.dailyGoal ? '700' : '400' }]}>
-            {readToday >= settings.dailyGoal ? 'MashaAllah — daily goal reached' : streak > 0 ? `Keep the flame alive · ${streak}-day streak` : 'Daily goal'}
+          <Text maxFontSizeMultiplier={1.6} numberOfLines={2} style={[s.progressLabel, s.goalLabelLeft, { color: readToday >= settings.dailyGoal ? colors.primary : colors.muted, fontWeight: readToday >= settings.dailyGoal ? '700' : '400' }]}>
+            {readToday >= settings.dailyGoal ? 'MashaAllah — daily goal reached' : 'Daily goal'}
           </Text>
-          <Text maxFontSizeMultiplier={1.6} style={[s.progressLabel, s.tabular, { color: colors.muted }]}>
-            {readToday} of {settings.dailyGoal} ayahs{streak > 0 ? ` · ${streak}-day streak` : ''}
+          <Text maxFontSizeMultiplier={1.6} numberOfLines={2} style={[s.progressLabel, s.tabular, s.goalLabelRight, { color: colors.muted }]}>
+            {readToday} of {settings.dailyGoal} ayahs
           </Text>
         </View>
         <AnimatedProgress pct={settings.dailyGoal > 0 ? readToday / settings.dailyGoal : 0} height={3} />
+        {streak > 0 && (
+          <View style={s.streakRow}>
+            <Icon name="flame.fill" size={15} color="#E8590C" weight="semibold" solid />
+            <Text maxFontSizeMultiplier={1.6} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}
+              style={[s.progressLabel, s.streakText, { color: colors.text }]}>
+              {streak}-day streak · keep the flame alive
+            </Text>
+          </View>
+        )}
       </View>
     </ScrollView>
   );
@@ -678,8 +687,12 @@ const s = StyleSheet.create({
   verseReadRow: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   verseReadText: { ...type.footnote, fontWeight: '700' },
   dailyRef: { ...type.footnote, fontWeight: '600', marginTop: space.md, flexShrink: 1 },
-  goalBlock: { marginHorizontal: space.gutter, marginTop: space.xxxl, gap: space.sm },
-  goalLabels: { flexDirection: 'row', justifyContent: 'space-between', gap: space.md },
+  goalBlock: { marginHorizontal: space.gutter, marginTop: space.xl, gap: space.sm },
+  goalLabels: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: space.md },
+  goalLabelLeft: { flex: 1, flexShrink: 1, minWidth: 0 },
+  goalLabelRight: { flexShrink: 1, minWidth: 0, textAlign: 'right' },
+  streakRow: { flexDirection: 'row', alignItems: 'center', gap: 6, minWidth: 0 },
+  streakText: { flex: 1, flexShrink: 1, minWidth: 0, fontWeight: '600' },
   tabular: { fontVariant: ['tabular-nums'] },
   heroWrap: { marginHorizontal: space.gutter },
   topRow: {
@@ -731,7 +744,7 @@ const s = StyleSheet.create({
   continueTitle: { ...type.headline, fontWeight: '700' },
   continueSub: { ...type.subhead, marginTop: 2 },
   progressWrap: { marginTop: space.lg },
-  progressLabels: { flexDirection: 'row', justifyContent: 'space-between', gap: space.md, marginTop: space.sm },
+  progressLabels: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: space.md, marginTop: space.sm },
   progressLabel: { ...type.footnote },
   translation: { ...type.callout, lineHeight: 25, marginTop: space.lg },
   // Browse Surahs + last-selected reciter, side by side under the hero.

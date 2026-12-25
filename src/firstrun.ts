@@ -281,6 +281,14 @@ export type WhatsNewRelease = {
  */
 export const WHATS_NEW_RELEASES: WhatsNewRelease[] = [
   {
+    version: '2.30.1',
+    title: "What's New",
+    intro: 'Small fix, clear edges.',
+    items: [
+      { icon: 'checkmark.circle.fill', title: 'Streak text fits', body: 'The daily goal and streak line on Home now wraps inside the screen instead of clipping at the right edge.' },
+    ],
+  },
+  {
     version: '2.30.0',
     title: "What's New",
     intro: 'Your Playlists, plain and clear.',

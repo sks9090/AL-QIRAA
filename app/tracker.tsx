@@ -290,7 +290,7 @@ export default function Tracker() {
             <Icon name="flame.fill" size={24}
               color={streak > 0 ? '#FFFFFF' : colors.primary} weight="medium" />
           </View>
-          <View style={{ flex: 1 }}>
+          <View style={{ flex: 1, minWidth: 0 }}>
             <Text accessibilityRole="header" maxFontSizeMultiplier={1.5} style={[s.summaryText, { color: colors.text }]}>
               {streak > 0
                 ? `${streak}-day streak — may Allah accept it`

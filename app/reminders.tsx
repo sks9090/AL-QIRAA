@@ -2,8 +2,9 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Text, TextInput } from '../src/TText';
 import { Alert } from '../src/alert';
 import {
-  Pressable, ScrollView, StyleSheet, Switch, View,
+  Platform, Pressable, ScrollView, StyleSheet, Switch, View,
 } from 'react-native';
+import DateTimePicker from '@react-native-community/datetimepicker';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColors, useSettings } from '../src/store';
 import {
@@ -14,7 +15,6 @@ import {
   newReminder, reminderSummary, MAX_REMINDERS,
   type Reminder, type ReminderPrayer, type ReminderRepeat,
 } from '../src/reminders';
-import { resolveTimeZone } from '../src/region';
 import {
   Chip, EmptyState, FadeIn, Group, GroupFootnote, haptic, Icon, IconTile,
   PrimaryButton, ScreenSub, SectionHeader, Segmented,
@@ -65,7 +65,7 @@ export default function Reminders() {
   const [reminders, setReminders] = useState<Reminder[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [draft, setDraft] = useState<Reminder | null>(null);
-  const [timeText, setTimeText] = useState('07:00');
+  const [showTimePicker, setShowTimePicker] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
@@ -89,7 +89,7 @@ export default function Reminders() {
 
   const openDraft = (r: Reminder) => {
     setDraft(r);
-    setTimeText(`${String(r.hour).padStart(2, '0')}:${String(r.minute).padStart(2, '0')}`);
+    setShowTimePicker(false);
     haptic('selection');
   };
 
@@ -100,16 +100,8 @@ export default function Reminders() {
       Alert.alert('Give it a name', 'A short title like “Morning adhkar” is what the notification will say.');
       return;
     }
-    let hour = draft.hour;
-    let minute = draft.minute;
-    if (draft.kind === 'clock') {
-      const m = timeText.trim().match(/^(\d{1,2})[:.](\d{2})$/);
-      if (!m || Number(m[1]) > 23 || Number(m[2]) > 59) {
-        Alert.alert('Check the time', 'Use 24-hour time like 07:00 or 20:30.');
-        return;
-      }
-      hour = Number(m[1]); minute = Number(m[2]);
-    }
+    const hour = draft.hour;
+    const minute = draft.minute;
     if (draft.repeat === 'weekly' && draft.days.length === 0) {
       Alert.alert('Pick a day', 'Choose at least one day of the week.');
       return;
@@ -143,7 +135,6 @@ export default function Reminders() {
     ]);
   };
 
-  const tzLabel = resolveTimeZone(settings.timezone).replace(/_/g, ' ');
 
   return (
     <ScrollView
@@ -222,7 +213,7 @@ export default function Reminders() {
               </Group>
             )}
             <GroupFootnote>
-              {`Clock reminders use your saved place (${settings.city}${settings.country ? `, ${settings.country}` : ''} · ${tzLabel}). Prayer reminders follow its prayer times wherever you go. iOS keeps a limited number of pending notifications, so ALQIRAA schedules the soonest ones across prayer alerts and your reminders together, and tops them up whenever you open the app.`}
+              {`Clock reminders use your local time (${settings.city}${settings.country ? `, ${settings.country}` : ''}). Prayer reminders follow its prayer times wherever you go. iOS keeps a limited number of pending notifications, so ALQIRAA schedules the soonest ones across prayer alerts and your reminders together, and tops them up whenever you open the app.`}
             </GroupFootnote>
           </FadeIn>
         </>
@@ -284,24 +275,34 @@ export default function Reminders() {
             </>
           ) : (
             <>
-              <SectionHeader grouped title={`Time (${tzLabel})`} />
+              <SectionHeader grouped title="Time (local time)" />
               <Group>
-                <View style={s.fieldRow}>
+                <Pressable onPress={() => setShowTimePicker(true)}
+                  accessibilityRole="button" accessibilityLabel="Choose reminder time"
+                  style={({ pressed }) => [s.fieldRow, pressed && { backgroundColor: 'rgba(127,127,127,0.16)' }]}>
                   <IconTile icon="clock.fill" size={36} />
-                  <TextInput value={timeText} onChangeText={setTimeText}
-                    placeholder="07:00" placeholderTextColor={colors.muted}
-                    accessibilityLabel="Reminder time, 24 hour"
-                    keyboardType="numbers-and-punctuation" maxLength={5}
-                    returnKeyType="done"
-                    style={[s.input, { color: colors.text }]} />
-                </View>
+                  <Text maxFontSizeMultiplier={1.6} style={[s.timeValue, { color: colors.text }]}>
+                    {`${String(draft.hour).padStart(2, '0')}:${String(draft.minute).padStart(2, '0')}`}
+                  </Text>
+                  <Text maxFontSizeMultiplier={1.6} style={[s.timeHint, { color: colors.muted }]}>
+                    Tap to choose any minute
+                  </Text>
+                </Pressable>
+                {(showTimePicker || Platform.OS === 'ios') && (
+                  <DateTimePicker
+                    value={(() => { const d = new Date(); d.setHours(draft.hour, draft.minute, 0, 0); return d; })()}
+                    mode="time"
+                    display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+                    minuteInterval={1}
+                    onChange={(event, date) => {
+                      if (Platform.OS !== 'ios') setShowTimePicker(false);
+                      if (event.type === 'set' && date) {
+                        setDraft({ ...draft, hour: date.getHours(), minute: date.getMinutes() });
+                      }
+                    }}
+                  />
+                )}
               </Group>
-              <View style={[s.presetWrap, { marginTop: space.md }]}>
-                {['05:30', '07:00', '12:30', '18:00', '20:00', '21:30'].map(t => (
-                  <Chip key={t} label={t} active={timeText === t}
-                    onPress={() => setTimeText(t)} />
-                ))}
-              </View>
             </>
           )}
 
@@ -369,6 +370,8 @@ const s = StyleSheet.create({
   },
   input: { flex: 1, fontSize: 16, paddingVertical: space.sm },
   segmentWrap: { paddingHorizontal: space.lg, paddingVertical: space.md },
+  timeValue: { fontSize: 22, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  timeHint: { flex: 1, fontSize: 14, textAlign: 'right' },
   cancelBtn: { alignItems: 'center', paddingVertical: space.md, borderRadius: radius.lg },
   cancelText: { fontSize: 16, fontWeight: '600' },
 });

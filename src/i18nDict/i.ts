@@ -17,7 +17,14 @@ export const I = {
     "The mini-player no longer covers buttons on sign-in or sign-up, and every screen now has room to scroll clear of it.": "لم يعد المشغّل المصغّر يغطي الأزرار في تسجيل الدخول أو إنشاء الحساب، وكل شاشة لديها الآن مساحة للتمرير بعيدًا عنه.",
     "Native back button": "زر رجوع أصلي",
     "Back is the real native header button everywhere — no custom pill.": "الرجوع هو زر الترويسة الأصلي الحقيقي في كل مكان — بدون زر مخصص.",
-    "Playlists you can adjust": "قوائم تشغيل يمكنك تعديلها"
+    "Playlists you can adjust": "قوائم تشغيل يمكنك تعديلها",
+    "Small fix, clear edges.": "إصلاح صغير، حواف واضحة.",
+    "Streak text fits": "نص السلسلة يناسب الشاشة",
+    "The daily goal and streak line on Home now wraps inside the screen instead of clipping at the right edge.": "سطر الهدف اليومي والسلسلة في الرئيسية يلتف الآن داخل الشاشة بدل أن يُقص عند الحافة اليمنى.",
+    "-day streak · keep the flame alive": "-يوم سلسلة · حافظ على الشعلة",
+    "Time (local time)": "الوقت (التوقيت المحلي)",
+    "Tap to choose any minute": "اضغط لاختيار أي دقيقة",
+    "Choose reminder time": "اختر وقت التذكير"
   },
   "ur": {
     "See all": "سب دیکھیں",
@@ -37,7 +44,14 @@ export const I = {
     "The mini-player no longer covers buttons on sign-in or sign-up, and every screen now has room to scroll clear of it.": "منی پلیئر اب سائن ان یا سائن اپ کے بٹن نہیں ڈھانپتا، اور ہر اسکرین میں اس سے بچ کر اسکرول کرنے کی جگہ ہے۔",
     "Native back button": "اصل بیک بٹن",
     "Back is the real native header button everywhere — no custom pill.": "بیک ہر جگہ اصل ہیڈر بٹن ہے — کوئی کسٹم بٹن نہیں۔",
-    "Playlists you can adjust": "پلے لسٹس جو آپ بدل سکتے ہیں"
+    "Playlists you can adjust": "پلے لسٹس جو آپ بدل سکتے ہیں",
+    "Small fix, clear edges.": "چھوٹی اصلاح، واضح کنارے۔",
+    "Streak text fits": "اسٹریک متن فٹ آتا ہے",
+    "The daily goal and streak line on Home now wraps inside the screen instead of clipping at the right edge.": "ہوم پر روزانہ ہدف اور اسٹریک کی لائن اب دائیں کنارے سے کٹنے کے بجائے اسکرین کے اندر لپٹ جاتی ہے۔",
+    "-day streak · keep the flame alive": "-دن اسٹریک · شعلہ زندہ رکھیں",
+    "Time (local time)": "وقت (مقامی وقت)",
+    "Tap to choose any minute": "کسی بھی منٹ کے لیے تھپتھپائیں",
+    "Choose reminder time": "یاد دہانی کا وقت منتخب کریں"
   },
   "fr": {
     "See all": "Tout voir",
@@ -57,7 +71,14 @@ export const I = {
     "The mini-player no longer covers buttons on sign-in or sign-up, and every screen now has room to scroll clear of it.": "Le mini-lecteur ne couvre plus les boutons de connexion ou d'inscription, et chaque écran a la place de défiler au-delà.",
     "Native back button": "Bouton retour natif",
     "Back is the real native header button everywhere — no custom pill.": "Le retour est le vrai bouton natif de l'en-tête, partout — aucun bouton personnalisé.",
-    "Playlists you can adjust": "Des playlists que tu peux ajuster"
+    "Playlists you can adjust": "Des playlists que tu peux ajuster",
+    "Small fix, clear edges.": "Petite correction, bords nets.",
+    "Streak text fits": "Le texte de série tient",
+    "The daily goal and streak line on Home now wraps inside the screen instead of clipping at the right edge.": "La ligne d'objectif quotidien et de série sur l'accueil passe maintenant à la ligne au lieu d'être coupée au bord droit.",
+    "-day streak · keep the flame alive": " jours de série · garde la flamme",
+    "Time (local time)": "Heure (heure locale)",
+    "Tap to choose any minute": "Touche pour choisir la minute",
+    "Choose reminder time": "Choisir l'heure du rappel"
   },
   "es": {
     "See all": "Ver todo",
@@ -77,7 +98,14 @@ export const I = {
     "The mini-player no longer covers buttons on sign-in or sign-up, and every screen now has room to scroll clear of it.": "El minirreproductor ya no tapa los botones de inicio de sesión o registro, y cada pantalla tiene espacio para desplazarse más allá.",
     "Native back button": "Botón atrás nativo",
     "Back is the real native header button everywhere — no custom pill.": "Atrás es el botón nativo real del encabezado en todas partes, sin botón personalizado.",
-    "Playlists you can adjust": "Listas que puedes ajustar"
+    "Playlists you can adjust": "Listas que puedes ajustar",
+    "Small fix, clear edges.": "Pequeña corrección, bordes claros.",
+    "Streak text fits": "El texto de la racha encaja",
+    "The daily goal and streak line on Home now wraps inside the screen instead of clipping at the right edge.": "La línea de meta diaria y racha en Inicio ahora se ajusta dentro de la pantalla en vez de cortarse en el borde derecho.",
+    "-day streak · keep the flame alive": " días de racha · mantén la llama",
+    "Time (local time)": "Hora (hora local)",
+    "Tap to choose any minute": "Toca para elegir el minuto",
+    "Choose reminder time": "Elige la hora del recordatorio"
   },
   "tr": {
     "See all": "Tümünü gör",
@@ -97,7 +125,14 @@ export const I = {
     "The mini-player no longer covers buttons on sign-in or sign-up, and every screen now has room to scroll clear of it.": "Mini oynatıcı artık giriş veya kayıt düğmelerini kapatmıyor ve her ekranda ondan uzaklaşacak kaydırma alanı var.",
     "Native back button": "Yerel geri düğmesi",
     "Back is the real native header button everywhere — no custom pill.": "Geri, her yerde gerçek yerel başlık düğmesidir — özel düğme yok.",
-    "Playlists you can adjust": "Düzenleyebileceğiniz çalma listeleri"
+    "Playlists you can adjust": "Düzenleyebileceğiniz çalma listeleri",
+    "Small fix, clear edges.": "Küçük düzeltme, net kenarlar.",
+    "Streak text fits": "Seri metni sığıyor",
+    "The daily goal and streak line on Home now wraps inside the screen instead of clipping at the right edge.": "Ana sayfadaki günlük hedef ve seri satırı artık sağ kenardan kesilmek yerine ekran içinde alt satıra geçiyor.",
+    "-day streak · keep the flame alive": " günlük seri · alevi canlı tut",
+    "Time (local time)": "Saat (yerel saat)",
+    "Tap to choose any minute": "Herhangi bir dakika için dokun",
+    "Choose reminder time": "Hatırlatma saatini seç"
   },
   "id": {
     "See all": "Lihat semua",
@@ -117,7 +152,14 @@ export const I = {
     "The mini-player no longer covers buttons on sign-in or sign-up, and every screen now has room to scroll clear of it.": "Mini-player tidak lagi menutupi tombol masuk atau daftar, dan setiap layar kini punya ruang untuk menggulir melewatinya.",
     "Native back button": "Tombol kembali native",
     "Back is the real native header button everywhere — no custom pill.": "Kembali adalah tombol header native yang sebenarnya di mana-mana — tanpa tombol khusus.",
-    "Playlists you can adjust": "Playlist yang bisa Anda atur"
+    "Playlists you can adjust": "Playlist yang bisa Anda atur",
+    "Small fix, clear edges.": "Perbaikan kecil, tepi jelas.",
+    "Streak text fits": "Teks rangkaian muat",
+    "The daily goal and streak line on Home now wraps inside the screen instead of clipping at the right edge.": "Baris target harian dan rangkaian di Beranda kini membungkus di dalam layar, bukan terpotong di tepi kanan.",
+    "-day streak · keep the flame alive": " hari rangkaian · jaga apinya",
+    "Time (local time)": "Waktu (waktu setempat)",
+    "Tap to choose any minute": "Ketuk untuk memilih menit",
+    "Choose reminder time": "Pilih waktu pengingat"
   },
   "ms": {
     "See all": "Lihat semua",
@@ -137,7 +179,14 @@ export const I = {
     "The mini-player no longer covers buttons on sign-in or sign-up, and every screen now has room to scroll clear of it.": "Pemain mini tidak lagi menutup butang log masuk atau daftar, dan setiap skrin kini ada ruang untuk menatal melepasi.",
     "Native back button": "Butang kembali asli",
     "Back is the real native header button everywhere — no custom pill.": "Kembali ialah butang pengepala asli yang sebenar di mana-mana — tiada butang tersuai.",
-    "Playlists you can adjust": "Senarai main yang boleh anda laraskan"
+    "Playlists you can adjust": "Senarai main yang boleh anda laraskan",
+    "Small fix, clear edges.": "Pembaikan kecil, tepi jelas.",
+    "Streak text fits": "Teks rentetan muat",
+    "The daily goal and streak line on Home now wraps inside the screen instead of clipping at the right edge.": "Baris sasaran harian dan rentetan di Laman Utama kini membalut dalam skrin, bukan terpotong di tepi kanan.",
+    "-day streak · keep the flame alive": " hari rentetan · kekalkan api",
+    "Time (local time)": "Masa (waktu tempatan)",
+    "Tap to choose any minute": "Ketik untuk memilih minit",
+    "Choose reminder time": "Pilih masa peringatan"
   },
   "so": {
     "See all": "Dhammaan arag",
@@ -157,6 +206,13 @@ export const I = {
     "The mini-player no longer covers buttons on sign-in or sign-up, and every screen now has room to scroll clear of it.": "Mini-player-ku mar dambe ma daboolo badhamada gelitaanka ama isdiiwaangelinta, shaashad kastana hadda waxay leedahay meel laga gudbo.",
     "Native back button": "Badhan dib-u-noqosho oo dabiici ah",
     "Back is the real native header button everywhere — no custom pill.": "Dib-u-noqoshadu waa badhanka cinwaanka ee dabiiciga ah meel walba — badhan gaar ah ma jiro.",
-    "Playlists you can adjust": "Playlist-yo aad hagaajin karto"
+    "Playlists you can adjust": "Playlist-yo aad hagaajin karto",
+    "Small fix, clear edges.": "Hagaajin yar, geeso cad.",
+    "Streak text fits": "Qoraalka streak-ku wuu ku habboon yahay",
+    "The daily goal and streak line on Home now wraps inside the screen instead of clipping at the right edge.": "Khadka hadafka maalinlaha ah iyo streak-ka ee Hoyga hadda wuu ku duubmaa shaashadda gudaheeda halkii uu ka go'i lahaa geeska midig.",
+    "-day streak · keep the flame alive": "-maalin streak · ololka noolee",
+    "Time (local time)": "Waqtiga (waqtiga maxalliga ah)",
+    "Tap to choose any minute": "Taabo si aad u doorato daqiiqad kasta",
+    "Choose reminder time": "Dooro waqtiga xusuusinta"
   }
 };
