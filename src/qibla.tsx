@@ -8,6 +8,7 @@ import Svg, {
   Rect, Stop, Text as SvgText,
 } from 'react-native-svg';
 import { useStore } from './store';
+import { magvar } from 'magvar';
 import { radius, space, type } from './theme';
 import { Card, haptic, Icon, useReduceMotion } from './ui';
 
@@ -457,6 +458,14 @@ export const QiblaCompass = memo(function QiblaCompass({ qibla, city, active, co
   const liveRef = useRef(false);
   const qiblaRef = useRef(qiblaDeg);
   qiblaRef.current = qiblaDeg;
+  // Magnetic declination (WMM2025): true = magnetic + declination.
+  // Dublin -1.1, New York -12.5, Sydney +12.8 — uncorrected magnetic
+  // heading points the wrong way by that much.
+  const declination = coords && Number.isFinite(coords.latitude) && Number.isFinite(coords.longitude)
+    ? (() => { try { const d = magvar(coords.latitude, coords.longitude); return Number.isFinite(d) ? d : 0; } catch { return 0; } })()
+    : 0;
+  const declinationRef = useRef(declination);
+  declinationRef.current = declination;
   const themePickedRef = useRef(false);
 
   useEffect(() => {
@@ -600,7 +609,7 @@ export const QiblaCompass = memo(function QiblaCompass({ qibla, city, active, co
           // horizontal component points at magnetic north, so the
           // heading of the top edge is atan2(-x, y). The previous
           // atan2(y, x) was 90 degrees out — facing north read 90.
-          onHeading(Math.atan2(-x, y) * (180 / Math.PI));
+          onHeading(Math.atan2(-x, y) * (180 / Math.PI) + declinationRef.current);
         });
       }).catch(() => { if (!cancelled) { unavailableRef.current = true; setUnavailable(true); } });
     };
@@ -615,7 +624,7 @@ export const QiblaCompass = memo(function QiblaCompass({ qibla, city, active, co
       if (!perm.granted) { startMagnetometer(); return; }
       try {
         headingSub = await Location.watchHeadingAsync(h => {
-          const deg = h.trueHeading >= 0 ? h.trueHeading : h.magHeading;
+          const deg = h.trueHeading >= 0 ? h.trueHeading : h.magHeading + declinationRef.current;
           if (!Number.isFinite(deg) || deg < 0) return;
           osHeadingSeen = true;
           // One source only: if the magnetometer fallback already
@@ -676,7 +685,7 @@ export const QiblaCompass = memo(function QiblaCompass({ qibla, city, active, co
           <Icon name="location.north.line.fill" size={20} color={colors.muted} />
           <Text style={[s.guideText, { color: colors.text }]}>
             {qiblaDeg !== null
-              ? `Qibla is ${roundDeg(qiblaDeg)}° ${point16(qiblaDeg)} from North`
+              ? `Qibla ${roundDeg(qiblaDeg)}° ${point16(qiblaDeg)} — turn until Kaaba is under the needle`
               : 'Finding the Qibla…'}
           </Text>
         </View>
