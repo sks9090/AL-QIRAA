@@ -217,7 +217,10 @@ export const G: Record<string, Record<string, string>> = {
     "Use ALQIRAA in English, Arabic, Urdu, French, Spanish, Turkish, Indonesian, Malay or Somali — change it any time in More.": "استخدم ALQIRAA بالإنجليزية أو العربية أو الأردية أو الفرنسية أو الإسبانية أو التركية أو الإندونيسية أو الملايوية أو الصومالية — غيّرها في أي وقت من «المزيد».",
     "Soomaali waa halkan — Somali is here.": "الصومالية هنا — Soomaali waa halkan.",
     "Somali, the whole app": "الصومالية، التطبيق بأكمله",
-    "Choose Soomaali and everything follows — every screen, settings, calculation methods, policies, errors and prayer notifications, just like the other languages. More → Appearance → App language.": "اختر «Soomaali» وسيتبع كل شيء — كل شاشة والإعدادات وطرق الحساب والسياسات والأخطاء وإشعارات الصلاة، تمامًا مثل اللغات الأخرى. المزيد ← المظهر ← لغة التطبيق."
+    "Choose Soomaali and everything follows — every screen, settings, calculation methods, policies, errors and prayer notifications, just like the other languages. More → Appearance → App language.": "اختر «Soomaali» وسيتبع كل شيء — كل شاشة والإعدادات وطرق الحساب والسياسات والأخطاء وإشعارات الصلاة، تمامًا مثل اللغات الأخرى. المزيد ← المظهر ← لغة التطبيق.",
+    "Prayer names, in full.": "أسماء الصلوات كاملة.",
+    "No more cut-off prayer names": "لا مزيد من أسماء الصلوات المقطوعة",
+    "Sunrise, Jumu‘ah and Maghrib now show in full on the Prayer screen, with the Arabic name on its own line so its letters never split — in every app language.": "يظهر الشروق والجمعة والمغرب الآن كاملة في شاشة الصلاة، مع الاسم العربي في سطر خاص به حتى لا تنقسم حروفه أبدًا — في كل لغة من لغات التطبيق."
   },
   "ur": {
     "Ayat al-Kursi": "آیت الکرسی",
@@ -425,7 +428,10 @@ export const G: Record<string, Record<string, string>> = {
     "Use ALQIRAA in English, Arabic, Urdu, French, Spanish, Turkish, Indonesian, Malay or Somali — change it any time in More.": "ALQIRAA کو انگریزی، عربی، اردو، فرانسیسی، ہسپانوی، ترکی، انڈونیشیائی، ملائی یا صومالی میں استعمال کریں — مزید میں کسی بھی وقت تبدیل کریں۔",
     "Soomaali waa halkan — Somali is here.": "صومالی آ گئی ہے — Soomaali waa halkan.",
     "Somali, the whole app": "صومالی، پوری ایپ",
-    "Choose Soomaali and everything follows — every screen, settings, calculation methods, policies, errors and prayer notifications, just like the other languages. More → Appearance → App language.": "Soomaali منتخب کریں اور سب کچھ اسی کے مطابق ہو جائے گا — ہر اسکرین، ترتیبات، حساب کے طریقے، پالیسیاں، غلطیاں اور نماز کی اطلاعات، بالکل دیگر زبانوں کی طرح۔ مزید ← ظاہری شکل ← ایپ کی زبان۔"
+    "Choose Soomaali and everything follows — every screen, settings, calculation methods, policies, errors and prayer notifications, just like the other languages. More → Appearance → App language.": "Soomaali منتخب کریں اور سب کچھ اسی کے مطابق ہو جائے گا — ہر اسکرین، ترتیبات، حساب کے طریقے، پالیسیاں، غلطیاں اور نماز کی اطلاعات، بالکل دیگر زبانوں کی طرح۔ مزید ← ظاہری شکل ← ایپ کی زبان۔",
+    "Prayer names, in full.": "نمازوں کے نام، مکمل۔",
+    "No more cut-off prayer names": "اب نماز کے نام نہیں کٹیں گے",
+    "Sunrise, Jumu‘ah and Maghrib now show in full on the Prayer screen, with the Arabic name on its own line so its letters never split — in every app language.": "طلوع آفتاب، جمعہ اور مغرب اب نماز اسکرین پر مکمل نظر آتے ہیں، عربی نام اپنی الگ سطر میں تاکہ اس کے حروف کبھی نہ ٹوٹیں — ایپ کی ہر زبان میں۔"
   },
   "fr": {
     "Ayat al-Kursi": "Ayat al-Kursi",
@@ -633,7 +639,10 @@ export const G: Record<string, Record<string, string>> = {
     "Use ALQIRAA in English, Arabic, Urdu, French, Spanish, Turkish, Indonesian, Malay or Somali — change it any time in More.": "Utilisez ALQIRAA en anglais, arabe, ourdou, français, espagnol, turc, indonésien, malais ou somali — changez à tout moment dans Plus.",
     "Soomaali waa halkan — Somali is here.": "Le somali est là — Soomaali waa halkan.",
     "Somali, the whole app": "Le somali, toute l'app",
-    "Choose Soomaali and everything follows — every screen, settings, calculation methods, policies, errors and prayer notifications, just like the other languages. More → Appearance → App language.": "Choisissez Soomaali et tout suit — chaque écran, les réglages, les méthodes de calcul, les politiques, les erreurs et les notifications de prière, comme les autres langues. Plus → Apparence → Langue de l'app."
+    "Choose Soomaali and everything follows — every screen, settings, calculation methods, policies, errors and prayer notifications, just like the other languages. More → Appearance → App language.": "Choisissez Soomaali et tout suit — chaque écran, les réglages, les méthodes de calcul, les politiques, les erreurs et les notifications de prière, comme les autres langues. Plus → Apparence → Langue de l'app.",
+    "Prayer names, in full.": "Les noms des prières, en entier.",
+    "No more cut-off prayer names": "Fini les noms de prière coupés",
+    "Sunrise, Jumu‘ah and Maghrib now show in full on the Prayer screen, with the Arabic name on its own line so its letters never split — in every app language.": "Lever du soleil, Jumu‘ah et Maghrib s'affichent désormais en entier sur l'écran Prière, avec le nom arabe sur sa propre ligne pour que ses lettres ne se séparent jamais — dans toutes les langues de l'app."
   },
   "es": {
     "Ayat al-Kursi": "Ayat al-Kursi",
@@ -841,7 +850,10 @@ export const G: Record<string, Record<string, string>> = {
     "Use ALQIRAA in English, Arabic, Urdu, French, Spanish, Turkish, Indonesian, Malay or Somali — change it any time in More.": "Usa ALQIRAA en inglés, árabe, urdu, francés, español, turco, indonesio, malayo o somalí — cámbialo cuando quieras en Más.",
     "Soomaali waa halkan — Somali is here.": "El somalí ya está aquí — Soomaali waa halkan.",
     "Somali, the whole app": "Somalí, toda la app",
-    "Choose Soomaali and everything follows — every screen, settings, calculation methods, policies, errors and prayer notifications, just like the other languages. More → Appearance → App language.": "Elige Soomaali y todo lo sigue — cada pantalla, los ajustes, los métodos de cálculo, las políticas, los errores y las notificaciones de oración, igual que los demás idiomas. Más → Apariencia → Idioma de la app."
+    "Choose Soomaali and everything follows — every screen, settings, calculation methods, policies, errors and prayer notifications, just like the other languages. More → Appearance → App language.": "Elige Soomaali y todo lo sigue — cada pantalla, los ajustes, los métodos de cálculo, las políticas, los errores y las notificaciones de oración, igual que los demás idiomas. Más → Apariencia → Idioma de la app.",
+    "Prayer names, in full.": "Los nombres de las oraciones, completos.",
+    "No more cut-off prayer names": "Ya no se cortan los nombres de las oraciones",
+    "Sunrise, Jumu‘ah and Maghrib now show in full on the Prayer screen, with the Arabic name on its own line so its letters never split — in every app language.": "Amanecer, Jumu‘ah y Maghrib ahora se muestran completos en la pantalla de Oración, con el nombre árabe en su propia línea para que sus letras nunca se separen, en todos los idiomas de la app."
   },
   "tr": {
     "Ayat al-Kursi": "Âyetü'l-Kürsî",
@@ -1049,7 +1061,10 @@ export const G: Record<string, Record<string, string>> = {
     "Use ALQIRAA in English, Arabic, Urdu, French, Spanish, Turkish, Indonesian, Malay or Somali — change it any time in More.": "ALQIRAA'yı İngilizce, Arapça, Urduca, Fransızca, İspanyolca, Türkçe, Endonezce, Malayca veya Somalice kullanın — Diğer bölümünden istediğiniz zaman değiştirin.",
     "Soomaali waa halkan — Somali is here.": "Somalice burada — Soomaali waa halkan.",
     "Somali, the whole app": "Somalice, tüm uygulama",
-    "Choose Soomaali and everything follows — every screen, settings, calculation methods, policies, errors and prayer notifications, just like the other languages. More → Appearance → App language.": "Soomaali'yi seçin, her şey ona uysun — her ekran, ayarlar, hesaplama yöntemleri, politikalar, hatalar ve namaz bildirimleri, tıpkı diğer diller gibi. Diğer → Görünüm → Uygulama dili."
+    "Choose Soomaali and everything follows — every screen, settings, calculation methods, policies, errors and prayer notifications, just like the other languages. More → Appearance → App language.": "Soomaali'yi seçin, her şey ona uysun — her ekran, ayarlar, hesaplama yöntemleri, politikalar, hatalar ve namaz bildirimleri, tıpkı diğer diller gibi. Diğer → Görünüm → Uygulama dili.",
+    "Prayer names, in full.": "Namaz adları, tam hâliyle.",
+    "No more cut-off prayer names": "Artık kesilen namaz adı yok",
+    "Sunrise, Jumu‘ah and Maghrib now show in full on the Prayer screen, with the Arabic name on its own line so its letters never split — in every app language.": "Güneş doğuşu, Cuma ve Akşam artık Namaz ekranında tam görünüyor; Arapça ad kendi satırında, harfleri hiç bölünmeden — uygulamanın her dilinde."
   },
   "id": {
     "Ayat al-Kursi": "Ayat Kursi",
@@ -1257,7 +1272,10 @@ export const G: Record<string, Record<string, string>> = {
     "Use ALQIRAA in English, Arabic, Urdu, French, Spanish, Turkish, Indonesian, Malay or Somali — change it any time in More.": "Gunakan ALQIRAA dalam bahasa Inggris, Arab, Urdu, Prancis, Spanyol, Turki, Indonesia, Melayu, atau Somali — ubah kapan saja di Lainnya.",
     "Soomaali waa halkan — Somali is here.": "Bahasa Somali hadir — Soomaali waa halkan.",
     "Somali, the whole app": "Somali, seluruh aplikasi",
-    "Choose Soomaali and everything follows — every screen, settings, calculation methods, policies, errors and prayer notifications, just like the other languages. More → Appearance → App language.": "Pilih Soomaali dan semuanya mengikuti — setiap layar, pengaturan, metode perhitungan, kebijakan, kesalahan, dan notifikasi shalat, sama seperti bahasa lainnya. Lainnya → Tampilan → Bahasa aplikasi."
+    "Choose Soomaali and everything follows — every screen, settings, calculation methods, policies, errors and prayer notifications, just like the other languages. More → Appearance → App language.": "Pilih Soomaali dan semuanya mengikuti — setiap layar, pengaturan, metode perhitungan, kebijakan, kesalahan, dan notifikasi shalat, sama seperti bahasa lainnya. Lainnya → Tampilan → Bahasa aplikasi.",
+    "Prayer names, in full.": "Nama salat, secara utuh.",
+    "No more cut-off prayer names": "Tidak ada lagi nama salat yang terpotong",
+    "Sunrise, Jumu‘ah and Maghrib now show in full on the Prayer screen, with the Arabic name on its own line so its letters never split — in every app language.": "Terbit matahari, Jumat, dan Maghrib kini tampil utuh di layar Salat, dengan nama Arab di barisnya sendiri agar hurufnya tidak pernah terpisah — dalam semua bahasa aplikasi."
   },
   "ms": {
     "Ayat al-Kursi": "Ayat Kursi",
@@ -1465,7 +1483,10 @@ export const G: Record<string, Record<string, string>> = {
     "Use ALQIRAA in English, Arabic, Urdu, French, Spanish, Turkish, Indonesian, Malay or Somali — change it any time in More.": "Gunakan ALQIRAA dalam bahasa Inggeris, Arab, Urdu, Perancis, Sepanyol, Turki, Indonesia, Melayu atau Somali — tukar bila-bila masa di Lagi.",
     "Soomaali waa halkan — Somali is here.": "Bahasa Somali kini di sini — Soomaali waa halkan.",
     "Somali, the whole app": "Somali, seluruh aplikasi",
-    "Choose Soomaali and everything follows — every screen, settings, calculation methods, policies, errors and prayer notifications, just like the other languages. More → Appearance → App language.": "Pilih Soomaali dan semuanya mengikut — setiap skrin, tetapan, kaedah pengiraan, polisi, ralat dan pemberitahuan solat, sama seperti bahasa lain. Lagi → Penampilan → Bahasa aplikasi."
+    "Choose Soomaali and everything follows — every screen, settings, calculation methods, policies, errors and prayer notifications, just like the other languages. More → Appearance → App language.": "Pilih Soomaali dan semuanya mengikut — setiap skrin, tetapan, kaedah pengiraan, polisi, ralat dan pemberitahuan solat, sama seperti bahasa lain. Lagi → Penampilan → Bahasa aplikasi.",
+    "Prayer names, in full.": "Nama solat, sepenuhnya.",
+    "No more cut-off prayer names": "Tiada lagi nama solat yang terpotong",
+    "Sunrise, Jumu‘ah and Maghrib now show in full on the Prayer screen, with the Arabic name on its own line so its letters never split — in every app language.": "Syuruk, Jumaat dan Maghrib kini dipaparkan sepenuhnya pada skrin Solat, dengan nama Arab pada barisnya sendiri supaya hurufnya tidak pernah terpisah — dalam semua bahasa aplikasi."
   },
   "so": {
     "Ayat al-Kursi": "Aayatul Kursi",
@@ -1673,6 +1694,9 @@ export const G: Record<string, Record<string, string>> = {
     "Use ALQIRAA in English, Arabic, Urdu, French, Spanish, Turkish, Indonesian, Malay or Somali — change it any time in More.": "Ku isticmaal ALQIRAA Ingiriisi, Carabi, Urdu, Faransiis, Isbaanish, Turki, Induniisiyaan, Malay ama Soomaali — beddel wakhti kasta oo aad rabto adigoo ka beddelaya Wax kale.",
     "Soomaali waa halkan — Somali is here.": "Soomaali waa halkan.",
     "Somali, the whole app": "Soomaali, app-ka oo dhan",
-    "Choose Soomaali and everything follows — every screen, settings, calculation methods, policies, errors and prayer notifications, just like the other languages. More → Appearance → App language.": "Dooro Soomaali, wax walbana way raacayaan — shaashad kasta, dejinta, hababka xisaabinta, siyaasadaha, khaladaadka iyo ogeysiisyada salaadda, sida luqadaha kale oo kale. Wax kale → Muuqaalka → Luqadda app-ka."
+    "Choose Soomaali and everything follows — every screen, settings, calculation methods, policies, errors and prayer notifications, just like the other languages. More → Appearance → App language.": "Dooro Soomaali, wax walbana way raacayaan — shaashad kasta, dejinta, hababka xisaabinta, siyaasadaha, khaladaadka iyo ogeysiisyada salaadda, sida luqadaha kale oo kale. Wax kale → Muuqaalka → Luqadda app-ka.",
+    "Prayer names, in full.": "Magacyada salaadda, si buuxda.",
+    "No more cut-off prayer names": "Magacyada salaadda oo go'an ma jiraan mar dambe",
+    "Sunrise, Jumu‘ah and Maghrib now show in full on the Prayer screen, with the Arabic name on its own line so its letters never split — in every app language.": "Qorrax-soo-baxa, Jimcaha iyo Maqribku hadda si buuxda ayay uga muuqdaan shaashadda Salaadda, magaca Carabiguna safkiisa gaarka ah ayuu ku jiraa si xuruuftiisu aysan waligood u kala go'in — luuqad kasta oo app-ka ah."
   }
 };

@@ -281,6 +281,14 @@ export type WhatsNewRelease = {
  */
 export const WHATS_NEW_RELEASES: WhatsNewRelease[] = [
   {
+    version: '2.25.0',
+    title: "What's New",
+    intro: 'Prayer names, in full.',
+    items: [
+      { icon: 'clock.fill', title: 'No more cut-off prayer names', body: 'Sunrise, Jumu\u2018ah and Maghrib now show in full on the Prayer screen, with the Arabic name on its own line so its letters never split \u2014 in every app language.' },
+    ],
+  },
+  {
     version: '2.24.0',
     title: "What's New",
     intro: 'Soomaali waa halkan — Somali is here.',

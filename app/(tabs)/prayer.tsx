@@ -50,6 +50,16 @@ const PRAYER_ICONS: Record<string, string> = {
   Fajr: 'sun.horizon', Sunrise: 'sunrise.fill', Dhuhr: 'sun.max.fill',
   Asr: 'sun.min.fill', Maghrib: 'sunset.fill', Isha: 'clock.fill',
 };
+/* Chubby per-prayer tints: dawn amber -> night indigo. Soft alpha
+   backgrounds read correctly on light and dark themes. */
+const PRAYER_TINTS: Record<string, { bg: string; fg: string }> = {
+  Fajr: { bg: 'rgba(245,158,11,0.16)', fg: '#D97706' },
+  Sunrise: { bg: 'rgba(249,115,22,0.16)', fg: '#EA580C' },
+  Dhuhr: { bg: 'rgba(234,179,8,0.18)', fg: '#CA8A04' },
+  Asr: { bg: 'rgba(20,184,166,0.16)', fg: '#0D9488' },
+  Maghrib: { bg: 'rgba(244,63,94,0.14)', fg: '#E11D48' },
+  Isha: { bg: 'rgba(99,102,241,0.16)', fg: '#6366F1' },
+};
 const PRAYER_ARABIC: Record<string, string> = {
   Fajr: 'الفجر', Sunrise: 'الشروق', Dhuhr: 'الظهر',
   Asr: 'العصر', Maghrib: 'المغرب', Isha: 'العشاء',
@@ -62,7 +72,7 @@ const PRAYER_ARABIC: Record<string, string> = {
 /* ------------------------------------------------------------------ */
 
 type Colors = ReturnType<typeof useColors>;
-const ARABIC_ROW = arabicText(22);
+const ARABIC_ROW = arabicText(20);
 const ARABIC_HERO = arabicText(26);
 
 const ALERT_LABEL: Record<PrayerAlertMode, string> = {
@@ -78,35 +88,50 @@ const PrayerRow = memo(function PrayerRow({ name, displayName, time, isNext, pas
   return (
     <View style={[s.prayerRow, isNext && { backgroundColor: colors.primarySoft }]}>
       <View style={[s.prayerIcon, {
-        backgroundColor: isNext ? colors.surface : colors.surface2,
+        backgroundColor: isNext ? colors.primary : PRAYER_TINTS[name]?.bg ?? colors.surface2,
+        opacity: past && !isNext ? 0.65 : 1,
       }]}>
-        <Icon name={PRAYER_ICONS[name]} size={19} weight="semibold"
-          color={isNext ? colors.primary : colors.muted} />
+        <Icon name={PRAYER_ICONS[name]} size={20} weight="bold"
+          color={isNext ? colors.onPrimary : PRAYER_TINTS[name]?.fg ?? colors.muted} />
       </View>
-      <Text maxFontSizeMultiplier={1.4} numberOfLines={1}
-        style={[s.prayerName, { color: nameColor }]}>
-        {displayName}
-      </Text>
-      {isNext ? (
-        <View style={[s.nextPill, { backgroundColor: colors.primary }]}>
-          <Text maxFontSizeMultiplier={1.3} style={[s.nextPillText, { color: colors.onPrimary }]}>Next</Text>
+      {/* Name and Arabic stack in the flexible column. Side-by-side they
+          starved each other: Sunrise/Jumu'ah/Maghrib truncated and the
+          Arabic wrapped mid-word, splitting letters. Stacked, both get
+          the full column width in every language. */}
+      <View style={s.prayerNameBlock}>
+        <View style={s.prayerNameRow}>
+          <Text maxFontSizeMultiplier={1.4} numberOfLines={1} adjustsFontSizeToFit
+            minimumFontScale={0.8}
+            style={[s.prayerName, { color: nameColor }]}>
+            {displayName}
+          </Text>
+          {isNext ? (
+            <View style={[s.nextPill, { backgroundColor: colors.primary }]}>
+              <Text maxFontSizeMultiplier={1.3} style={[s.nextPillText, { color: colors.onPrimary }]}>Next</Text>
+            </View>
+          ) : past ? (
+            <Icon name="checkmark" size={14} color={colors.muted} weight="semibold" />
+          ) : null}
         </View>
-      ) : past ? (
-        <Icon name="checkmark" size={14} color={colors.muted} weight="semibold" />
-      ) : null}
-      <View style={s.flex} />
-      {/* Arabic duplicates the English name for VoiceOver — visual only. */}
-      <Text accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
-        style={[ARABIC_ROW, s.prayerArabic, { color: past ? colors.muted : colors.text }]}>
-        {PRAYER_ARABIC[name]}
-      </Text>
+        {/* Arabic duplicates the name for VoiceOver — visual only.
+            One line, never shrinks, so letters never split. */}
+        <Text accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+          numberOfLines={1}
+          style={[ARABIC_ROW, s.prayerArabic, { color: past ? colors.muted : colors.text }]}>
+          {PRAYER_ARABIC[name]}
+        </Text>
+      </View>
       {/* Fixed 44pt slot on every row (Sunrise included) so the times
           form one straight column instead of shifting per row. */}
       {alertMode !== null ? (
         <Pressable onPress={() => onCycle(name as ObligatoryPrayer)}
           accessibilityRole="button"
           accessibilityLabel={`${displayName} reminder ${ALERT_LABEL[alertMode]}${alertsEnabled ? '' : ', reminders are off'}. Tap to change.`}
-          style={({ pressed }) => [s.bellButton, pressed && { opacity: 0.5 },
+          hitSlop={6}
+          style={({ pressed }) => [s.bellButton,
+            alertMode === 'notification' && alertsEnabled && { backgroundColor: colors.primarySoft },
+            alertMode === 'silent' && alertsEnabled && { backgroundColor: colors.surface2 },
+            pressed && { opacity: 0.5 },
             !alertsEnabled && { opacity: 0.4 }]}>
           <Icon
             name={alertMode === 'off' ? 'bell.slash' : alertMode === 'silent' ? 'bell' : 'bell.fill'}
@@ -131,10 +156,11 @@ const TomorrowCol = memo(function TomorrowCol({ name, label, time, colors }: {
 }) {
   return (
     <View style={s.tomorrowCol} accessible accessibilityLabel={`${label}, ${time}`}>
-      <View style={[s.tomorrowIcon, { backgroundColor: colors.surface2 }]}>
-        <Icon name={PRAYER_ICONS[name]} size={17} color={colors.muted} weight="semibold" />
+      <View style={[s.tomorrowIcon, { backgroundColor: PRAYER_TINTS[name]?.bg ?? colors.surface2 }]}>
+        <Icon name={PRAYER_ICONS[name]} size={18} color={PRAYER_TINTS[name]?.fg ?? colors.muted} weight="bold" />
       </View>
-      <Text maxFontSizeMultiplier={1.3} numberOfLines={1}
+      <Text maxFontSizeMultiplier={1.3} numberOfLines={2} adjustsFontSizeToFit
+        minimumFontScale={0.8}
         style={[s.tomorrowName, { color: colors.muted }]}>{label}</Text>
       <Text maxFontSizeMultiplier={1.2} numberOfLines={1}
         style={[s.tomorrowTime, { color: colors.text }]}>{time}</Text>
@@ -148,7 +174,7 @@ const AdjustRow = memo(function AdjustRow({ name, value, isLast, colors, onAdjus
 }) {
   return (
     <View style={s.adjustRow}>
-      <Text maxFontSizeMultiplier={1.4} style={[s.adjustName, { color: colors.text }]}>{name}</Text>
+      <Text maxFontSizeMultiplier={1.4} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[s.adjustName, { color: colors.text }]}>{name}</Text>
       <View style={s.flex} />
       <Pressable accessibilityRole="button" disabled={value <= -30}
         accessibilityLabel={`Decrease ${name} by one minute`}
@@ -813,16 +839,18 @@ const s = StyleSheet.create({
   },
   // UIKit grouped-list separator: hairline inset to the title
   // (16 padding + 20 icon + 12 gap), never full-bleed.
-  rowSeparator: { position: 'absolute', left: 66, right: 0, bottom: 0, height: StyleSheet.hairlineWidth },
-  adjustSeparator: { position: 'absolute', left: space.xl, right: 0, bottom: 0, height: StyleSheet.hairlineWidth },
-  settingSeparator: { position: 'absolute', left: space.xl, right: 0, bottom: 0, height: StyleSheet.hairlineWidth },
+  rowSeparator: { position: 'absolute', start: 66, right: 0, bottom: 0, height: StyleSheet.hairlineWidth },
+  adjustSeparator: { position: 'absolute', start: space.xl, right: 0, bottom: 0, height: StyleSheet.hairlineWidth },
+  settingSeparator: { position: 'absolute', start: space.xl, right: 0, bottom: 0, height: StyleSheet.hairlineWidth },
+  prayerNameBlock: { flex: 1, minWidth: 0 },
+  prayerNameRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   prayerName: { ...type.headline, fontSize: 18, lineHeight: 23, flexShrink: 1 },
   nextPill: { borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 4 },
   nextPillText: { fontSize: 11, lineHeight: 15, fontWeight: '700', letterSpacing: 0.4, textTransform: 'uppercase' },
-  prayerArabic: { lineHeight: 36, opacity: 0.9, flexShrink: 1 },
+  prayerArabic: { lineHeight: 32, opacity: 0.9, flexShrink: 0 },
   prayerTime: {
     fontSize: 19, lineHeight: 24, fontWeight: '600',
-    fontVariant: ['tabular-nums'], minWidth: 70, textAlign: 'right',
+    fontVariant: ['tabular-nums'], minWidth: 62, textAlign: 'right', flexShrink: 0,
   },
   tomorrowStrip: { flexDirection: 'row', paddingVertical: space.xl, paddingHorizontal: space.sm },
   tomorrowIcon: {
@@ -830,11 +858,11 @@ const s = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center', marginBottom: 2,
   },
   tomorrowCol: { flex: 1, alignItems: 'center', gap: 6, paddingHorizontal: 2 },
-  tomorrowName: { ...type.footnote, fontWeight: '500' },
+  tomorrowName: { ...type.footnote, fontWeight: '500', textAlign: 'center', minHeight: 36 },
   tomorrowTime: { fontSize: 17, lineHeight: 22, fontWeight: '600', fontVariant: ['tabular-nums'] },
   note: { ...type.footnote, lineHeight: 19, paddingHorizontal: space.gutter, marginTop: space.lg },
   provenance: { ...type.footnote, lineHeight: 19, paddingHorizontal: space.gutter, marginTop: space.lg },
-  bellButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  bellButton: { width: 42, height: 42, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
   settingBlock: { paddingHorizontal: space.xl, paddingVertical: space.xl },
   settingLabel: { ...type.headline, marginBottom: space.md },
   settingHint: { ...type.footnote, lineHeight: 19, marginTop: space.md },
@@ -844,7 +872,7 @@ const s = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', gap: space.md,
     paddingHorizontal: space.xl, paddingVertical: space.md, minHeight: 70,
   },
-  adjustName: { ...type.body, fontWeight: '600' },
+  adjustName: { ...type.body, fontWeight: '600', flex: 1, minWidth: 0 },
   // 44pt: the minimum comfortable target (was 40).
   stepper: { width: 44, height: 44, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
   adjustValuePill: {
