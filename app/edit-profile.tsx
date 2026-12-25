@@ -175,7 +175,7 @@ export default function EditProfileScreen() {
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.bg }}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={{
-        paddingTop: space.xl, paddingBottom: insets.bottom + space.xxxl, paddingHorizontal: space.gutter,
+        paddingTop: space.xl, paddingBottom: insets.bottom + 148, paddingHorizontal: space.gutter,
       }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
         <View style={s.avatarWrap}>
           <Pressable onPress={pickPhoto} accessibilityRole="button"

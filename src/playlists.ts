@@ -1,5 +1,5 @@
 /**
- * User playlists — Made For You, but truly yours (v41).
+ * User playlists — Your Playlists, truly yours (v41).
  * Curated mixes are only starting points: copy one and every part
  * (title, description, cover picture, colour, reciter, surahs,
  * order) is the user's to change. Persisted on-device and synced

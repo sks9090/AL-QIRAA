@@ -253,7 +253,7 @@ export function Onboarding({ enabled = true }: { enabled?: boolean }) {
       }, { owner: previewOwnerRef.current, player });
       player.play();
       activateLockScreen(player, {
-        title: 'Al-Fatiha · Ayah 1',
+        title: findReciter(reciterId)?.surahAudio ? 'Al-Fatiha · Whole surah' : 'Al-Fatiha · Ayah 1',
         artist: findReciter(reciterId)?.label ?? 'ALQIRAA',
         albumTitle: 'ALQIRAA',
         artworkUrl: findReciter(reciterId)?.photo,
@@ -538,9 +538,9 @@ export function Onboarding({ enabled = true }: { enabled?: boolean }) {
       <PageHeading title="Choose your reciter"
         sub="Tap play to hear the opening of Al-Fatiha in each voice, then choose the one you will listen with." />
       <Group style={{ marginTop: space.xxl }}>
-        {RECITERS.map((r, i) => (
+        {[...RECITERS].sort((a, b) => Number(!!b.photo) - Number(!!a.photo)).slice(0, 14).map((r, i, arr) => (
           <CheckRow key={r.id} title={r.label} selected={settings.reciter === r.id}
-            last={i === RECITERS.length - 1}
+            last={i === arr.length - 1}
             onPress={() => update({ reciter: r.id })}
             right={(
               <Pressable

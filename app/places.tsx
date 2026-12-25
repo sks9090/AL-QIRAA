@@ -157,7 +157,7 @@ export default function Places() {
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: colors.bg }}
-      contentContainerStyle={{ paddingTop: 4, paddingBottom: insets.bottom + 56 }}
+      contentContainerStyle={{ paddingTop: 4, paddingBottom: insets.bottom + 148 }}
       keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive"
       automaticallyAdjustKeyboardInsets>
       <ScreenSub text="Find a masjid for prayer, or somewhere halal to eat, wherever you are." />

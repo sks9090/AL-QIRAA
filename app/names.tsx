@@ -130,7 +130,7 @@ export default function Names() {
       {!loaded && !error ? <SkeletonRows count={8} /> : (
         <FlashList drawDistance={600} data={visible} keyExtractor={n => String(n.number)} numColumns={2}
           renderItem={renderItem}
-          contentContainerStyle={{ paddingHorizontal: space.gutter - GAP / 2, paddingBottom: insets.bottom + 56 }}
+          contentContainerStyle={{ paddingHorizontal: space.gutter - GAP / 2, paddingBottom: insets.bottom + 148 }}
           ListEmptyComponent={!error ? (
             query.trim() ? (
               <View>

@@ -83,5 +83,5 @@
     "check:playlists": "node scripts/check-playlists.mjs",
     "check:transitions": "node scripts/check-transitions.mjs"
   },
-  "version": "2.29.0"
+  "version": "2.30.0"
 }

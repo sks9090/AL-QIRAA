@@ -216,7 +216,7 @@ export default function PlaylistDetail() {
         ),
       }} />
       <ScrollView contentContainerStyle={{
-        paddingBottom: insets.bottom + space.xxxl, paddingHorizontal: space.gutter,
+        paddingBottom: insets.bottom + 148, paddingHorizontal: space.gutter,
       }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
         <View style={s.coverWrap}>
           <PlaylistCover playlist={playlist} height={280} radius={radius.xl} />
@@ -435,7 +435,7 @@ export default function PlaylistDetail() {
               placeholder="Search surahs — spelling can be rough…" />
           </View>
           <ScrollView keyboardShouldPersistTaps="handled"
-            contentContainerStyle={{ paddingBottom: insets.bottom + space.xxxl }}>
+            contentContainerStyle={{ paddingBottom: insets.bottom + 148 }}>
             <Group>
               {shownSurahs.slice(0, 60).map((surah, i, arr) => {
                 const count = playlist.items.filter(it => it.surah === surah.number).length;
@@ -477,7 +477,7 @@ export default function PlaylistDetail() {
               placeholder="Search reciters…" />
           </View>
           <ScrollView keyboardShouldPersistTaps="handled"
-            contentContainerStyle={{ paddingBottom: insets.bottom + space.xxxl }}>
+            contentContainerStyle={{ paddingBottom: insets.bottom + 148 }}>
             <Group>
               <Row icon="arrow.triangle.2.circlepath" title="Follow app"
                 subtitle={`Always your selected voice · ${findReciter(settings.reciter)?.label ?? ''}`}

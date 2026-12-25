@@ -1838,6 +1838,14 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
   useEffect(() => {
     if (adoptedRef.current) return;
     if (settings.reciter !== reciterRef.current
+      && findReciter(settings.reciter)?.surahAudio
+      && queueRef.current && playerRef.current
+      && playingRef.current !== null) {
+      // Whole-surah file cannot ayah-step in the reader; the full
+      // player owns it (one file, seekable, labelled).
+      stopAudio();
+      router.push(`/now-playing?surah=${surahNo}` as never);
+    } else if (settings.reciter !== reciterRef.current
       && queueRef.current && playerRef.current
       && playingRef.current !== null) {
       beginSwitchRef.current(settings.reciter);
@@ -1845,17 +1853,23 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
       && pendingSwitchRef.current) {
       cancelSwitchRef.current();
     }
-  }, [settings.reciter]);
+  }, [settings.reciter, router, surahNo, stopAudio]);
 
   const playSingle = useCallback((ayah: Ayah) => {
+    if (findReciter(settings.reciter)?.surahAudio) {
+      router.push(`/now-playing?surah=${surahNo}` as never); return;
+    }
     startAyah({ mode: 'single', list: [ayah.numberInSurah], index: 0, repeatsLeft: 1, delaySec: 0 });
-  }, [startAyah]);
+  }, [startAyah, settings.reciter, router, surahNo]);
 
   const playFrom = useCallback((fromAyah: number) => {
+    if (findReciter(settings.reciter)?.surahAudio) {
+      router.push(`/now-playing?surah=${surahNo}` as never); return;
+    }
     const list = ayahsRef.current
       .map(a => a.numberInSurah).filter(n => n >= fromAyah);
     if (list.length) startAyah({ mode: 'chain', list, index: 0, repeatsLeft: 1, delaySec: 0 });
-  }, [startAyah]);
+  }, [startAyah, settings.reciter, router, surahNo]);
 
   /** The one clear button Zakaria asked for: recite the whole surah,
    *  ayah 1 to the end, continuously, in the chosen reciter's voice. */
@@ -1888,6 +1902,10 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
   }, [autoplay, ayahs, meta, playWholeSurah, surahNo]);
 
   const playRange = useCallback(() => {
+    if (findReciter(settings.reciter)?.surahAudio) {
+      setPlayerOpen(false);
+      router.push(`/now-playing?surah=${surahNo}` as never); return;
+    }
     const from = Math.min(rangeFrom, rangeTo);
     const to = Math.max(rangeFrom, rangeTo);
     const list = ayahsRef.current.map(a => a.numberInSurah).filter(n => n >= from && n <= to);
@@ -1898,7 +1916,7 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
       delaySec: rangeDelay,
     });
     setPlayerOpen(false);
-  }, [rangeFrom, rangeTo, rangeCount, rangeDelay, startAyah]);
+  }, [rangeFrom, rangeTo, rangeCount, rangeDelay, startAyah, settings.reciter, router, surahNo]);
 
   const togglePlayPause = useCallback(() => {
     if (adoptedRef.current) { getReaderSession()?.controls.toggle(); return; }

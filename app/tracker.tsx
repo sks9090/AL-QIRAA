@@ -277,7 +277,7 @@ export default function Tracker() {
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: colors.bg }}
-      contentContainerStyle={{ paddingTop: 8, paddingBottom: insets.bottom + 56 }}>
+      contentContainerStyle={{ paddingTop: 8, paddingBottom: insets.bottom + 148 }}>
       <ScreenSub text="A gentle record, kept only on this device" />
       {!loaded ? <SkeletonRows count={5} /> : (
       <FadeIn>

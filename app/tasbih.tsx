@@ -177,7 +177,7 @@ export default function Tasbih() {
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: colors.bg }}
-      contentContainerStyle={{ paddingTop: 8, paddingBottom: 56 + insets.bottom }}>
+      contentContainerStyle={{ paddingTop: 8, paddingBottom: 148 + insets.bottom }}>
       <ScreenSub text="Tap the circle, remember Allah — your count is saved on this phone" />
 
       <FadeIn>

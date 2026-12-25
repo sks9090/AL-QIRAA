@@ -803,7 +803,7 @@ export default function Quran() {
               ListFooterComponent={renderSearchFooter}
               initialNumToRender={10} maxToRenderPerBatch={6} windowSize={5}
               removeClippedSubviews updateCellsBatchingPeriod={50}
-              contentContainerStyle={{ paddingBottom: space.xxl }} />
+              contentContainerStyle={{ paddingBottom: 148 }} />
           </View>
         )
       ) : loading ? (
@@ -821,7 +821,7 @@ export default function Quran() {
           {/* FlashList recycles row views: 114 surahs scroll at a
               locked 60fps with a fraction of FlatList's memory. */}
           <FlashList drawDistance={700} data={visible} keyExtractor={x => String(x.number)}
-            contentContainerStyle={{ paddingBottom: space.xxl }}
+            contentContainerStyle={{ paddingBottom: 148 }}
             renderItem={renderSurah} />
         </View>
       )}

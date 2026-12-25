@@ -346,7 +346,7 @@ export default function Kids() {
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: colors.bg }}
-      contentContainerStyle={{ paddingTop: 4, paddingBottom: insets.bottom + 56 }}>
+      contentContainerStyle={{ paddingTop: 4, paddingBottom: insets.bottom + 148 }}>
       <ScreenSub text="Letters, short surahs and duas — with stars to collect, together." />
 
       {/* Hero + stars */}

@@ -22,9 +22,23 @@ export function routeHasOwnPlayerBar(pathname: string | null | undefined): boole
   return path === '/now-playing' || /^\/surah\/[^/]+$/.test(path);
 }
 
+/** Auth screens: the mini-player must never cover Sign up / Sign in
+ *  buttons (screenshot bug). Playback keeps running; the bar returns
+ *  as soon as the user leaves auth. */
+export function routeHidesMiniPlayer(pathname: string | null | undefined): boolean {
+  const path = normalizePathname(pathname);
+  return path === '/auth' || path === '/auth-callback';
+}
+
+/** Height the floating mini-player occupies above the tab bar:
+ *  bar 58 + its 58 offset + breathing room. Every scrollable screen
+ *  reserves at least this much bottom padding so the last row/button
+ *  can always scroll clear of it. */
+export const MINI_PLAYER_CLEARANCE = 148;
+
 export function shouldShowMiniPlayer(
   pathname: string | null | undefined,
   mini: unknown,
 ): boolean {
-  return !!mini && !routeHasOwnPlayerBar(pathname);
+  return !!mini && !routeHasOwnPlayerBar(pathname) && !routeHidesMiniPlayer(pathname);
 }

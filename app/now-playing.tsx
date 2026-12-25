@@ -17,6 +17,7 @@ import {
 } from '../src/playback';
 import AsyncStorage from '../src/storage';
 import { audioUrl } from '../src/api';
+import { localAudioUri } from '../src/downloads';
 import { BUNDLED_SURAHS } from '../src/surahMeta';
 import { friendlyMessage } from '../src/net';
 import {
@@ -42,7 +43,7 @@ import { radius, space, type } from '../src/theme';
 /*                                                                     */
 /* Plays a queue of surahs / ayah ranges ayah by ayah through the     */
 /* same per-ayah recitation as the reader, in the reciter last        */
-/* selected in settings. Entry points: a Made For You mix             */
+/* selected in settings. Entry points: a curated mix             */
 /* (?mix=sleep&start=1) or a single surah (?surah=36&ayah=1).          */
 /* ------------------------------------------------------------------ */
 
@@ -227,7 +228,7 @@ function NowPlayingScreen({ params }: {
     return {
       title: target.name,
       artist: rec?.label ?? 'ALQIRAA',
-      albumTitle: `${playlist?.title ?? mix?.title ?? 'ALQIRAA'} · Ayah ${ayahNo}`,
+      albumTitle: `${playlist?.title ?? mix?.title ?? 'ALQIRAA'} · ${rec?.surahAudio ? 'Whole surah' : `Ayah ${ayahNo}`}`,
       artworkUrl: rec?.photo,
     };
   }, [mix?.title, playlist?.title]);
@@ -355,7 +356,7 @@ function NowPlayingScreen({ params }: {
         if (seen.key !== stallKey || (status.currentTime ?? 0) > seen.time + 0.05) {
           lastAdvanceRef.current = { key: stallKey, time: status.currentTime ?? 0, at: nowMs };
         } else if (intentRef.current && !status.didJustFinish
-          && nowMs - seen.at > 9000 && nowMs - lastStartRef.current > 9000
+          && nowMs - seen.at > 5000 && nowMs - lastStartRef.current > 5000
           && hasAudioClaim(player)) {
           const rKey = `${ii}:${a}`;
           const count = retryRef.current.key === rKey ? retryRef.current.count : 0;
@@ -412,7 +413,7 @@ function NowPlayingScreen({ params }: {
     const rec = findReciter(reciterId) ?? RECITERS[0];
     setMiniPlayer({
       title: it?.name ?? 'ALQIRAA',
-      subtitle: `${rec.label} · Ayah ${a}${isPlaying ? '' : ' · Paused'}`,
+      subtitle: `${rec.label} · ${rec.surahAudio ? 'Whole surah' : `Ayah ${a}`}${isPlaying ? '' : ' · Paused'}`,
       playing: isPlaying,
       photo: rec.photo, label: rec.label, arabic: rec.arabic,
       surahNo: it?.surah,
@@ -515,11 +516,15 @@ function NowPlayingScreen({ params }: {
   failCalmlyRef.current = failCalmly;
 
   /** The (item, ayah) after this one, or null at the end of the queue. */
-  const nextPosition = useCallback((i: number, a: number, wrap: boolean) => {
+  const nextPosition = useCallback((i: number, a: number, wrap: boolean, forReciter?: string) => {
     const q = stateRef.current.queue;
     const current = q[i];
     if (!current) return null;
-    if (a < itemTo(current)) return { i, a: a + 1 };
+    // Whole-surah voices: one file per queue item, so the next
+    // position is always the next item — never the next ayah,
+    // which would replay the same surah file.
+    const surahMode = !!findReciter(forReciter ?? stateRef.current.reciterId)?.surahAudio;
+    if (!surahMode && a < itemTo(current)) return { i, a: a + 1 };
     if (i + 1 < q.length) return { i: i + 1, a: itemFrom(q[i + 1]) };
     return wrap && q.length > 0 ? { i: 0, a: itemFrom(q[0]) } : null;
   }, []);
@@ -568,7 +573,12 @@ function NowPlayingScreen({ params }: {
       if (finishedPlayerRef.current === player || playerRef.current !== player) return;
       finishedPlayerRef.current = player;
       clearSwapTimer();
-      recordAyahsRead(target.surah, [clampedAyah], status.duration ?? 0);
+      recordAyahsRead(target.surah,
+        findReciter(stateRef.current.reciterId)?.surahAudio
+          ? Array.from({ length: itemTo(target) - itemFrom(target) + 1 },
+            (_, k) => itemFrom(target) + k)
+          : [clampedAyah],
+        status.duration ?? 0);
       if (next) {
         const pending = pendingSwitchRef.current;
         const boundary = pending
@@ -626,7 +636,9 @@ function NowPlayingScreen({ params }: {
     let q = stateRef.current.queue;
     const target = q[i];
     if (!target) return;
-    const clampedAyah = Math.min(itemTo(target), Math.max(itemFrom(target), a));
+    const clampedAyah = findReciter(reciterId)?.surahAudio
+      ? itemFrom(target)
+      : Math.min(itemTo(target), Math.max(itemFrom(target), a));
     // A pending voice switch follows playback: advancing (or even
     // jumping) retargets its preload window instead of cancelling
     // it, so the new voice is warm wherever playback now is.
@@ -660,7 +672,7 @@ function NowPlayingScreen({ params }: {
       setQueue(q);
     }
     const key = `${i}:${clampedAyah}:${reciterId}`;
-    const uri = audioUrl(reciterId, globalAyah(target.surah, clampedAyah));
+    const uri = localAudioUri(reciterId, target.surah, globalAyah(target.surah, clampedAyah)) ?? audioUrl(reciterId, globalAyah(target.surah, clampedAyah));
 
     let player: AudioPlayer;
     const pooled = prefetchRef.current.get(key);
@@ -746,7 +758,7 @@ function NowPlayingScreen({ params }: {
         } else {
           failCalmly(new Error('network request failed'));
         }
-      }, 15000);
+      }, 8000);
     };
     armWatchdog();
 
@@ -779,7 +791,7 @@ function NowPlayingScreen({ params }: {
         if (!cItem) continue;
         try {
           prefetchRef.current.set(cKey, tunePlayer(createAudioPlayer(
-            { uri: audioUrl(reciterId, globalAyah(cItem.surah, cursor.a)) },
+            { uri: localAudioUri(reciterId, cItem.surah, globalAyah(cItem.surah, cursor.a)) ?? audioUrl(reciterId, globalAyah(cItem.surah, cursor.a)) },
             RECITATION_PLAYER_OPTIONS)));
         } catch { /* loads on demand instead */ }
       }
@@ -850,12 +862,15 @@ function NowPlayingScreen({ params }: {
     pending: NonNullable<typeof pendingSwitchRef.current>,
     i: number, a: number,
   ) => {
-    const positions: { i: number; a: number }[] = [{ i, a }];
+    const targetSurah = !!findReciter(pending.target)?.surahAudio;
+    const norm = (pos: { i: number; a: number }) => targetSurah
+      ? { i: pos.i, a: itemFrom(stateRef.current.queue[pos.i]) } : pos;
+    const positions: { i: number; a: number }[] = [norm({ i, a })];
     let cursor: { i: number; a: number } | null = { i, a };
     for (let k = 0; k < SWITCH_PRELOAD_AHEAD && cursor; k++) {
-      cursor = nextPosition(cursor.i, cursor.a, stateRef.current.repeat);
+      cursor = nextPosition(cursor.i, cursor.a, stateRef.current.repeat, pending.target);
       if (!cursor || (cursor.i === i && cursor.a === a)) break;
-      positions.push(cursor);
+      positions.push(norm(cursor));
     }
     const wanted = new Set(positions.map(pos => `${pos.i}:${pos.a}:${pending.target}`));
     for (const [key, pl] of [...pending.players]) {
@@ -873,7 +888,7 @@ function NowPlayingScreen({ params }: {
         if (!it) return;
         try {
           pending.players.set(key, tunePlayer(createAudioPlayer(
-            { uri: audioUrl(pending.target, globalAyah(it.surah, pos.a)) },
+            { uri: localAudioUri(pending.target, it.surah, globalAyah(it.surah, pos.a)) ?? audioUrl(pending.target, globalAyah(it.surah, pos.a)) },
             RECITATION_PLAYER_OPTIONS)));
         } catch { /* poll retries / old voice keeps covering */ }
       };
@@ -928,7 +943,10 @@ function NowPlayingScreen({ params }: {
       if (pendingSwitchRef.current !== pending) return;
       if (!playerRef.current) { cancelSwitch(); return; }
       const { itemIndex: ci, ayah: ca } = stateRef.current;
-      const currentPlayer = pending.players.get(`${ci}:${ca}:${target}`);
+      const targetSurah = !!findReciter(target)?.surahAudio;
+      const caKey = targetSurah && stateRef.current.queue[ci]
+        ? itemFrom(stateRef.current.queue[ci]) : ca;
+      const currentPlayer = pending.players.get(`${ci}:${caKey}:${target}`);
       if (!currentPlayer) { preloadSwitchWindow(pending, ci, ca); return; }
       let status: any = null;
       try { status = currentPlayer.currentStatus; } catch { /* removed */ }
@@ -958,9 +976,10 @@ function NowPlayingScreen({ params }: {
         pending.currentReadyAt = Date.now();
       }
       if (!currentReady) pending.currentReadyAt = 0;
-      const next = nextPosition(ci, ca, stateRef.current.repeat);
+      const next = nextPosition(ci, ca, stateRef.current.repeat, target);
       const nextReady = next
-        ? isSwitchReady(pending.players.get(`${next.i}:${next.a}:${target}`)?.currentStatus)
+        ? isSwitchReady(pending.players.get(
+          `${next.i}:${targetSurah && stateRef.current.queue[next.i] ? itemFrom(stateRef.current.queue[next.i]) : next.a}:${target}`)?.currentStatus)
         : false;
       if (shouldSwapNow({
         currentReady,
@@ -1143,16 +1162,32 @@ function NowPlayingScreen({ params }: {
       startAtRef.current(itemIndex, ayah, false, startPaused);
       return;
     }
-    if (ayah > itemFrom(queue[itemIndex])) {
+    if (reciter.surahAudio && itemIndex > 0) {
+      startAtRef.current(itemIndex - 1, itemFrom(queue[itemIndex - 1]), false, startPaused);
+    } else if (ayah > itemFrom(queue[itemIndex])) {
       startAtRef.current(itemIndex, ayah - 1, false, startPaused);
     } else if (itemIndex > 0) {
       startAtRef.current(itemIndex - 1, itemTo(queue[itemIndex - 1]), false, startPaused);
     }
-  }, [ayah, itemIndex, progress.current, queue]);
+  }, [ayah, itemIndex, progress.current, queue, reciter.surahAudio]);
 
   /** Seek anywhere in the whole surah/mix timeline: the slider maps
    *  to an ayah, and the remainder of the drag maps inside it. */
   const seekTimeline = useCallback((fraction: number) => {
+    // Whole-surah voice: the slider is this surah file itself.
+    if (findReciter(stateRef.current.reciterId)?.surahAudio
+      && playerRef.current && progress.duration > 0) {
+      clearSwapTimer();
+      const seekPlayer = playerRef.current;
+      const target = Math.min(progress.duration - 0.5, Math.max(0, fraction * progress.duration));
+      seekPlayer.seekTo(target).then(() => {
+        applyProgress(
+          `${stateRef.current.itemIndex}:${stateRef.current.ayah}:${stateRef.current.reciterId}`,
+          target, progress.duration, true);
+        if (lockMetadataRef.current) activateLockScreen(seekPlayer, lockMetadataRef.current);
+      }).catch(() => {});
+      return;
+    }
     const q = stateRef.current.queue;
     const total = q.reduce((sum, x) => sum + itemAyahCount(x), 0);
     if (!total) return;
@@ -1233,8 +1268,10 @@ function NowPlayingScreen({ params }: {
 
   const ayahFraction = progress.duration > 0
     ? Math.min(1, progress.current / progress.duration) : 0;
-  const queueFraction = totalAyahs > 0
-    ? Math.min(1, (queuePosition - 1 + ayahFraction) / totalAyahs) : 0;
+  const surahMode = !!reciter.surahAudio;
+  const queueFraction = surahMode ? ayahFraction
+    : totalAyahs > 0
+      ? Math.min(1, (queuePosition - 1 + ayahFraction) / totalAyahs) : 0;
   // Elapsed/total from measured ayah durations where known and the
   // measured average where not. Completed ayahs contribute their
   // real duration, so the clock ticks with progress.current and
@@ -1253,10 +1290,12 @@ function NowPlayingScreen({ params }: {
       else { unknownTotal++; if (before) unknownBefore++; }
     }
   });
-  const totalSeconds = knownTotal + unknownTotal * avgAyah;
+  const totalSeconds = surahMode ? progress.duration
+    : knownTotal + unknownTotal * avgAyah;
   const elapsedSeconds = scrub !== null
     ? scrub * totalSeconds
-    : knownBefore + unknownBefore * avgAyah + progress.current;
+    : surahMode ? progress.current
+      : knownBefore + unknownBefore * avgAyah + progress.current;
 
   return (
     <LinearGradient colors={[palette[0], palette[1]]} start={{ x: 0, y: 0 }} end={{ x: 0.3, y: 1 }}
@@ -1264,7 +1303,7 @@ function NowPlayingScreen({ params }: {
       <ScrollView
         contentContainerStyle={{
           paddingTop: insets.top + space.md,
-          paddingBottom: insets.bottom + space.xxxl,
+          paddingBottom: insets.bottom + 148,
           paddingHorizontal: space.gutter,
         }}
         showsVerticalScrollIndicator={false}>
@@ -1279,7 +1318,7 @@ function NowPlayingScreen({ params }: {
           </PressScale>
           <View style={{ flex: 1, alignItems: 'center' }}>
             <Text maxFontSizeMultiplier={1.3} style={s.eyebrow}>
-              {playlist ? 'Your Playlist' : mix ? 'Made For You' : 'Now Playing'}
+              {playlist ? 'Your Playlist' : mix ? 'Curated mix' : 'Now Playing'}
             </Text>
             <Text maxFontSizeMultiplier={1.3} numberOfLines={1} style={s.topTitle}>
               {playlist?.title ?? mix?.title ?? item.name}
@@ -1330,7 +1369,7 @@ function NowPlayingScreen({ params }: {
             {item.name}
           </Text>
           <Text maxFontSizeMultiplier={1.4} numberOfLines={1} style={s.reciterLine}>
-            {reciter.label} · Ayah {ayah} of {itemTo(item)}
+            {reciter.label} · {surahMode ? 'Whole surah' : `Ayah ${ayah} of ${itemTo(item)}`}
           </Text>
           <Text maxFontSizeMultiplier={1.4} style={s.queueLine}>
             {finished
@@ -1339,6 +1378,8 @@ function NowPlayingScreen({ params }: {
                 ? `Switching to ${findReciter(switchingTo)?.label ?? 'new voice'} — recitation keeps playing`
               : buffering && playing
                 ? 'Loading recitation…'
+              : surahMode
+                ? `Whole-surah audio · ${itemTo(item)} ayahs`
               : playlist
                 ? `Ayah ${queuePosition} of ${totalAyahs} in this playlist`
               : mix
@@ -1372,7 +1413,7 @@ function NowPlayingScreen({ params }: {
           <View style={s.timeRow}>
             <Text maxFontSizeMultiplier={1.3} numberOfLines={1} style={[s.timeText, s.timeSide]}>{fmtTime(elapsedSeconds)}</Text>
             <Text maxFontSizeMultiplier={1.3} numberOfLines={1} style={[s.timeText, s.timeCenter]}>
-              Ayah {ayah}{progress.duration > 0
+              {surahMode ? 'Whole surah' : `Ayah ${ayah}`}{progress.duration > 0
                 ? ` · ${fmtTime(progress.current)} / ${fmtTime(progress.duration)}`
                 : buffering && playing ? ' · loading' : ''}
             </Text>
@@ -1387,7 +1428,7 @@ function NowPlayingScreen({ params }: {
             hitSlop={8} style={s.surahBtn}>
             <Icon name="backward.end.fill" size={20} color="rgba(255,255,255,0.8)" weight="semibold" solid />
           </PressScale>
-          <PressScale onPress={goPrevious} accessibilityLabel="Previous ayah"
+          <PressScale onPress={goPrevious} accessibilityLabel={surahMode ? "Previous surah" : "Previous ayah"}
             hitSlop={8} style={s.sideBtn}>
             <Icon name="backward.fill" size={30} color="#FFFFFF" weight="semibold" solid />
           </PressScale>
@@ -1400,7 +1441,7 @@ function NowPlayingScreen({ params }: {
             <Icon name={playing ? 'pause.fill' : 'play.fill'} size={34}
               color={palette[1]} weight="bold" solid />
           </PressScale>
-          <PressScale onPress={goNext} accessibilityLabel="Next ayah"
+          <PressScale onPress={goNext} accessibilityLabel={surahMode ? "Next surah" : "Next ayah"}
             hitSlop={8} style={s.sideBtn}>
             <Icon name="forward.fill" size={30} color="#FFFFFF" weight="semibold" solid />
           </PressScale>

@@ -29,7 +29,7 @@ export default function Widgets() {
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: colors.bg }}
-      contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: insets.bottom + space.xxxl }}>
+      contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: insets.bottom + 148 }}>
       <Header title="Widgets & watch"
         sub="Next prayer, always in sight" />
 

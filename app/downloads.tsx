@@ -499,7 +499,7 @@ export default function Downloads() {
           initialNumToRender={10} maxToRenderPerBatch={6} windowSize={5}
           removeClippedSubviews updateCellsBatchingPeriod={50}
           keyboardDismissMode="on-drag"
-          contentContainerStyle={{ paddingHorizontal: space.gutter, paddingBottom: insets.bottom + space.xxxl }}
+          contentContainerStyle={{ paddingHorizontal: space.gutter, paddingBottom: insets.bottom + 148 }}
           ListHeaderComponent={(
             <View style={surahQuery.trim() ? { display: 'none' } : undefined}>
               <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
@@ -639,7 +639,7 @@ export default function Downloads() {
             </View>
           )} />
       ) : (
-        <ScrollView contentContainerStyle={{ paddingHorizontal: space.gutter, paddingBottom: insets.bottom + space.xxxl }}
+        <ScrollView contentContainerStyle={{ paddingHorizontal: space.gutter, paddingBottom: insets.bottom + 148 }}
           keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive"
           automaticallyAdjustKeyboardInsets>
           <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>

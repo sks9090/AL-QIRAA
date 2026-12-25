@@ -99,7 +99,12 @@ function RootStack() {
           // (Mushaf page swipe is content paging, unaffected.)
           gestureEnabled: false,
           // v32: blurred screens stop rendering/ticking entirely.
-          freezeOnBlur: true,
+          // v44 ghosting: freezeOnBlur left a frozen snapshot of the
+          // previous screen overlapping text during the slide
+          // (Now Playing / Reciters / Home video). Screens stay live;
+          // the slide is opaque end to end.
+          freezeOnBlur: false,
+          headerTransparent: false,
           // v42 ghosting fix: explicit native slide, previous screen
           // opaque content background (below) on every screen.
           animation: 'slide_from_right',
@@ -108,8 +113,8 @@ function RootStack() {
         }}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="profile" options={{ title: translate(settings.uiLanguage, 'Profile') }} />
-        <Stack.Screen name="auth" options={{ title: translate(settings.uiLanguage, 'Sign In'), headerShown: false }} />
-        <Stack.Screen name="auth-callback" options={{ title: translate(settings.uiLanguage, 'Sign In'), headerShown: false }} />
+        <Stack.Screen name="auth" options={{ title: translate(settings.uiLanguage, 'Sign In') }} />
+        <Stack.Screen name="auth-callback" options={{ title: translate(settings.uiLanguage, 'Sign In') }} />
         <Stack.Screen name="edit-profile" options={{ title: translate(settings.uiLanguage, 'Edit Profile') }} />
         <Stack.Screen name="downloads" options={{ title: translate(settings.uiLanguage, 'Downloads & Library') }} />
         <Stack.Screen name="tracker" options={{ title: translate(settings.uiLanguage, 'Prayer Tracker') }} />

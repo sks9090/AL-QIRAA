@@ -142,7 +142,7 @@ export default function Adhkar() {
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: colors.bg }}
-      contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: 56 }}>
+      contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: 148 }}>
       <Header title="Adhkar"
         sub={totalDone > 0
           ? `${totalDone} of ${totalItems} remembrances done today — keep going, gently`

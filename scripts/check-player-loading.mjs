@@ -12,7 +12,7 @@ const errors = [];
 const np = readFileSync(join(root, 'app/now-playing.tsx'), 'utf8');
 if (np.includes('ActivityIndicator')) errors.push('now-playing must not render a spinner');
 if (!np.includes('Loading recitation')) errors.push('clean loading label missing');
-if (!np.includes('lastAdvanceRef') || !np.includes('9000')) errors.push('stall watchdog missing');
+if (!np.includes('lastAdvanceRef') || !np.includes('5000')) errors.push('stall watchdog missing');
 if (!np.includes('setBuffering(intentRef.current')) errors.push('ticker must update buffering from live status');
 if (np.includes('fmtTime(progress.current)} / {fmtTime(progress.duration)}') && !np.includes('progress.duration > 0'))
   errors.push('ayah clock can read 0:00 / 0:00');

@@ -33,6 +33,12 @@ import { arabicText, ErrorBox, haptic, Icon, PressScale, SkeletonRows } from '..
  * marks their own words after hearing both recordings side by side,
  * and the screen says exactly that.
  */
+/** Practice is ayah-by-ayah; whole-surah voices have no per-ayah
+ *  files, so practice honestly uses the first per-ayah voice. */
+function practiceReciterId(id: string): string {
+  return findReciter(id)?.surahAudio ? RECITERS[0].id : id;
+}
+
 export default function Practice() {
   const params = useLocalSearchParams<{ surah?: string; ayah?: string }>();
   const surahNo = Math.min(114, Math.max(1, Number(params.surah) || 1));
@@ -125,7 +131,7 @@ export default function Practice() {
     setNotice(null);
     ensurePlaybackAudioMode(true).catch(() => {});
     const player = tunePlayer(createAudioPlayer(
-      { uri: audioUrl(settings.reciter, ayah.number) }, RECITATION_PLAYER_OPTIONS));
+      { uri: audioUrl(practiceReciterId(settings.reciter), ayah.number) }, RECITATION_PLAYER_OPTIONS));
     reciterRef.current = player;
     player.addListener('playbackStatusUpdate', (status: any) => {
       if (reciterRef.current !== player) return;
@@ -150,9 +156,9 @@ export default function Practice() {
     player.play();
     activateLockScreen(player, {
       title: `Surah ${surahNo} · Ayah ${ayahNo}`,
-      artist: findReciter(settings.reciter)?.label ?? 'ALQIRAA',
+      artist: findReciter(practiceReciterId(settings.reciter))?.label ?? 'ALQIRAA',
       albumTitle: 'ALQIRAA Practice',
-      artworkUrl: findReciter(settings.reciter)?.photo,
+      artworkUrl: findReciter(practiceReciterId(settings.reciter))?.photo,
     });
     setReciterPlaying(true);
   }, [ayah, ayahNo, reciterPlaying, settings.reciter, surahNo, words.length]);
@@ -223,7 +229,7 @@ export default function Practice() {
       : m === 'unmarked' ? 'good' : m === 'good' ? 'stumbled' : 'unmarked')));
   };
 
-  const reciterLabel = findReciter(settings.reciter)?.label ?? 'Reciter';
+  const reciterLabel = findReciter(practiceReciterId(settings.reciter))?.label ?? 'Reciter';
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
@@ -233,7 +239,7 @@ export default function Practice() {
       <ScrollView
         contentContainerStyle={{
           paddingHorizontal: space.gutter, paddingTop: space.lg,
-          paddingBottom: insets.bottom + space.xxxl, gap: space.xl,
+          paddingBottom: insets.bottom + 148, gap: space.xl,
         }}
         showsVerticalScrollIndicator={false}>
 

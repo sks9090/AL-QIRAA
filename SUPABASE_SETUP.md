@@ -215,8 +215,8 @@ together. Two ways to make the Apple button work:
 
 - **Web flow (what the code does today):** needs an Apple Developer
   account. In the Apple Developer portal create a **Services ID** with
-  "Sign in with Apple" enabled, domain `abcdefghijkl.supabase.co`,
-  return URL `https://abcdefghijkl.supabase.co/auth/v1/callback`, plus a
+  "Sign in with Apple" enabled, domain `hhisihhnrrwzviuowmfg.supabase.co`,
+  return URL `https://hhisihhnrrwzviuowmfg.supabase.co/auth/v1/callback`, plus a
   **Sign in with Apple key**. Paste Services ID / Team ID / Key ID / key
   into Supabase → **Authentication → Providers → Apple** (it generates
   the client secret for you). Users see a web sheet — works, slightly

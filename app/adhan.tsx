@@ -190,7 +190,7 @@ export default function Adhan() {
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: colors.bg }}
-      contentContainerStyle={{ paddingTop: space.md, paddingBottom: insets.bottom + space.xxxl }}>
+      contentContainerStyle={{ paddingTop: space.md, paddingBottom: insets.bottom + 148 }}>
       <ScreenSub text="The call to prayer, in the voice you love" />
 
       <SectionHeader grouped title="Adhan" />

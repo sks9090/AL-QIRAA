@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* v41 guard: Made For You playlists are user-owned, not hardcoded,
+/* v41/v44 guard: Your Playlists are user-owned, not hardcoded;
  * and tapped numbers/text never blur.
  * - playlist CRUD/reorder/cover/reciter/shuffle/sync wiring exists
  * - PressScale has no scale/opacity press feedback (highlight only)
@@ -53,6 +53,12 @@ need(detail.includes('action="Add surahs"') && detail.includes('rowPlayText'),
   'Add/Play clarity missing');
 need(detail.includes('headerTitle') && detail.includes("editing ? (headerTitle"),
   'header title must stay frozen while typing (ghosting)');
+need(home.includes('title="Your Playlists"') && home.includes('Curated mix'),
+  'home rail must be Your Playlists with Curated mix labels');
+need(index.includes('title="Curated mixes"'), 'curated mixes section missing');
+for (const f of ['app/(tabs)/index.tsx','app/playlists/index.tsx','app/mixes/[id].tsx','app/now-playing.tsx','src/firstrun.ts','README.md']) {
+  need(!read(f).includes('Made For You'), `${f} still says Made For You`);
+}
 const sync = read('src/sync.ts');
 need(sync.includes('mergePlaylists') && sync.includes('playlistsForSync'),
   'playlist sync missing');

@@ -1,5 +1,5 @@
 /**
- * Made For You mixes — curated listening queues in ALQIRAA's own
+ * Curated mixes — listening queues in ALQIRAA's own
  * identity. A mix is simply an ordered queue of surahs (or a short
  * ayah range, for passages like Ayat al-Kursi); playback streams the
  * same per-ayah recitation the reader already uses, in the reciter

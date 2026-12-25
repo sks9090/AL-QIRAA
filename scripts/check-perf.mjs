@@ -7,7 +7,7 @@
  *   contexts (useColors/useTheme/useSettings) so rows/icons/screens
  *   don't re-render on bookmarks/streak/reading updates.
  * - No 1s whole-screen tick in Ramadan; countdown is a leaf.
- * - freezeOnBlur + FlashList drawDistance stay on. */
+ * - FlashList drawDistance stays on; freezeOnBlur OFF (v44 ghosting snapshot overlap). */
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -32,7 +32,7 @@ for (const f of appFiles) {
 const root = read('app/_layout.tsx');
 check(!/from '\.\.\/src\/onboarding'/.test(root), 'root statically imports onboarding (must stay lazy)');
 check(!/from '\.\.\/src\/AuthRouter'/.test(root), 'root statically imports AuthRouter (must stay lazy)');
-check(root.includes('freezeOnBlur: true'), 'freezeOnBlur must stay on');
+check(root.includes('freezeOnBlur: false'), 'freezeOnBlur must stay OFF (ghosting overlap)');
 check(!root.includes('usePathname()') || root.includes('function WhatsNewChecker'),
   'pathname subscription must stay in the WhatsNewChecker leaf');
 

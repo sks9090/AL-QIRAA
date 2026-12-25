@@ -29,7 +29,7 @@ export default function WhatsNew() {
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: colors.bg }}
-      contentContainerStyle={{ paddingTop: space.lg, paddingBottom: insets.bottom + space.xxxl }}>
+      contentContainerStyle={{ paddingTop: space.lg, paddingBottom: insets.bottom + 148 }}>
 
       <View style={{ paddingHorizontal: space.gutter, marginTop: space.lg, alignItems: 'center' }}>
         <Text accessibilityLanguage="ar" style={[arabicText(24), s.bismillah, { color: colors.gold }]}>{BISMILLAH}</Text>

@@ -156,7 +156,7 @@ export default function HadithHome() {
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: colors.bg }}
-      contentContainerStyle={{ paddingTop: 8, paddingBottom: insets.bottom + 56 }}>
+      contentContainerStyle={{ paddingTop: 8, paddingBottom: insets.bottom + 148 }}>
       <Stack.Screen options={{ title: collection ? collection.name : 'Hadith' }} />
       <ScreenSub text={collection
         ? `${collection.arabic} · ${collection.grade}${sections.length ? ` · ${sections.length} books` : ''}`

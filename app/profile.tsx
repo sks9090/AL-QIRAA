@@ -174,7 +174,7 @@ export default function ProfileScreen() {
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: colors.bg }}
-      contentContainerStyle={{ paddingTop: space.md, paddingBottom: insets.bottom + space.xxxl }}
+      contentContainerStyle={{ paddingTop: space.md, paddingBottom: insets.bottom + 148 }}
       keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
       <ScreenSub text="Your reading, your settings, your account" />
 

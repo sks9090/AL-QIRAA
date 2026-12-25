@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Text, TextInput } from '../src/TText';
 import {
-  ScrollView, StyleSheet, useWindowDimensions, View,
+  FlatList, StyleSheet, useWindowDimensions, View,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useStore } from '../src/store';
@@ -29,10 +29,9 @@ export default function Reciters() {
   const cols = width >= 700 ? 4 : 3;
   const cell = (width - space.gutter * 2 - space.md * (cols - 1)) / cols;
   const face = Math.min(96, cell - 16);
-  return (
-    <ScrollView style={{ flex: 1, backgroundColor: colors.bg }}
-      contentContainerStyle={{ paddingBottom: 56 }} keyboardShouldPersistTaps="handled">
-      <ScreenSub text="41 reciters, 46 voices counting styles — free forever. Tap a face and listen; your choice is remembered everywhere." />
+  const header = (
+    <>
+      <ScreenSub text="97 reciters, 102 voices counting styles — free forever. Tap a face and listen; your choice is remembered everywhere." />
       <View style={[s.search, { backgroundColor: colors.surface2 }]}>
         <Icon name="magnifyingglass" size={17} color={colors.muted} weight="semibold" />
         <TextInput value={query} onChangeText={setQuery} placeholder="Search reciters — spelling can be rough…"
@@ -54,28 +53,10 @@ export default function Reciters() {
             ))}
           </View>
         </View>) : null; })()}
-      <View style={s.grid}>
-        {shown.map(r => {
-          const active = findReciter(settings.reciter)?.id === r.id;
-          return (
-            <PressScale key={r.id} haptic="selection" selected={active} role="radio"
-              accessibilityLabel={`Listen with ${r.label}${r.style ? `, ${r.style}` : ''}${active ? ', selected' : ''}`}
-              onPress={() => { update({ reciter: r.id }); router.push(`/now-playing?surah=${lastRead?.surah ?? 1}&ayah=${lastRead?.ayah ?? 1}`); }}
-              style={[s.cell, { width: cell, backgroundColor: colors.surface, borderColor: active ? colors.primary : colors.border }]}>
-              <View>
-                <ReciterAvatar id={r.id} label={r.label} arabic={r.arabic} photo={r.photo} size={face} />
-                <View style={[s.badge, { backgroundColor: active ? colors.primary : colors.primarySoft, borderColor: colors.surface }]}>
-                  <Icon name={active ? 'checkmark' : 'play.fill'} size={11} color={active ? colors.onPrimary : colors.primary} weight="bold" solid />
-                </View>
-              </View>
-              <Text maxFontSizeMultiplier={1.4} numberOfLines={2} style={[s.name, { color: colors.text }]}>{r.label}</Text>
-              <Text maxFontSizeMultiplier={1.4} numberOfLines={1} style={[s.sub, { color: colors.muted }]}>
-                {r.styles ? r.styles.map(st => st.label).join(' · ') : (r.style ?? 'Murattal')}
-              </Text>
-            </PressScale>
-          );
-        })}
-      </View>
+    </>
+  );
+  const footer = (
+    <>
       {!!suggestion && shown[0]?.id === suggestion.id && (
         <Text style={[s.empty, { color: colors.muted }]}>
           Did you mean <Text style={{ color: colors.primary, fontWeight: '700' }}>{suggestion.label}</Text>?
@@ -84,7 +65,48 @@ export default function Reciters() {
       {shown.length === 0 && (
         <Text style={[s.empty, { color: colors.muted }]}>No reciter matches “{query}” — try how the name sounds.</Text>
       )}
-    </ScrollView>
+    </>
+  );
+  // Virtualised grid: 97 cells render on demand, so opening and
+  // scrolling this screen snaps instead of mounting every face.
+  return (
+    <FlatList
+      style={{ flex: 1, backgroundColor: colors.bg }}
+      data={shown}
+      keyExtractor={r => r.id}
+      numColumns={cols}
+      key={cols}
+      ListHeaderComponent={header}
+      ListFooterComponent={footer}
+      keyboardShouldPersistTaps="handled"
+      initialNumToRender={18}
+      maxToRenderPerBatch={18}
+      windowSize={7}
+      removeClippedSubviews
+      contentContainerStyle={{ paddingBottom: 148 }}
+      columnWrapperStyle={{ gap: space.md, paddingHorizontal: space.gutter }}
+      ItemSeparatorComponent={() => <View style={{ height: space.md }} />}
+      renderItem={({ item: r }) => {
+        const active = findReciter(settings.reciter)?.id === r.id;
+        return (
+          <PressScale haptic="selection" selected={active} role="radio"
+            accessibilityLabel={`Listen with ${r.label}${r.style ? `, ${r.style}` : ''}${active ? ', selected' : ''}`}
+            onPress={() => { update({ reciter: r.id }); router.push(`/now-playing?surah=${lastRead?.surah ?? 1}&ayah=${lastRead?.ayah ?? 1}`); }}
+            style={[s.cell, { width: cell, backgroundColor: colors.surface, borderColor: active ? colors.primary : colors.border }]}>
+            <View>
+              <ReciterAvatar id={r.id} label={r.label} arabic={r.arabic} photo={r.photo} size={face} />
+              <View style={[s.badge, { backgroundColor: active ? colors.primary : colors.primarySoft, borderColor: colors.surface }]}>
+                <Icon name={active ? 'checkmark' : 'play.fill'} size={11} color={active ? colors.onPrimary : colors.primary} weight="bold" solid />
+              </View>
+            </View>
+            <Text maxFontSizeMultiplier={1.4} numberOfLines={2} style={[s.name, { color: colors.text }]}>{r.label}</Text>
+            <Text maxFontSizeMultiplier={1.4} numberOfLines={1} style={[s.sub, { color: colors.muted }]}>
+              {r.styles ? r.styles.map(st => st.label).join(' · ') : (r.style ?? 'Murattal')}
+            </Text>
+          </PressScale>
+        );
+      }}
+    />
   );
 }
 

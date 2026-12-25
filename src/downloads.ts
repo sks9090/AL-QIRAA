@@ -1,6 +1,6 @@
 import { Directory, File, Paths } from 'expo-file-system';
 import { fetchWithTimeout } from './net';
-import { reciterAudioUrl } from './reciters';
+import { findReciter, reciterAudioUrl } from './reciters';
 
 /**
  * Offline downloads: real files under Paths.document/alqiraa, never
@@ -337,8 +337,11 @@ async function downloadSurahAudioInner(
   onProgress?: (p: DownloadProgress) => void,
   signal?: AbortSignal,
 ): Promise<{ files: number; bytes: number; failed: number }> {
-  const globals = await globalAyahNumbers(surah, translation, signal);
-  if (globals.length === 0) throw new Error('Could not list ayahs for this surah');
+  const allGlobals = await globalAyahNumbers(surah, translation, signal);
+  if (allGlobals.length === 0) throw new Error('Could not list ayahs for this surah');
+  // Whole-surah voices: one file for the surah, stored under its
+  // first ayah — never the same file downloaded per ayah.
+  const globals = findReciter(reciter)?.surahAudio ? [allGlobals[0]] : allGlobals;
   ensureDir(audioSurahDir(reciter, surah));
   let done = 0; let bytes = 0; let failed = 0;
   for (const g of globals) {

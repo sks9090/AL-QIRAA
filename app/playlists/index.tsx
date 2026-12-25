@@ -30,7 +30,7 @@ export default function Playlists() {
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: colors.bg }}
-      contentContainerStyle={{ paddingBottom: insets.bottom + space.xxxl }}
+      contentContainerStyle={{ paddingBottom: insets.bottom + 148 }}
       showsVerticalScrollIndicator={false}>
       <Stack.Screen options={{
         headerRight: () => (
@@ -83,7 +83,7 @@ export default function Playlists() {
         </View>
       )}
 
-      <SectionHeader title="Made For You" />
+      <SectionHeader title="Curated mixes" />
       <Group footnote="Curated starting points. Open one and make it yours — your copy is fully editable.">
         {MIXES.map((mix, i) => (
           <Row key={mix.id} icon={mix.icon} title={mix.title} subtitle={mix.tagline}

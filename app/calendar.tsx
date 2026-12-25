@@ -272,7 +272,7 @@ export default function Calendar() {
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: colors.bg }}
-      contentContainerStyle={{ paddingTop: 8, paddingBottom: insets.bottom + 56 }}>
+      contentContainerStyle={{ paddingTop: 8, paddingBottom: insets.bottom + 148 }}>
       <ScreenSub text={`${monthTitle} · ${settings.city}`} />
 
       <View style={s.nav}>

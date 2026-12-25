@@ -361,7 +361,7 @@ export default function Ramadan() {
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: colors.bg }}
-      contentContainerStyle={{ paddingTop: 4, paddingBottom: insets.bottom + 56 }}>
+      contentContainerStyle={{ paddingTop: 4, paddingBottom: insets.bottom + 148 }}>
       <ScreenSub text={inRamadan
         ? 'Your fast, taraweeh and Quran goal — all in one place.'
         : 'Prepare now, so Ramadan finds you ready.'} />

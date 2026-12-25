@@ -289,7 +289,7 @@ export default function AdhkarCategoryScreen() {
   return (
     <FlashList drawDistance={900}
       style={{ flex: 1, backgroundColor: colors.bg }}
-      contentContainerStyle={{ paddingTop: 8, paddingBottom: 56 + insets.bottom }}
+      contentContainerStyle={{ paddingTop: 8, paddingBottom: 148 + insets.bottom }}
       data={category.items}
       keyExtractor={(_, i) => `${category.id}-${i}`}
       ListHeaderComponent={header}

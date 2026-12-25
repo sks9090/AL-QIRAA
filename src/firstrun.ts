@@ -281,6 +281,17 @@ export type WhatsNewRelease = {
  */
 export const WHATS_NEW_RELEASES: WhatsNewRelease[] = [
   {
+    version: '2.30.0',
+    title: "What's New",
+    intro: 'Your Playlists, plain and clear.',
+    items: [
+      { icon: 'music.note.list', title: 'Your Playlists', body: 'The playlist rail is now called Your Playlists everywhere. Your own playlists come first, and the ready-made ones are clearly labelled Curated mixes.' },
+      { icon: 'person.2.fill', title: '97 reciters, every one pictured', body: 'The reciter library grew from 41 to 97 voices, each with a picture and no duplicates. Voices with a freely-shareable portrait show their real face; the rest have unique artwork. Some voices are whole-surah recordings and are labelled Whole surah.' },
+      { icon: 'play.circle.fill', title: 'Mini-player stays out of the way', body: 'The mini-player no longer covers buttons on sign-in or sign-up, and every screen now has room to scroll clear of it.' },
+      { icon: 'chevron.left', title: 'Native back button', body: 'Back is the real native header button everywhere — no custom pill.' },
+    ],
+  },
+  {
     version: '2.29.0',
     title: "What's New",
     intro: 'Playlists, clearer.',
@@ -304,7 +315,7 @@ export const WHATS_NEW_RELEASES: WhatsNewRelease[] = [
     title: "What's New",
     intro: 'Your playlists, your way.',
     items: [
-      { icon: 'music.note.list', title: 'Made For You is yours now', body: 'Create your own playlists or copy any mix and adjust everything \u2014 title, description, cover picture, colour, icon, reciter, surahs, ayah ranges and order. Play or shuffle with the native player, and your playlists sync with your account.' },
+      { icon: 'music.note.list', title: 'Playlists you can adjust', body: 'Create your own playlists or copy any mix and adjust everything \u2014 title, description, cover picture, colour, icon, reciter, surahs, ayah ranges and order. Play or shuffle with the native player, and your playlists sync with your account.' },
       { icon: 'checkmark.circle.fill', title: 'Numbers stay sharp', body: 'Tapping a card or counter no longer makes numbers and text blurry \u2014 press feedback is a gentle highlight only, and counters like the adhkar 3/3 stay crystal clear.' },
     ],
   },
@@ -574,7 +585,7 @@ export const WHATS_NEW_RELEASES: WhatsNewRelease[] = [
     title: "What's New",
     intro: 'A more beautiful ALQIRAA, made for you.',
     items: [
-      { icon: 'sparkles', title: 'Made For You mixes', body: 'Sleep, For Study, Morning and more — curated listening with a beautiful full-screen player.' },
+      { icon: 'sparkles', title: 'Curated mixes', body: 'Sleep, For Study, Morning and more — curated listening with a beautiful full-screen player.' },
       { icon: 'moon.stars.fill', title: 'Sky that tells the time', body: 'The prayer card shifts from dawn to day to dusk to night, so the time of day reads at a glance.' },
       { icon: 'book.pages.fill', title: 'Tajweed colours', body: 'Coloured letters in the reader to help your pronunciation, with a clear legend.' },
       { icon: 'waveform', title: 'Practise your recitation', body: 'Listen, record yourself, and compare side by side, word by word.' },

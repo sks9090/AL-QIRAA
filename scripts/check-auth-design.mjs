@@ -14,7 +14,7 @@ need(src.includes("title=\"Continue without signing\""), 'guest flow changed');
 need(src.includes("finish('guest')"), 'guest finish missing');
 need(src.includes('<SecondaryButton label="Sign up"'), 'sign-up secondary button missing');
 need(!src.includes('coming soon'), 'decor coming-soon copy regressed');
-need((src.match(/\{socialButtons\}/g) || []).length >= 3, 'social buttons must show on splash + sign in + sign up');
+need((src.match(/\{socialButtons\}/g) || []).length === 1, 'social automatic only on Sign up (not Sign in/splash)');
 for (const p of ['google','apple','facebook']) need(src.includes(`auth.providers?.${p}`), p + ' button must gate on provider enabled');
 if (fails.length) { console.error('check-auth-design FAILED:\n- ' + fails.join('\n- ')); process.exit(1); }
 console.log('check-auth-design OK: hero, logo, chubby tiles, grouped guest row');

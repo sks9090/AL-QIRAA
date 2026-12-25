@@ -13,7 +13,7 @@ execSync(
   { stdio: 'pipe' },
 );
 const require = createRequire(import.meta.url);
-const { routeHasOwnPlayerBar, shouldShowMiniPlayer } = require(join(out, 'playerBar.js'));
+const { routeHasOwnPlayerBar, routeHidesMiniPlayer, shouldShowMiniPlayer, MINI_PLAYER_CLEARANCE } = require(join(out, 'playerBar.js'));
 
 let checks = 0;
 const fail = msg => { console.error('FAIL:', msg); process.exit(1); };
@@ -37,6 +37,12 @@ eq(shouldShowMiniPlayer('/now-playing?surah=18&ayah=19', miniFromNowPlaying), fa
 for (const path of ['/', '/quran', '/prayer', '/ask', '/more', '/adhkar', '/mixes/sleep', '/reciters']) {
   eq(shouldShowMiniPlayer(path, miniFromNowPlaying), true, `mini shows on ${path}`);
 }
+// Auth: mini never covers Sign up / Sign in buttons.
+for (const path of ['/auth', '/auth-callback', '/auth?first=1']) {
+  eq(shouldShowMiniPlayer(path, miniFromNowPlaying), false, `mini hidden on ${path}`);
+  eq(routeHidesMiniPlayer(path), true, `routeHidesMiniPlayer ${path}`);
+}
+eq(MINI_PLAYER_CLEARANCE >= 140, true, 'mini clearance reserves scroll room');
 // No session: no bar from the mini anywhere.
 eq(shouldShowMiniPlayer('/', null), false, 'no mini, no bar');
 eq(shouldShowMiniPlayer('/surah/18', null), false, 'no mini in reader');

@@ -239,7 +239,7 @@ export default function More() {
       }, { owner: previewOwnerRef.current, player });
       player.play();
       activateLockScreen(player, {
-        title: 'Al-Fatiha · Ayah 1',
+        title: findReciter(id)?.surahAudio ? 'Al-Fatiha · Whole surah' : 'Al-Fatiha · Ayah 1',
         artist: findReciter(id)?.label ?? 'ALQIRAA',
         albumTitle: 'ALQIRAA',
         artworkUrl: findReciter(id)?.photo,
@@ -415,7 +415,7 @@ export default function More() {
 
   return (
     <ScrollView ref={scrollRef as never} style={{ flex: 1, backgroundColor: colors.bg }}
-      contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: 48 }}
+      contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: 148 }}
       keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive"
       automaticallyAdjustKeyboardInsets>
       <Header title="More" sub="Your library and settings" />

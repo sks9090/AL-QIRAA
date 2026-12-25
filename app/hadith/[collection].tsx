@@ -180,7 +180,7 @@ export default function HadithReader() {
       {loading ? <SkeletonRows /> : (
         <FlashList drawDistance={900} data={visible} keyExtractor={(h, i) => `${h.number}:${i}`}
           renderItem={renderItem}
-          contentContainerStyle={{ paddingBottom: insets.bottom + 56 }}
+          contentContainerStyle={{ paddingBottom: insets.bottom + 148 }}
           keyboardDismissMode="on-drag"
           ListEmptyComponent={!error ? (
             query.trim() ? (

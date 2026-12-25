@@ -75,7 +75,7 @@ export default function Hifz() {
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: colors.bg }}
-      contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: insets.bottom + space.xxxl }}>
+      contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: insets.bottom + 148 }}>
       <Header title="Hifz" sub="Memorise the Quran, a little every day" />
 
       <HeroGradient style={s.hero}>

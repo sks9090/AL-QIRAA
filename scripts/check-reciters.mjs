@@ -10,7 +10,7 @@ const entries = src.split('\n').filter(l => l.includes("{ id: '")).map(l => ({
     .replace('${WM}', 'https://upload.wikimedia.org/wikipedia/commons'),
 }));
 const fail = [];
-if (entries.length !== 41) fail.push(`expected 41 reciters, found ${entries.length}`);
+if (entries.length < 85) fail.push(`expected 85+ reciters, found ${entries.length}`);
 const labels=new Set(); for(const e of entries){ if(labels.has(e.label)) fail.push(`duplicate person ${e.label}`); labels.add(e.label); }
 const ids = new Set(); const photos = new Map();
 for (const e of entries) {
@@ -23,6 +23,7 @@ for (const e of entries) {
   }
 }
 const withPhoto = entries.filter(e => e.photo).length;
-console.log(`reciters: ${entries.length} persons · real photos: ${withPhoto} · designed artwork: ${entries.length - withPhoto}`);
+const surahAudio = (src.match(/surahAudio: true/g) || []).length;
+console.log(`reciters: ${entries.length} persons · real photos: ${withPhoto} · designed artwork: ${entries.length - withPhoto} · whole-surah voices: ${surahAudio}`);
 if (fail.length) { console.error(fail.join('\n')); process.exit(1); }
 console.log('check:reciters ✓ every picture unique');

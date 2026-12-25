@@ -18,7 +18,7 @@ import { radius, space, type } from '../../src/theme';
 import { MosqueArtwork } from '../../src/MosqueArtwork';
 
 /**
- * One Made For You mix: drawn hero artwork, what it is for, and its
+ * One curated mix: drawn hero artwork, what it is for, and its
  * queue. Play starts the full-screen player at the top; tapping any
  * surah starts the same queue from there. Free, like everything in
  * ALQIRAA — the reciter is simply the one last selected.
@@ -51,7 +51,7 @@ export default function MixDetail() {
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: colors.bg }}
-      contentContainerStyle={{ paddingBottom: insets.bottom + space.xxxl }}
+      contentContainerStyle={{ paddingBottom: insets.bottom + 148 }}
       showsVerticalScrollIndicator={false}>
       <Stack.Screen options={{ title: mix.title }} />
 
@@ -64,7 +64,7 @@ export default function MixDetail() {
           <View style={s.heroEyebrowRow}>
             <Icon name={mix.icon} size={14} color={mix.palette[2]} weight="semibold" solid />
             <Text maxFontSizeMultiplier={1.3} style={[s.heroEyebrow, { color: mix.palette[2] }]}>
-              Made For You
+              Curated mix
             </Text>
           </View>
           <Text accessibilityRole="header" maxFontSizeMultiplier={1.3} style={s.heroTitle}>

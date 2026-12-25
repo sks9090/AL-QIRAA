@@ -80,7 +80,7 @@ const PrayerStripCell = memo(function PrayerStripCell({ name, label, time, isNex
   );
 });
 
-/** One Made For You mix in the home rail: drawn mosque artwork in
+/** One curated mix in the Your Playlists rail: drawn mosque artwork in
  *  the mix's own night palette, title beneath, and a play button
  *  that starts the full-screen player without opening the mix. */
 const MixCard = memo(function MixCard({ mix, onOpen, onPlay }: {
@@ -109,7 +109,7 @@ const MixCard = memo(function MixCard({ mix, onOpen, onPlay }: {
           </View>
           <Text maxFontSizeMultiplier={1.4} numberOfLines={2} style={s.mixTagline}>{mix.tagline}</Text>
           <Text maxFontSizeMultiplier={1.4} style={s.mixMeta}>
-            {mix.items.length} surahs · {mixAyahCount(mix).toLocaleString()} ayahs · Free
+            Curated mix · {mix.items.length} surahs · {mixAyahCount(mix).toLocaleString()} ayahs
           </Text>
         </View>
       </LinearGradient>
@@ -117,7 +117,7 @@ const MixCard = memo(function MixCard({ mix, onOpen, onPlay }: {
   );
 });
 
-/** One of the user's own playlists in the Made For You rail:
+/** One of the user's own playlists in the Your Playlists rail:
  *  their cover picture (or drawn cover), their title, gold play. */
 const PlaylistCard = memo(function PlaylistCard({ playlist, onOpen, onPlay }: {
   playlist: Playlist; onOpen: (p: Playlist) => void; onPlay: (p: Playlist) => void;
@@ -491,7 +491,7 @@ export default function Home() {
           onPress={() => router.push('/reminders')} />
       </Group>
 
-      <SectionHeader title="Voices you love" action="All 41" onAction={() => router.push('/reciters')} />
+      <SectionHeader title="Voices you love" action="All 97" onAction={() => router.push('/reciters')} />
       <ScrollView horizontal showsHorizontalScrollIndicator={false}
         contentContainerStyle={s.voiceRail}>
         {HOME_RECITER_RAIL.map(r => {
@@ -513,7 +513,7 @@ export default function Home() {
       </ScrollView>
 
       <FadeIn delay={120}>
-        <SectionHeader title="Made For You" action="Your Playlists"
+        <SectionHeader title="Your Playlists" action="See all"
           onAction={() => router.push('/playlists')} />
         <ScrollView horizontal showsHorizontalScrollIndicator={false}
           decelerationRate="fast" snapToInterval={180}
@@ -757,7 +757,7 @@ const s = StyleSheet.create({
     width: 34, height: 34, borderRadius: 17,
     alignItems: 'center', justifyContent: 'center',
   },
-  // Made For You rail: dark premium cards, drawn artwork, gold play.
+  // Your Playlists rail: dark premium cards, drawn artwork, gold play.
   mixRail: { paddingHorizontal: space.gutter, gap: space.md, paddingBottom: space.xs },
   mixCard: { width: 168 },
   mixCardInner: { borderRadius: radius.card, overflow: 'hidden', flex: 1 },

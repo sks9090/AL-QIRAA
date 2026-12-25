@@ -354,7 +354,7 @@ export default function Ask() {
   const body = (
     <>
       <ScrollView ref={scrollRef} style={{ flex: 1 }}
-        contentContainerStyle={{ paddingTop: turns.length === 0 ? insets.top + 12 : insets.top + space.md, paddingBottom: space.xxxl }}
+        contentContainerStyle={{ paddingTop: turns.length === 0 ? insets.top + 12 : insets.top + space.md, paddingBottom: 148 }}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode={IS_ANDROID ? 'on-drag' : 'interactive'}>
         {turns.length === 0 && (

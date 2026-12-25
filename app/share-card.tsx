@@ -73,7 +73,7 @@ export default function ShareCard() {
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: colors.bg }}
-      contentContainerStyle={{ paddingTop: space.lg, paddingBottom: insets.bottom + space.xxxl }}>
+      contentContainerStyle={{ paddingTop: space.lg, paddingBottom: insets.bottom + 148 }}>
       <ScreenSub text="A card worth passing on — pick a style, then share it anywhere." />
 
       <View style={[s.cardOuter, { shadowColor: colors.shadow }]}>

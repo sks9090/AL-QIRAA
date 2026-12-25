@@ -482,27 +482,6 @@ export const ScreenSub = memo(function ScreenSub({ text }: { text?: string }) {
   );
 });
 
-export function BackButton({ label = 'Back', onPress }: { label?: string; onPress?: () => void }) {
-  const colors = useColors();
-  const router = useRouter();
-  return (
-    <Pressable
-      onPress={() => {
-        haptic('light');
-        // Deep-linked screens may have nothing beneath them.
-        safePress(onPress ?? (() => {
-          if (router.canGoBack()) router.back();
-          else router.replace('/');
-        }));
-      }}
-      accessibilityRole="button" accessibilityLabel={label} hitSlop={{ top: 6, bottom: 6, left: 8, right: 12 }}
-      style={({ pressed }) => [s.back, pressed && { backgroundColor: 'rgba(127,127,127,0.16)' }]}>
-      <Icon name="chevron.left" size={17} color={colors.primary} weight="semibold" />
-      <Text style={{ color: colors.primary, fontSize: 17, letterSpacing: -0.2 }}>{label}</Text>
-    </Pressable>
-  );
-}
-
 /**
  * Section header, two registers:
  *  - default: 20pt bold title for content sections (Home rails,

@@ -9,7 +9,9 @@
  *    returns an error, which is why two of the original five once
  *    silently failed).
  *  - `ea:` ids stream from EveryAyah's free per-ayah archive.
- * One entry per person (41 reciters, 46 voices counting styles).
+ * One entry per person (97 reciters, 102 voices counting styles).
+ * 43 voices are per-ayah; 54 are whole-surah files, labelled
+ * "Whole surah" and played as one file per surah in the player.
  * Real licence-safe portraits are used wherever one exists
  * (credited in Credits & Licences); nobody is duplicated.
  */
@@ -17,6 +19,8 @@ export type ReciterStyle = { id: string; label: string; bitrate: number };
 export type Reciter = {
   id: string; label: string; arabic: string;
   bitrate: number; style?: string; photo?: string;
+  /** Whole-surah files only (no per-ayah files exist for this voice). */
+  surahAudio?: boolean;
   /** Same person, other recitation styles — one entry per person. */
   styles?: ReciterStyle[];
 };
@@ -64,6 +68,62 @@ export const RECITERS: Reciter[] = [
   { id: 'ea:Yaser_Salamah_128kbps', label: 'Yasser Salamah', arabic: 'ياسر سلامة', bitrate: 128 },
   { id: 'ea:aziz_alili_128kbps', label: 'Aziz Alili', arabic: 'عزيز عليلي', bitrate: 128 },
   { id: 'ea:khalefa_al_tunaiji_64kbps', label: 'Khalifa At-Tunaiji', arabic: 'خليفة الطنيجي', bitrate: 64 },
+  { id: 'ea:warsh/warsh_ibrahim_aldosary_128kbps', label: 'Ibrahim ad-Dossari', arabic: 'إبراهيم الدوسري', bitrate: 128, style: 'Warsh' },
+  { id: 'ea:warsh/warsh_yassin_al_jazaery_64kbps', label: 'Yassin al-Jazaery', arabic: 'ياسين الجزائري', bitrate: 64, style: 'Warsh' },
+  { id: 'ar.adilkalbani', label: 'Adil al-Kalbani', arabic: 'عادل الكلباني', bitrate: 128, style: 'Whole surah', surahAudio: true, photo: `${WM}/8/82/Kalbani.jpg` },
+  { id: 'ar.abdulbariaththubaity', label: 'Abdul Bari ath-Thubaity', arabic: 'عبد الباري الثبيتي', bitrate: 128, style: 'Whole surah', surahAudio: true },
+  { id: 'ar.abdullahkhayat', label: 'Abdullah Khayat', arabic: 'عبد الله خياط', bitrate: 128, style: 'Whole surah', surahAudio: true },
+  { id: 'ar.khalidaljalil', label: 'Khalid al-Jalil', arabic: 'خالد الجليل', bitrate: 128, style: 'Whole surah', surahAudio: true },
+  { id: 'ar.tawfeeqassayegh', label: 'Tawfeeq as-Sayegh', arabic: 'توفيق الصايغ', bitrate: 128, style: 'Whole surah', surahAudio: true },
+  { id: 'ar.muhammadalluhaidan', label: 'Muhammad al-Luhaidan', arabic: 'محمد اللحيدان', bitrate: 128, style: 'Whole surah', surahAudio: true },
+  { id: 'ar.yasseralmazroyee', label: 'Yasser al-Mazroyee', arabic: 'ياسر المزروعي', bitrate: 128, style: 'Whole surah', surahAudio: true },
+  { id: 'ar.salahbaothman', label: 'Salah Ba-Othman', arabic: 'صلاح باعثمان', bitrate: 128, style: 'Whole surah', surahAudio: true },
+  { id: 'ar.abdulmohsenalharthy', label: 'Abdul Mohsen al-Harthy', arabic: 'عبد المحسن الحارثي', bitrate: 128, style: 'Whole surah', surahAudio: true },
+  { id: 'ar.abdullahkhulaifi', label: 'Abdullah al-Khulaifi', arabic: 'عبد الله الخليفي', bitrate: 128, style: 'Whole surah', surahAudio: true },
+  { id: 'ar.abdulazizazzahrani', label: 'Abdul Aziz az-Zahrani', arabic: 'عبد العزيز الزهراني', bitrate: 128, style: 'Whole surah', surahAudio: true },
+  { id: 'ar.ahmadkhaderaltarabulsi', label: 'Ahmad Khader at-Tarabulsi', arabic: 'أحمد خضر الطرابلسي', bitrate: 128, style: 'Whole surah', surahAudio: true },
+  { id: 'ar.hassansaleh', label: 'Hassan Saleh', arabic: 'حسن صالح', bitrate: 128, style: 'Whole surah', surahAudio: true },
+  { id: 'ar.khalidabdulkafi', label: 'Khalid Abdul-Kafi', arabic: 'خالد عبد الكافي', bitrate: 128, style: 'Whole surah', surahAudio: true },
+  { id: 'ar.mahershakhashiro', label: 'Maher Shakhashiro', arabic: 'ماهر شخاشيرو', bitrate: 128, style: 'Whole surah', surahAudio: true },
+  { id: 'ar.muhammadalmehysni', label: 'Muhammad al-Mehysni', arabic: 'محمد المحيسني', bitrate: 128, style: 'Whole surah', surahAudio: true },
+  { id: 'ar.muhammadalsubayyil', label: 'Muhammad as-Subayyil', arabic: 'محمد السبيل', bitrate: 128, style: 'Whole surah', surahAudio: true },
+  { id: 'ar.omaralkazabri', label: 'Omar al-Kazabri', arabic: 'عمر القزابري', bitrate: 128, style: 'Whole surah', surahAudio: true },
+  { id: 'ar.yahyahawwa', label: 'Yahya Hawwa', arabic: 'يحيى حوى', bitrate: 128, style: 'Whole surah', surahAudio: true },
+  { id: 'ar.laayounelkouchi', label: 'Laayoun el-Kouchi', arabic: 'العيون الكوشي', bitrate: 128, style: 'Whole surah', surahAudio: true, photo: `${WM}/5/5e/%D8%B5%D9%88%D8%B1%D8%A9_%D9%84%D9%84%D9%82%D8%A7%D8%B1%D8%A6_%D8%A7%D9%84%D8%B4%D9%8A%D8%AE_%D8%A7%D9%84%D8%B9%D9%8A%D9%88%D9%86_%D8%A7%D9%84%D9%83%D9%88%D8%B4%D9%8A.jpeg` },
+  { id: 'ar.abdulwadoodhaneef', label: 'Abdul Wadood Haneef', arabic: 'عبد الودود حنيف', bitrate: 128, style: 'Whole surah', surahAudio: true },
+  { id: 'ar.abdurrasheedsufiabialhaarithanalkasaaee', label: 'Abdur-Rasheed Sufi', arabic: 'عبد الرشيد صوفي', bitrate: 128, style: 'Whole surah', surahAudio: true },
+  { id: 'ar.abubakraldhabi', label: 'Abu Bakr adh-Dhabi', arabic: 'أبو بكر الذهبي', bitrate: 128, style: 'Whole surah', surahAudio: true },
+  { id: 'ar.ahmadalhawashy', label: 'Ahmad al-Hawashy', arabic: 'أحمد الحواشي', bitrate: 128, style: 'Whole surah', surahAudio: true },
+  { id: 'ar.ahmedalhammad', label: 'Ahmed al-Hammad', arabic: 'أحمد الحماد', bitrate: 128, style: 'Whole surah', surahAudio: true },
+  { id: 'ar.ahmedamir', label: 'Ahmed Amir', arabic: 'أحمد عامر', bitrate: 128, style: 'Whole surah', surahAudio: true },
+  { id: 'ar.alzainmohamedahmed', label: 'Al-Zain Mohamed Ahmed', arabic: 'الزين محمد أحمد', bitrate: 128, style: 'Whole surah', surahAudio: true },
+  { id: 'ar.emadalmansary', label: 'Emad al-Mansary', arabic: 'عماد المنصري', bitrate: 128, style: 'Whole surah', surahAudio: true },
+  { id: 'ar.fouadalkhamiri', label: 'Fouad al-Khamiri', arabic: 'فؤاد الخامري', bitrate: 128, style: 'Whole surah', surahAudio: true },
+  { id: 'ar.hamadsinan', label: 'Hamad Sinan', arabic: 'حمد سنان', bitrate: 128, style: 'Whole surah', surahAudio: true },
+  { id: 'ar.hatemfarid', label: 'Hatem Farid', arabic: 'حاتم فريد', bitrate: 128, style: 'Whole surah', surahAudio: true },
+  { id: 'ar.imadzuhairhafez', label: 'Imad Zuhair Hafez', arabic: 'عماد زهير حافظ', bitrate: 128, style: 'Whole surah', surahAudio: true },
+  { id: 'ar.jamaanalosaimi', label: 'Jamaan al-Osaimi', arabic: 'جمعان العصيمي', bitrate: 128, style: 'Whole surah', surahAudio: true },
+  { id: 'ar.khaledbarakat', label: 'Khaled Barakat', arabic: 'خالد بركات', bitrate: 128, style: 'Whole surah', surahAudio: true },
+  { id: 'ar.khalidalmohanna', label: 'Khalid al-Mohanna', arabic: 'خالد المهنا', bitrate: 128, style: 'Whole surah', surahAudio: true },
+  { id: 'ar.mahmoudelsheimy', label: 'Mahmoud el-Sheimy', arabic: 'محمود الشيمي', bitrate: 128, style: 'Whole surah', surahAudio: true },
+  { id: 'ar.mohamedhassan', label: 'Mohamed Hassan', arabic: 'محمد حسان', bitrate: 128, style: 'Whole surah', surahAudio: true },
+  { id: 'ar.mohammadismaeelalmuqaddim', label: 'Mohammad Ismaeel al-Muqaddim', arabic: 'محمد إسماعيل المقدم', bitrate: 128, style: 'Whole surah', surahAudio: true },
+  { id: 'ar.musabilal', label: 'Musa Bilal', arabic: 'موسى بلال', bitrate: 128, style: 'Whole surah', surahAudio: true },
+  { id: 'ar.mustafaallahouni', label: 'Mustafa al-Lahouni', arabic: 'مصطفى اللاهوني', bitrate: 128, style: 'Whole surah', surahAudio: true },
+  { id: 'ar.neamahalhassan', label: 'Neamah al-Hassan', arabic: 'نعمة الحسن', bitrate: 128, style: 'Whole surah', surahAudio: true },
+  { id: 'ar.saberabdulhakam', label: 'Saber Abdul-Hakam', arabic: 'صابر عبد الحكم', bitrate: 128, style: 'Whole surah', surahAudio: true },
+  { id: 'ar.sadaqatali', label: 'Sadaqat Ali', arabic: 'صداقت علي', bitrate: 128, style: 'Whole surah', surahAudio: true },
+  { id: 'ar.saidalshaalan', label: 'Said ash-Shaalan', arabic: 'سعيد الشعلان', bitrate: 128, style: 'Whole surah', surahAudio: true },
+  { id: 'ar.salahalhashem', label: 'Salah al-Hashem', arabic: 'صلاح الهاشم', bitrate: 128, style: 'Whole surah', surahAudio: true },
+  { id: 'ar.sayedramadan', label: 'Sayed Ramadan', arabic: 'سيد رمضان', bitrate: 128, style: 'Whole surah', surahAudio: true },
+  { id: 'ar.turkiebeidalmarri', label: 'Turki Ebeid al-Marri', arabic: 'تركي عبيد المري', bitrate: 128, style: 'Whole surah', surahAudio: true },
+  { id: 'ar.waeldesouky', label: 'Wael ad-Desouky', arabic: 'وائل الدسوقي', bitrate: 128, style: 'Whole surah', surahAudio: true },
+  { id: 'ar.waleedidreesalmaneese', label: 'Waleed Idrees al-Maneese', arabic: 'وليد إدريس المنيسي', bitrate: 128, style: 'Whole surah', surahAudio: true },
+  { id: 'ar.yousufalshoaey', label: 'Yousuf ash-Shoaey', arabic: 'يوسف الشويعي', bitrate: 128, style: 'Whole surah', surahAudio: true },
+  { id: 'ar.abdulkareemalhazmi', label: 'Abdul Kareem al-Hazmi', arabic: 'عبد الكريم الحازمي', bitrate: 128, style: 'Whole surah', surahAudio: true },
+  { id: 'ar.abdulmunimabdulmubdi', label: 'Abdul Munim Abdul Mubdi', arabic: 'عبد المنعم عبد المبدئ', bitrate: 128, style: 'Whole surah', surahAudio: true },
+  { id: 'ar.ahmadsulaiman', label: 'Ahmad Sulaiman', arabic: 'أحمد سليمان', bitrate: 128, style: 'Whole surah', surahAudio: true },
+  { id: 'ar.ahmedalmisbahi', label: 'Ahmed al-Misbahi', arabic: 'أحمد المصباحي', bitrate: 128, style: 'Whole surah', surahAudio: true },
 ];
 
 /** Old ids from before the highest-bitrate upgrade — saved choices migrate. */
@@ -104,6 +164,11 @@ export function surahAyahOf(globalAyah: number): { surah: number; ayah: number }
 
 /** Per-ayah audio URL for any reciter, from whichever free source. */
 export function reciterAudioUrl(reciter: string, globalAyah: number): string {
+  const person = findReciter(reciter);
+  if (person?.surahAudio) {
+    const { surah } = surahAyahOf(globalAyah);
+    return `https://cdn.islamic.network/quran/audio-surah/${person.bitrate}/${person.id}/${surah}.mp3`;
+  }
   if (reciter.startsWith('ea:')) {
     const { surah, ayah } = surahAyahOf(globalAyah);
     const file = `${String(surah).padStart(3, '0')}${String(ayah).padStart(3, '0')}.mp3`;

@@ -21,6 +21,8 @@ import {
 } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Stack } from 'expo-router';
+import { translate } from './i18n';
 import { useColors, useSettings } from './store';
 import { useAuth, type OAuthProvider } from './auth';
 import { arabicText, Card, FadeIn, Group, haptic, HeroGradient, Icon, IconTile, PressScale, PrimaryButton, Row, SecondaryButton } from './ui';
@@ -331,11 +333,6 @@ export function AuthRouter({ onDone, firstLaunch = false }: {
   const anySocial = !!(auth.providers?.google || auth.providers?.apple || auth.providers?.facebook);
   const socialButtons = !anySocial ? null : (
     <>
-      <View style={s.divider}>
-        <View style={[s.dividerLine, { backgroundColor: colors.separator }]} />
-        <Text style={{ color: colors.muted, fontSize: 13, fontWeight: '500' }}>or</Text>
-        <View style={[s.dividerLine, { backgroundColor: colors.separator }]} />
-      </View>
       {!!auth.providers?.google && <PressScale onPress={() => social('google', 'Google')} disabled={busy !== null}
         accessibilityLabel="Continue with Google"
         style={[s.providerBtn, { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border }]}>
@@ -358,6 +355,11 @@ export function AuthRouter({ onDone, firstLaunch = false }: {
         {busy === 'facebook' ? <ActivityIndicator color="#FFFFFF" /> : <FacebookLogo size={22} />}
         <Text style={{ color: '#FFFFFF', fontSize: 16, fontWeight: '600' }}>Continue with Facebook</Text>
       </PressScale>}
+      <View style={s.divider}>
+        <View style={[s.dividerLine, { backgroundColor: colors.separator }]} />
+        <Text style={{ color: colors.muted, fontSize: 13, fontWeight: '500' }}>or sign up with email</Text>
+        <View style={[s.dividerLine, { backgroundColor: colors.separator }]} />
+      </View>
     </>
   );
 
@@ -389,12 +391,17 @@ export function AuthRouter({ onDone, firstLaunch = false }: {
 
   const header = (title: string, sub: string) => (
     <FadeIn delay={30}>
-      <Pressable onPress={() => go('splash')} hitSlop={8}
-        accessibilityRole="button" accessibilityLabel="Back"
-        style={({ pressed }) => [s.back, { backgroundColor: colors.surface, borderColor: colors.border }, pressed && { backgroundColor: 'rgba(127,127,127,0.16)' }]}>
-        <Icon name="chevron.left" size={15} color={colors.primary} weight="bold" />
-        <Text style={{ color: colors.primary, fontSize: 15, fontWeight: '600' }}>Back</Text>
-      </Pressable>
+      {/* No custom back pill: pushed auth uses the native Stack
+          header back. First-launch (modal, no stack) keeps a plain
+          iOS-style text back to the splash options. */}
+      {!!firstLaunch && (
+        <Pressable onPress={() => go('splash')} hitSlop={8}
+          accessibilityRole="button" accessibilityLabel="Back"
+          style={({ pressed }) => [s.back, pressed && { backgroundColor: 'rgba(127,127,127,0.16)' }]}>
+          <Icon name="chevron.left" size={17} color={colors.primary} weight="semibold" />
+          <Text style={{ color: colors.primary, fontSize: 17 }}>Back</Text>
+        </Pressable>
+      )}
       <HeroGradient style={s.formHero}>
         <View style={s.formHeroRow}>
           <Image source={LOGO} style={s.logoSmall} resizeMode="contain" accessibilityLabel="ALQIRAA logo" />
@@ -407,12 +414,18 @@ export function AuthRouter({ onDone, firstLaunch = false }: {
     </FadeIn>
   );
 
+  const headerTitle = step === 'signup' ? 'Sign Up'
+    : step === 'forgot' ? 'Forgot password'
+    : step === 'verify' || step === 'code' ? 'Verification' : 'Sign In';
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.bg }}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      {!firstLaunch && (
+        <Stack.Screen options={{ title: translate(settings.uiLanguage, headerTitle) }} />
+      )}
       <ScrollView contentContainerStyle={{
-        paddingTop: Math.max(insets.top, Platform.OS === 'android' ? (StatusBar.currentHeight ?? 24) : 0) + space.lg,
-        paddingBottom: Math.max(insets.bottom, 16) + 32,
+        paddingTop: firstLaunch ? Math.max(insets.top, Platform.OS === 'android' ? (StatusBar.currentHeight ?? 24) : 0) + space.lg : space.lg,
+        paddingBottom: Math.max(insets.bottom, 16) + 64,
         paddingHorizontal: space.xl, flexGrow: 1,
       }} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive">
         {step === 'splash' && (
@@ -447,7 +460,6 @@ export function AuthRouter({ onDone, firstLaunch = false }: {
                     subtitle="Everything in ALQIRAA works without an account. You can sign in later from your profile."
                     onPress={() => finish('guest')} last />
                 </Group>
-                {socialButtons}
               </>
             )}
           </FadeIn>
@@ -481,7 +493,6 @@ export function AuthRouter({ onDone, firstLaunch = false }: {
                 </Text>
               </Pressable>
             </View>
-            {socialButtons}
             <Pressable onPress={() => go('signup')} accessibilityRole="button"
               accessibilityLabel="Create an account"
               style={({ pressed }) => [s.textButton, pressed && { backgroundColor: 'rgba(127,127,127,0.16)' }]}>
@@ -496,6 +507,7 @@ export function AuthRouter({ onDone, firstLaunch = false }: {
           <>
             {header('Create your account', 'Free forever. An account syncs your library — it never unlocks features, because nothing is locked.')}
             {banners}
+            {socialButtons}
             {input('Email', email, setEmail, {
               placeholder: 'you@example.com', keyboardType: 'email-address',
               autoCapitalize: 'none', autoCorrect: false,
@@ -515,7 +527,6 @@ export function AuthRouter({ onDone, firstLaunch = false }: {
             </Text>
             <PrimaryButton label={busy === 'signup' ? 'Creating account…' : 'Sign up'}
               icon="person.crop.circle.badge.plus" disabled={busy !== null} onPress={doSignUp} />
-            {socialButtons}
             <Pressable onPress={() => go('signin')} accessibilityRole="button"
               accessibilityLabel="Sign in instead"
               style={({ pressed }) => [s.textButton, pressed && { backgroundColor: 'rgba(127,127,127,0.16)' }]}>
@@ -641,8 +652,7 @@ const s = StyleSheet.create({
   subCentred: { textAlign: 'center', marginBottom: 0 },
   back: {
     flexDirection: 'row', alignItems: 'center', gap: 2,
-    minHeight: 40, alignSelf: 'flex-start', marginBottom: space.lg,
-    paddingHorizontal: space.md, borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth,
+    minHeight: 44, alignSelf: 'flex-start', marginBottom: space.sm,
   },
   label: { ...typeScale.subhead, fontWeight: '600', marginBottom: space.sm },
   fieldError: { ...typeScale.footnote, marginTop: space.sm },

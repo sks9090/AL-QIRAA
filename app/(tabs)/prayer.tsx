@@ -501,7 +501,7 @@ export default function Prayer() {
   const switchTrack = useMemo(
     () => ({ false: colors.surface2, true: colors.primary }), [colors]);
   const contentStyle = useMemo(
-    () => ({ paddingTop: insets.top + 12, paddingBottom: 64 }), [insets.top]);
+    () => ({ paddingTop: insets.top + 12, paddingBottom: 148 }), [insets.top]);
 
   const fmtTime = (timing: string | undefined) => formatTiming(timing, settings.timeFormat);
 

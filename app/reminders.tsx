@@ -148,7 +148,7 @@ export default function Reminders() {
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: colors.bg }}
-      contentContainerStyle={{ paddingTop: 4, paddingBottom: insets.bottom + 56 }}
+      contentContainerStyle={{ paddingTop: 4, paddingBottom: insets.bottom + 148 }}
       keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive"
       automaticallyAdjustKeyboardInsets>
       <ScreenSub text="Your own reminders — by the clock, or tied to a prayer so they move with the sun and your location." />
