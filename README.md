@@ -10,8 +10,6 @@
 
 Quran · Hadith · Prayer Times · Qibla · Adhkar · Ask ALQIRAA
 
-**Version 2.1.0 (v15)**
-
 [![License: MIT](https://img.shields.io/badge/License-MIT-00BF62.svg)](./LICENSE)
 [![Free Forever](https://img.shields.io/badge/Free-Forever-00BF62.svg)](#-the-mission)
 [![No Ads](https://img.shields.io/badge/No-Ads-00BF62.svg)](#-the-mission)
