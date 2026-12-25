@@ -1,117 +1,166 @@
-# ALQIRAA — Quran, Hadith, Prayer & Adhkar
+<div align="center">
 
-القراءة · "the reading". A complete, beautiful Islamic app for the Muslim
-community, built by **Wiley**. **Free forever: no ads, no paywall, no
-subscriptions, no tracking** — everything other apps charge for, given freely,
-in the spirit of sadaqah jariyah.
+# ALQIRAA
 
-## Features
+### القراءة · *“The Reading”*
 
-**Native tabs** (real UITabBar / Material navigation via expo-router NativeTabs):
-home · quran · prayer · adhkar · more, plus pushed screens for the reader,
-hadith library, 99 Names, Hijri calendar, tasbih and legal pages.
+**A complete Quran app for the ummah — free forever.**
 
-- **Home** — Hijri + Gregorian date, next-prayer live countdown, verse of the
-  day, hadith of the day, continue reading, khatmah %, daily goal + streak.
-- **Quran** — all 114 surahs, browse by juz, full-text search of the
-  translation; reader with Uthmani Arabic + translation, ayah-by-ayah and
-  mushaf modes, word-by-word + transliteration, Tafsir Ibn Kathir (abridged),
-  verse/surah recitation with repeat (hifz), hide/reveal memorisation mode,
-  bookmarks, share/copy, font sizes, last-read tracking.
-- **Hadith** — Bukhari, Muslim, Abu Dawud, Tirmidhi, Nasa'i, Ibn Majah,
-  Muwatta Malik, 40 Nawawi, 40 Qudsi: Arabic + English by book, search,
-  gradings where the source provides them, save/share.
-- **Prayer** — today's times + tomorrow, highlighted next prayer with
-  countdown, optional local notification reminders, live qibla compass
-  (magnetometer) with bearing fallback, city + calculation-method settings.
-- **Adhkar** — morning/evening remembrances and duas with Arabic,
-  transliteration, translation, sources and tap counters; standalone tasbih.
-- **More** — bookmarks, 5 translations, 5 reciters, prayer location/method,
-  dark emerald / light cream themes, daily goal, privacy policy / terms /
-  data-source credits, clear-all-data.
-- First-run onboarding, error boundary, offline caching of everything opened,
-  loading/error/empty states, accessibility labels, correct RTL Arabic and
-  Bismillah handling.
+Quran · Hadith · Prayer Times · Qibla · Adhkar · Tasbih
 
-## First run, deep links & lifecycle
+[![License: MIT](https://img.shields.io/badge/License-MIT-00BF62.svg)](./LICENSE)
+[![Free Forever](https://img.shields.io/badge/Free-Forever-00BF62.svg)](#-the-mission)
+[![No Ads](https://img.shields.io/badge/No-Ads-00BF62.svg)](#-the-mission)
+[![No Paywall](https://img.shields.io/badge/No-Paywall-00BF62.svg)](#-the-mission)
+[![Expo SDK 58](https://img.shields.io/badge/Expo-SDK%2058-000020.svg)](https://expo.dev)
+[![React Native](https://img.shields.io/badge/React%20Native-0.88-61DAFB.svg)](https://reactnative.dev)
+[![TypeScript](https://img.shields.io/badge/TypeScript-Strict-3178C6.svg)](https://www.typescriptlang.org)
 
-**Onboarding** (`src/onboarding.tsx`) is an 8-step pager shown once
-(`alqiraa:onboarded`): welcome → greeting name (stored as
-`alqiraa:profileName`) → translation → reciter (with Al-Fatiha audio
-preview) → location priming → notification priming → optional sign-in
-(`/auth`, skippable — the app is complete without an account) → setup
-checklist. Permissions are always explained before the system prompt;
-denying one lands on a manual alternative plus Settings guidance, never a
-dead end.
+*Everything other apps charge for — given freely, in the spirit of sadaqah jariyah.*
 
-**Deep links** — scheme `alqiraa` (app.json), routed by expo-router:
+</div>
 
-| Link | Opens |
+---
+
+## 🌙 The Mission
+
+Too many Quran apps lock the words of Allah behind paywalls, subscriptions and
+advertisements. **ALQIRAA exists to change that.**
+
+ALQIRAA is a beautiful, complete Islamic app for the Muslim community —
+**free forever, with no ads, no paywall, no subscriptions and no tracking.**
+Every feature is available to every user, signed in or not. Optional accounts
+exist only so your bookmarks, streak and settings can follow you between
+devices — never as a gate.
+
+> Built by **Zakaria** under **Wiley**, for the ummah.
+
+---
+
+## ✨ Features
+
+| | |
 | --- | --- |
-| `alqiraa://` | Home tab |
-| `alqiraa://surah/2?ayah=255` | Surah 2 (Al-Baqarah), scrolled to ayah 255 (Ayat al-Kursi) |
-| `alqiraa://quran` | Quran tab |
-| `alqiraa://prayer` | Prayer tab (times + qibla) |
-| `alqiraa://adhkar` | Adhkar tab |
-| `alqiraa://profile` | Profile |
-| `alqiraa://auth` | Sign in / create account |
-| `alqiraa://whats-new` | Release notes for the current version |
-| `alqiraa://more` | More tab |
+| 📖 **The Noble Quran** | All 114 surahs in Uthmani script, browse by surah or juz, translation alongside, word-by-word meanings with transliteration, and Tafsir Ibn Kathir (abridged). |
+| 🕌 **Mushaf Mode** | Read page by page through the true 604-page Madani mushaf — swipe right to turn the page, exactly like holding the book. |
+| 🔊 **18 Reciters** | Mishary Alafasy, Abdurrahman As-Sudais, Maher Al-Muaiqly, Mahmoud Al-Husary, Abdul Basit and more — every reciter verified streaming, with previews. Play a single ayah or the whole surah continuously. |
+| 🔍 **Powerful Search** | Search the translation *and* the Arabic text (offline, diacritic-insensitive), jump straight to a reference like `2:255` or a mushaf page like `page 293`. |
+| 🕋 **Prayer Times & Qibla** | Times calculated on-device from your location (13 calculation methods, Hanafi/Standard Asr), live countdown to the next prayer, gentle reminders, and a beautifully themed qibla compass. |
+| 📜 **Hadith Library** | Bukhari, Muslim, Abu Dawud, Tirmidhi, Nasa'i, Ibn Majah, Muwatta Malik, 40 Nawawi and 40 Qudsi — Arabic + English, searchable, with gradings where the source provides them. |
+| 🤲 **Adhkar & Duas** | Morning and evening remembrances and daily duas with Arabic, transliteration, translation, sources and smooth tap counters — plus a standalone tasbih. |
+| 📿 **Habit Tracking** | Daily reading goal, honest streaks, khatmah progress, and a prayer & fasting tracker with qada counting — designed with mercy, never guilt. |
+| ⬇️ **Offline First** | Download surahs (text + audio) and keep reading and listening without a connection. Calm, honest offline states — never a raw error. |
+| 👤 **Optional Accounts** | Sign in to sync bookmarks, notes, highlights and settings across devices. Edit your profile and photo. Or continue as a guest with the full app. |
+| 🌗 **Beautiful by Design** | Native iOS/Android tab bars and back buttons, light & dark themes built from the ALQIRAA green, Scheherazade New Arabic type, Dynamic Type and VoiceOver support. |
+| 🔒 **Private by Default** | No ads, no analytics, no tracking. Precise location never leaves your phone; prayer times are calculated on-device. |
 
-Test on a dev build with e.g.
-`npx uri-scheme open "alqiraa://surah/2?ayah=255" --ios`.
-Universal/app links (https) need a domain + associated-domains config —
-not set up yet; the custom scheme works today.
+Also included: 99 Names of Allah, Hijri calendar, Friday Jumu'ah & Surah
+Al-Kahf, notes & highlights, memorisation (hifz) mode with repeat and
+hide/reveal, verse & hadith of the day, and a first-run experience that
+explains every permission before asking.
 
-**Lifecycle helpers** (`src/firstrun.ts`): `recordAppOpen()` once per cold
-start; `maybePromptReview()` (native store prompt via expo-store-review,
-only after ≥3 opens AND ≥20 ayahs read or a ≥3-day streak, max once per
-90 days, never on first launch); `shareApp()` / `openFeedback()` for the
-More tab; `WHATS_NEW` + `shouldShowWhatsNew()` / `markWhatsNewSeen()` gate
-`app/whats-new.tsx` so existing users see release notes once after an
-update and new users never do. Before store submission, set the real
-`APP_STORE_URL` / `PLAY_STORE_URL` / `FEEDBACK_EMAIL` constants at the top
-of `src/firstrun.ts` (and optionally `ios.appStoreUrl` /
-`android.playStoreUrl` in app.json for the review fallback).
+---
 
-## Data (all free public APIs, cached on-device)
+## 📸 Screenshots
 
-- Quran text/translations/recitation: [AlQuran Cloud](https://alquran.cloud)
-- Word-by-word + tafsir: [Quran.com API](https://api.quran.com)
-- Prayer times, Hijri calendar, qibla, 99 Names: [Aladhan](https://aladhan.com)
-- Hadith: [fawazahmed0/hadith-api](https://github.com/fawazahmed0/hadith-api) via jsDelivr
+> Screenshots are on the way — they will be taken from the real app on real
+> devices. No mock-ups, no stock images.
 
-No accounts, no analytics, no ads. Settings/bookmarks/history stay on the
-device. See the in-app Privacy Policy.
+---
 
-## Run it
+## 🚀 Getting Started
 
-Requires Node and Expo Go (SDK 58) on your phone.
+You need [Node.js](https://nodejs.org) and the free
+[Expo Go](https://expo.dev/go) app on your phone.
 
 ```bash
+git clone https://github.com/sks9090/AL-QIRAA.git
+cd AL-QIRAA
 npm install --legacy-peer-deps
-npx expo start --tunnel   # scan the QR code with Expo Go
-npm run typecheck         # TypeScript strict check
+npx expo start
 ```
 
-## Build & publish
+Scan the QR code with Expo Go (iPhone: Camera app · Android: Expo Go app)
+and ALQIRAA opens on your phone.
 
-Bundle/package ID: `com.wiley.alqiraa`. EAS profiles are in `eas.json`
-(development / preview / production + submit placeholders).
+```bash
+npm run typecheck     # TypeScript strict check
+npm run check:routes  # every navigation target resolves
+npm run check:icons   # every icon has an Android equivalent
+```
 
-- **Apple App Store:** Apple Developer Program $99/year (your account).
-  `npx eas build --platform ios --profile production`
-  then `npx eas submit --platform ios`
-- **Google Play:** Play Console $25 one-time (your account).
-  `npx eas build --platform android --profile production`
-  then `npx eas submit --platform android`
+Accounts/sync are optional: without backend keys the app runs fully as a
+guest. To enable them, copy your own public keys into a local `.env`
+(see [SUPABASE_SETUP.md](./SUPABASE_SETUP.md)) — never commit real secrets.
 
-Full listing copy (both stores), privacy-label / data-safety answers and
-step-by-step submission notes: see [STORE_LISTING.md](./STORE_LISTING.md).
-Host the in-app privacy policy at a public URL before submitting.
+---
 
-## Stack
+## 🛠️ Tech Stack
 
-Expo SDK 58 · React Native 0.88 · React 19.3 · TypeScript strict ·
-expo-router (native tabs) · expo-audio · expo-notifications · expo-sensors ·
-AsyncStorage. No paid services anywhere.
+| Layer | Choice |
+| --- | --- |
+| Framework | Expo SDK 58 · React Native 0.88 · React 19.3 |
+| Language | TypeScript (strict) |
+| Navigation | expo-router with true native tabs & headers |
+| Audio | expo-audio (per-ayah & whole-surah recitation) |
+| Prayer calculation | On-device (`adhan`), 13 methods |
+| Storage | AsyncStorage + on-device file downloads |
+| Optional backend | Supabase (auth + sync, row-level security) |
+| Arabic type | Scheherazade New (SIL OFL) |
+
+Quran text, translations, recitation, hadith, prayer and calendar data come
+from free public sources, cached on-device — see the in-app
+*Credits & Licences* page for attribution. **No paid services anywhere.**
+
+---
+
+## 🗺️ Roadmap
+
+- [ ] AI recitation checking — read aloud, mistakes highlighted (free)
+- [ ] Tajweed colouring in the mushaf
+- [ ] Home-screen widgets & Live Activity for the next prayer
+- [ ] Full adhan sound with lock-screen controls
+- [ ] Mosque & halal finder
+- [ ] More translations, tafsirs and languages
+- [ ] Ramadan mode — fasting countdown, suhoor/iftar, taraweeh tracker
+- [ ] Kids mode
+- [ ] App Store & Google Play release
+
+Every roadmap item follows the same rule: **if it would cost the user — or
+put anything behind a paywall — it doesn't ship.**
+
+---
+
+## 🤝 Contributing
+
+ALQIRAA is open source and contributions are welcome — code, translations,
+design feedback, bug reports, or simply telling a friend.
+
+1. Fork the repository
+2. Create a branch: `git checkout -b my-improvement`
+3. Make your change and run `npm run typecheck`
+4. Open a pull request describing what and why
+
+Please keep the mission intact: free forever, no ads, no paywall, no
+tracking, and respectful, accurate Islamic content with sources.
+
+---
+
+## 📄 Licence
+
+Released under the [MIT Licence](./LICENSE) — free to use, copy, modify and
+share. Copyright © 2026 Zakaria (Wiley).
+
+Quranic text, translations, hadith and recitation remain the property of
+their respective sources and are credited in-app.
+
+---
+
+<div align="center">
+
+**ALQIRAA** · Provided by **Wiley** · Made by **Zakaria**
+
+*Free for the ummah, forever. May it be a sadaqah jariyah for everyone who
+builds, shares and reads with it.* 🤲
+
+</div>
