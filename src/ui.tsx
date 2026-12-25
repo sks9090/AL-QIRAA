@@ -286,6 +286,7 @@ type SunArcTargets = {
   /** Small prayer markers on the arc for the current phase. */
   dotFracs: number[];
   sunriseLabel: string; maghribLabel: string; fajrLabel: string;
+  centreLabel: string;
   a11yLabel: string;
 };
 
@@ -323,11 +324,15 @@ function sunArcTargets(
   if (ishT <= mgT) ishT = Math.min(1439, mgT + 75);
   const t = (nowMin - fajr + 1440) % 1440;
   const nightLen = 1440 - mgT;
+  const fmtLen = (mins: number) => `${Math.floor(mins / 60)}h ${String(Math.round(mins % 60)).padStart(2, '0')}m`;
   const labels = {
     sunriseLabel: sunArcClock(timings.Sunrise),
     maghribLabel: sunArcClock(timings.Maghrib),
     fajrLabel: sunArcClock(timings.Fajr),
+    centreLabel: '',
   };
+  const dayLabel = `Daylight ${fmtLen(mgT - srT)}`;
+  const nightLabel = `Night ${fmtLen(nightLen)}`;
   const dayDot = (name: string) => {
     const min = sunArcMinutes(timings[name]);
     if (min === null) return [];
@@ -345,7 +350,7 @@ function sunArcTargets(
       sunFrac: -0.035 + 0.035 * k, sunOpacity: 0.3 + 0.7 * k,
       moonFrac, moonOpacity: 1 - k,
       stars: 1 - k, skyDawn: 0.35 + 0.65 * k, skyDay: 0, skyDusk: 0,
-      dayLabels: 1, elapsedFrac: moonFrac,
+      dayLabels: 1, elapsedFrac: moonFrac, centreLabel: dayLabel,
       dotFracs: [...dayDot('Dhuhr'), ...dayDot('Asr')],
       a11yLabel: `Dawn. Sunrise at ${labels.sunriseLabel}, Maghrib at ${labels.maghribLabel}.`,
     };
@@ -362,7 +367,7 @@ function sunArcTargets(
       skyDawn: clamp01(1 - f / 0.16),
       skyDay: clamp01(altitude * 1.7),
       skyDusk: clamp01(1 - (1 - f) / 0.16),
-      dayLabels: 1, elapsedFrac: f,
+      dayLabels: 1, elapsedFrac: f, centreLabel: dayLabel,
       dotFracs: [...dayDot('Dhuhr'), ...dayDot('Asr')],
       a11yLabel: `Daytime, the sun is ${f < 0.4 ? 'rising' : f < 0.6 ? 'high in the sky' : 'setting'}. Sunrise at ${labels.sunriseLabel}, Maghrib at ${labels.maghribLabel}.`,
     };
@@ -376,7 +381,7 @@ function sunArcTargets(
       sunFrac: 1 + 0.035 * k, sunOpacity: 1 - k,
       moonFrac, moonOpacity: k,
       stars: k, skyDawn: 0, skyDay: 0, skyDusk: 1 - 0.75 * k,
-      dayLabels: 1, elapsedFrac: moonFrac,
+      dayLabels: 1, elapsedFrac: moonFrac, centreLabel: nightLabel,
       dotFracs: [ishaDotFrac],
       a11yLabel: `Sunset. Maghrib at ${labels.maghribLabel}, Fajr at ${labels.fajrLabel}.`,
     };
@@ -390,7 +395,7 @@ function sunArcTargets(
     moonFrac, moonOpacity: 1,
     stars: 1 - preDawn * 0.5,
     skyDawn: preDawn * 0.35, skyDay: 0, skyDusk: 0,
-    dayLabels: 0, elapsedFrac: moonFrac,
+    dayLabels: 0, elapsedFrac: moonFrac, centreLabel: nightLabel,
     dotFracs: [ishaDotFrac],
     a11yLabel: `Night. Maghrib at ${labels.maghribLabel}, Fajr at ${labels.fajrLabel}.`,
   };
@@ -405,8 +410,8 @@ const SUN_ARC_STARS = Array.from({ length: 28 }, (_, i) => ({
   gold: i % 4 === 0,
 }));
 
-const SUN_BOX = 58;
-const MOON_BOX = 46;
+const SUN_BOX = 84;
+const MOON_BOX = 56;
 const ARC_PAD_X = 18;
 
 export const SunArc = memo(function SunArc({ timings, color, mutedColor, accentColor, height = 64 }: {
@@ -452,6 +457,7 @@ export const SunArc = memo(function SunArc({ timings, color, mutedColor, accentC
     skyDusk: new Animated.Value(0),
     dayLabels: new Animated.Value(1),
     twinkle: new Animated.Value(1),
+    rays: new Animated.Value(0),
   }).current;
   const running = useRef<Animated.CompositeAnimation | null>(null);
 
@@ -502,6 +508,16 @@ export const SunArc = memo(function SunArc({ timings, color, mutedColor, accentC
     loop.start();
     return () => loop.stop();
   }, [starsOut, reduced, v]);
+
+  // Slow ray rotation — transform only, native driver, off with Reduce Motion.
+  useEffect(() => {
+    if (reduced) { v.rays.setValue(0); return; }
+    const loop = Animated.loop(Animated.timing(v.rays, {
+      toValue: 1, duration: 60_000, easing: Easing.linear, useNativeDriver: true,
+    }));
+    loop.start();
+    return () => loop.stop();
+  }, [reduced, v]);
 
   // Dome geometry: a semi-ellipse over the horizon line. The sun
   // and moon ride the same ellipse the sky is filled with.
@@ -621,9 +637,9 @@ export const SunArc = memo(function SunArc({ timings, color, mutedColor, accentC
       style={{ height: height + 23 }}>
       {/* Sky: night base, then dusk/dawn/day crossfading over it. */}
       {skyLayer('night', 1, ['#081A2E', '#12314E', '#1D4A5E'], { x: 0, y: 0 }, { x: 0, y: 1 })}
-      {skyLayer('dusk', v.skyDusk, ['#EE9B5F', '#A85548', '#232E5E'], { x: 1, y: 1 }, { x: 0.55, y: 0 })}
-      {skyLayer('dawn', v.skyDawn, ['#F6C177', '#B96A6B', '#2C3E70'], { x: 0, y: 1 }, { x: 0.45, y: 0 })}
-      {skyLayer('day', v.skyDay, ['#5FA8C4', '#9CCFD3', '#EAF0D8'], { x: 0, y: 0 }, { x: 0, y: 1 })}
+      {skyLayer('dusk', v.skyDusk, ['#FF9E57', '#C65D4E', '#2B2A5E'], { x: 1, y: 1 }, { x: 0.55, y: 0 })}
+      {skyLayer('dawn', v.skyDawn, ['#FFC98A', '#D97B6C', '#33477E'], { x: 0, y: 1 }, { x: 0.45, y: 0 })}
+      {skyLayer('day', v.skyDay, ['#2E7FA8', '#7FC4C9', '#F2E3B3'], { x: 0, y: 0 }, { x: 0, y: 1 })}
       {/* Midday light wash. */}
       <Animated.View pointerEvents="none" style={{
         position: 'absolute', left: 0, top: 0, width, height,
@@ -654,14 +670,14 @@ export const SunArc = memo(function SunArc({ timings, color, mutedColor, accentC
 
       {/* Arc track, elapsed portion, prayer markers, horizon. */}
       <Svg width={width} height={height} style={{ position: 'absolute', left: 0, top: 0 }}>
-        <Path d={geo.trackPath} fill="none" stroke={color} strokeWidth={1.25}
-          strokeLinecap="round" opacity={0.35} />
+        <Path d={geo.trackPath} fill="none" stroke={color} strokeWidth={2}
+          strokeLinecap="round" strokeDasharray="1 6" opacity={0.55} />
         {geo.elapsedPath !== null && (
-          <Path d={geo.elapsedPath} fill="none" stroke={accentColor} strokeWidth={2.5}
+          <Path d={geo.elapsedPath} fill="none" stroke={accentColor} strokeWidth={3.5}
             strokeLinecap="round" opacity={0.9} />
         )}
         {geo.dots.map((d, i) => (
-          <Circle key={i} cx={d.x} cy={d.y} r={2.6} fill={color} opacity={0.75} />
+          <Circle key={i} cx={d.x} cy={d.y} r={3.4} fill={color} stroke="rgba(0,0,0,0.25)" strokeWidth={1} opacity={0.95} />
         ))}
         <Path d={`M2,${geo.horizonY} L${width - 2},${geo.horizonY}`}
           stroke={color} strokeWidth={1.5} strokeLinecap="round" opacity={0.45} />
@@ -685,10 +701,10 @@ export const SunArc = memo(function SunArc({ timings, color, mutedColor, accentC
           <Circle cx={MOON_BOX / 2} cy={MOON_BOX / 2} r={MOON_BOX / 2} fill={`url(#moonGlow${rawId})`} />
         </Svg>
         <View style={{
-          position: 'absolute', left: MOON_BOX / 2 - 11, top: MOON_BOX / 2 - 11,
+          position: 'absolute', left: MOON_BOX / 2 - 14, top: MOON_BOX / 2 - 14,
           transform: [{ rotate: '-18deg' }],
         }}>
-          <Svg width={22} height={22} viewBox="0 0 24 24">
+          <Svg width={28} height={28} viewBox="0 0 24 24">
             <Path fill="#F6EBC4"
               d="M20.2 14.6A8.6 8.6 0 1 1 9.4 3.8a7 7 0 0 0 10.8 10.8Z" />
           </Svg>
@@ -717,25 +733,59 @@ export const SunArc = memo(function SunArc({ timings, color, mutedColor, accentC
             <Circle cx={SUN_BOX / 2} cy={SUN_BOX / 2} r={SUN_BOX / 2} fill={`url(#sunGlow${rawId})`} />
           </Svg>
         </Animated.View>
+        {/* Rays: eight tapered spokes, slowly turning, swelling with altitude. */}
+        <Animated.View style={{
+          position: 'absolute', left: 0, top: 0, width: SUN_BOX, height: SUN_BOX,
+          opacity: motionStyles.glowOpacity,
+          transform: [
+            { scale: motionStyles.glowScale },
+            { rotate: v.rays.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '45deg'] }) },
+          ],
+        }}>
+          <Svg width={SUN_BOX} height={SUN_BOX}>
+            {Array.from({ length: 8 }, (_, i) => {
+              const a = (i * Math.PI) / 4;
+              const c = SUN_BOX / 2;
+              return (
+                <Path key={i}
+                  d={`M${c + Math.cos(a) * 19},${c + Math.sin(a) * 19} L${c + Math.cos(a) * 30},${c + Math.sin(a) * 30}`}
+                  stroke="#FFC94D" strokeWidth={i % 2 === 0 ? 3.4 : 2.4}
+                  strokeLinecap="round" opacity={i % 2 === 0 ? 0.95 : 0.7} />
+              );
+            })}
+            <Circle cx={SUN_BOX / 2} cy={SUN_BOX / 2} r={17.5} fill="none"
+              stroke="rgba(255,201,77,0.55)" strokeWidth={2} />
+          </Svg>
+        </Animated.View>
         <View style={{
-          position: 'absolute', left: SUN_BOX / 2 - 9.5, top: SUN_BOX / 2 - 9.5,
-          width: 19, height: 19, borderRadius: 9.5,
+          position: 'absolute', left: SUN_BOX / 2 - 13, top: SUN_BOX / 2 - 13,
+          width: 26, height: 26, borderRadius: 13,
           backgroundColor: '#FFD65C',
-          borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.9)',
-          shadowColor: '#FFBE4A', shadowOpacity: 0.65, shadowRadius: 7,
+          borderWidth: 2, borderColor: 'rgba(255,255,255,0.95)',
+          shadowColor: '#FFBE4A', shadowOpacity: 0.8, shadowRadius: 10,
           shadowOffset: { width: 0, height: 0 }, elevation: 4,
         }} />
         <Animated.View style={{
-          position: 'absolute', left: SUN_BOX / 2 - 9.5, top: SUN_BOX / 2 - 9.5,
-          width: 19, height: 19, borderRadius: 9.5,
+          position: 'absolute', left: SUN_BOX / 2 - 13, top: SUN_BOX / 2 - 13,
+          width: 26, height: 26, borderRadius: 13,
           backgroundColor: '#FF7A2F', opacity: motionStyles.warmOpacity,
         }} />
         <View style={{
-          position: 'absolute', left: SUN_BOX / 2 - 5, top: SUN_BOX / 2 - 6,
-          width: 6, height: 6, borderRadius: 3,
-          backgroundColor: 'rgba(255,255,255,0.85)',
+          position: 'absolute', left: SUN_BOX / 2 - 7, top: SUN_BOX / 2 - 8,
+          width: 8, height: 8, borderRadius: 4,
+          backgroundColor: 'rgba(255,255,255,0.9)',
         }} />
       </Animated.View>
+
+      {/* Centre caption: length of day/night, like weather sun modules. */}
+      <View pointerEvents="none" accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        style={{ position: 'absolute', left: 0, right: 0, top: 4, alignItems: 'center' }}>
+        <Text maxFontSizeMultiplier={1.3} style={{
+          color, opacity: 0.85, fontSize: 11, fontWeight: '700',
+          letterSpacing: 1.1, textTransform: 'uppercase',
+        }}>{targets.centreLabel}</Text>
+      </View>
 
       {/* Endpoint labels under the horizon, swapping with the phase. */}
       <View style={{ position: 'absolute', left: 0, right: 0, top: height + 5, height: 18 }}>

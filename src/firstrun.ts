@@ -281,6 +281,14 @@ export type WhatsNewRelease = {
  */
 export const WHATS_NEW_RELEASES: WhatsNewRelease[] = [
   {
+    version: '2.0.1',
+    title: "What's New",
+    intro: 'The sun, properly.',
+    items: [
+      { icon: 'sun.max.fill', title: 'A sun you can read', body: 'A bigger glowing sun with rays crosses a sky that shifts from dawn to day to dusk, then hands over to the moon and stars.' },
+    ],
+  },
+  {
     version: '2.0.0',
     title: "What's New",
     intro: 'A more beautiful ALQIRAA, made for you.',

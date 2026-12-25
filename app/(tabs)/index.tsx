@@ -354,7 +354,7 @@ export default function Home() {
               </View>
               <View style={s.arcWrap}>
                 <SunArc timings={cleanTimings ?? prayer.timings} color={colors.heroText}
-                  mutedColor={colors.heroMuted} accentColor={colors.heroGold} height={58} />
+                  mutedColor={colors.heroMuted} accentColor={colors.heroGold} height={92} />
               </View>
 
               <View style={s.prayerStrip} accessibilityElementsHidden

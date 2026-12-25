@@ -781,7 +781,7 @@ export default function Prayer() {
               </View>
               <View style={s.sunArcWrap}>
                 <MemoSunArc timings={today.timings} color={colors.primary}
-                  mutedColor={colors.separator} accentColor={colors.gold} height={74} />
+                  mutedColor={colors.separator} accentColor={colors.gold} height={108} />
               </View>
             </View>
             <Text maxFontSizeMultiplier={1.6} style={[s.provenance, { color: colors.muted }]}>
