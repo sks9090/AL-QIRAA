@@ -1,0 +1,597 @@
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { AppState, useColorScheme } from 'react-native';
+import type {
+  HighLatitudeSetting, MadhabSetting, ObligatoryPrayer, PrayerAdjustments,
+  TimeFormatSetting,
+} from './prayerCalc';
+
+export type { HighLatitudeSetting, MadhabSetting, PrayerAdjustments, TimeFormatSetting };
+
+/** Per-prayer alert mode: off, silent banner, or notification with sound. */
+export type PrayerAlertMode = 'off' | 'silent' | 'notification';
+export type PrayerAlerts = Record<ObligatoryPrayer, PrayerAlertMode>;
+
+export type Settings = {
+  translation: string; reciter: string; arabicSize: number; translationSize: number;
+  city: string; country: string; method: number;
+  /** Effective theme. The store always exposes this resolved to
+   *  light/dark (see themePreference), so `settings.theme === 'dark'`
+   *  stays correct everywhere. */
+  theme: 'dark' | 'light';
+  /** Appearance preference; 'system' follows the device. */
+  themePreference: 'system' | 'dark' | 'light';
+  /** Show transliteration under Arabic (reader + adhkar). */
+  showTransliteration: boolean;
+  showTranslation: boolean; notifications: boolean; dailyGoal: number;
+  useLocation: boolean; latitude: number | null; longitude: number | null;
+  /** Asr shadow factor: 'standard' (Shafi'i/Maliki/Hanbali) or 'hanafi'. */
+  madhab: MadhabSetting;
+  highLatitude: HighLatitudeSetting;
+  /** Per-prayer minute adjustments (match your local masjid timetable). */
+  adjustments: PrayerAdjustments;
+  timeFormat: TimeFormatSetting;
+  prayerAlerts: PrayerAlerts;
+  /** Minutes before each prayer for an extra reminder; 0 = none. */
+  preReminderMinutes: number;
+};
+export type Bookmark = { surah: number; ayah: number; surahName: string; arabic: string; note?: string; at: number };
+export type LastRead = { surah: number; ayah: number; surahName: string; globalAyah: number } | null;
+
+// Dublin is only a pre-onboarding placeholder until the user picks a place
+// or enables location — the Prayer screen says so rather than presenting
+// it as their location.
+const DEFAULTS: Settings = {
+  // Bigger, mushaf-page reading type by default (Zakaria, v6): 36pt
+  // Arabic with ~2.0 line-height in the reader. Still fully adjustable
+  // in the reader's Display sheet / settings.
+  translation: 'en.asad', reciter: 'ar.alafasy', arabicSize: 36, translationSize: 17,
+  city: 'Dublin', country: 'Ireland', method: 3, theme: 'light', themePreference: 'system',
+  showTransliteration: true,
+  showTranslation: true, notifications: false, dailyGoal: 10,
+  useLocation: false, latitude: null, longitude: null,
+  madhab: 'standard', highLatitude: 'twilightangle', // matches the angle-based rule Aladhan used before on-device calc
+  adjustments: { Fajr: 0, Sunrise: 0, Dhuhr: 0, Asr: 0, Maghrib: 0, Isha: 0 },
+  timeFormat: '24h',
+  prayerAlerts: {
+    Fajr: 'notification', Dhuhr: 'notification', Asr: 'notification',
+    Maghrib: 'notification', Isha: 'notification',
+  },
+  preReminderMinutes: 0,
+};
+export const DEFAULT_SETTINGS = DEFAULTS;
+
+export const TRANSLATIONS = [
+  { id: 'en.asad', label: 'Muhammad Asad' },
+  { id: 'en.sahih', label: 'Saheeh International' },
+  { id: 'en.pickthall', label: 'Pickthall' },
+  { id: 'en.yusufali', label: 'Yusuf Ali' },
+  { id: 'en.hilali', label: 'Hilali & Khan' },
+];
+import { RECITERS } from './reciters';
+export { RECITERS };
+// Ids are Aladhan-compatible (city fallback) and mapped to on-device
+// `adhan` parameters in src/prayerCalc.ts. Every method here works both
+// on-device and via the city fallback.
+export const METHODS = [
+  { id: 3, label: 'Muslim World League' },
+  { id: 2, label: 'ISNA (North America)' },
+  { id: 1, label: 'Univ. of Islamic Sciences, Karachi' },
+  { id: 4, label: 'Umm Al-Qura, Makkah' },
+  { id: 5, label: 'Egyptian General Authority' },
+  { id: 13, label: 'Diyanet (Turkey)' },
+  { id: 12, label: 'UOIF (France)' },
+  { id: 16, label: 'Dubai (UAE)' },
+  { id: 10, label: 'Qatar' },
+  { id: 9, label: 'Kuwait' },
+  { id: 7, label: 'Tehran (Iran)' },
+  { id: 11, label: 'Singapore' },
+  { id: 15, label: 'Moonsighting Committee' },
+];
+
+type Ctx = {
+  settings: Settings; update: (p: Partial<Settings>) => void;
+  bookmarks: Bookmark[]; toggleBookmark: (b: Omit<Bookmark, 'at'>) => void;
+  isBookmarked: (s: number, a: number) => boolean;
+  lastRead: LastRead; setLastRead: (l: LastRead) => void;
+  streak: number; readToday: number; markRead: (n?: number) => void;
+  /** Honest measurement: record ayahs actually dwelled on / listened
+   *  to completion. Deduped per local day, so re-reading the same
+   *  ayah never inflates the goal or the streak. */
+  recordAyahsRead: (surah: number, ayahs: number[], seconds?: number) => void;
+  /** Seconds spent reading/listening today (dwell + playback). */
+  readingSecondsToday: number;
+  clearAll: () => Promise<void>;
+  /** True once persisted state has loaded. Until then `settings` etc.
+   *  are defaults — sync must not treat them as user edits. */
+  hydrated: boolean;
+  colors: typeof DARK;
+  /** Effective theme after resolving 'system' against the device. */
+  resolvedTheme: 'dark' | 'light';
+};
+// v5 palette — built from Zakaria's logo green (#00BF62). One hue
+// family, three depths: the logo's bright emerald is the accent
+// (selected states, next prayer, progress — rationed), a deep
+// forest shade of the same hue carries buttons and the hero, and
+// warm ivory/brass neutrals keep it premium rather than generic
+// "Islamic app green". Dark theme is the same family at midnight:
+// green-black ground, bright logo-family primary.
+// Contrast-audited (WCAG vs bg/surface/surface2):
+// light muted 5.2/5.6/4.7, primary 5.0 on bg (white on it 5.4),
+// goldLight (text-safe brass) 5.6, gold (ornament) 3.7;
+// dark muted 9.0, primary 10.0 (ink on it 8.6), gold 8.9,
+// heroMuted/heroGold on heroTo 8.4/9.0.
+export const DARK = {
+  bg: '#0A100D', surface: '#131A16', surface2: '#1B241E', text: '#F2F1EC',
+  muted: '#9DB8A6', gold: '#D3AC55', goldLight: '#E0BE6E', border: '#243029',
+  primary: '#35D48C', primarySoft: '#123527', onPrimary: '#04241A',
+  separator: '#202A23', danger: '#E08A6F',
+  heroFrom: '#0A4A32', heroTo: '#052E20', heroText: '#FFFFFF',
+  heroMuted: '#A9CBBB', heroGold: '#E3C878', shadow: '#000000', pressed: '#18211B',
+};
+export const LIGHT = {
+  bg: '#F8F6F1', surface: '#FFFFFF', surface2: '#F0EBE0', text: '#1C1A17',
+  muted: '#6E675C', gold: '#9A7B2D', goldLight: '#7A5F1E', border: '#E6DFD2',
+  primary: '#087A4B', primarySoft: '#E1F2E8', onPrimary: '#FFFFFF',
+  separator: '#ECE6D9', danger: '#B3402E',
+  heroFrom: '#0A5C3F', heroTo: '#052E20', heroText: '#FFFFFF',
+  heroMuted: '#A9CBBB', heroGold: '#E3C878', shadow: '#22352A', pressed: '#F1ECE1',
+};
+
+const StoreCtx = createContext<Ctx | null>(null);
+export const useStore = () => {
+  const c = useContext(StoreCtx);
+  if (!c) throw new Error('store missing');
+  return c;
+};
+
+// Local calendar day, not UTC: a streak must roll over at the user's
+// midnight, not London's.
+const dayKey = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const todayKey = () => dayKey(new Date());
+
+/* ------------------------------------------------------------------ */
+/* Defensive parsing. Persisted / synced JSON is never trusted: one    */
+/* corrupt key (or a payload from another app version) must degrade    */
+/* to defaults for that slice only, never crash a screen that calls    */
+/* .some()/.map() on it or wipe the slices that parsed fine.           */
+/* ------------------------------------------------------------------ */
+
+const isRecord = (v: unknown): v is Record<string, unknown> =>
+  !!v && typeof v === 'object' && !Array.isArray(v);
+const clampNum = (v: unknown, fallback: number, min: number, max: number): number => {
+  const n = typeof v === 'number' ? v : Number(v);
+  return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
+};
+const strOr = (v: unknown, fallback: string): string =>
+  typeof v === 'string' && v.trim() ? v : fallback;
+const boolOr = (v: unknown, fallback: boolean): boolean =>
+  typeof v === 'boolean' ? v : fallback;
+const coordOr = (v: unknown, limit: number): number | null =>
+  typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= limit ? v : null;
+
+const PRAYER_NAMES = ['Fajr', 'Sunrise', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'] as const;
+const ALERT_PRAYERS = ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'] as const;
+
+/** Merge an untrusted partial settings object over `base`, field by
+ *  field. Unknown keys are dropped; invalid values keep the base. */
+export function sanitizeSettings(raw: unknown, base: Settings = DEFAULTS): Settings {
+  if (!isRecord(raw)) return base;
+  const adjustments = { ...base.adjustments };
+  if (isRecord(raw.adjustments)) {
+    for (const k of PRAYER_NAMES) {
+      adjustments[k] = Math.round(clampNum(raw.adjustments[k], adjustments[k], -60, 60));
+    }
+  }
+  const prayerAlerts = { ...base.prayerAlerts };
+  if (isRecord(raw.prayerAlerts)) {
+    for (const k of ALERT_PRAYERS) {
+      const v = raw.prayerAlerts[k];
+      if (v === 'off' || v === 'silent' || v === 'notification') prayerAlerts[k] = v;
+    }
+  }
+  const themePreference = raw.themePreference === 'system' || raw.themePreference === 'dark'
+    || raw.themePreference === 'light'
+    ? raw.themePreference
+    : raw.theme === 'dark' || raw.theme === 'light' ? raw.theme : base.themePreference;
+  return {
+    // Unknown ids (corrupt, or from a newer app version) would make
+    // every fetch fail; fall back to a known edition instead.
+    translation: TRANSLATIONS.some(t => t.id === raw.translation)
+      ? raw.translation as string : base.translation,
+    reciter: RECITERS.some(r => r.id === raw.reciter)
+      ? raw.reciter as string : base.reciter,
+    arabicSize: clampNum(raw.arabicSize, base.arabicSize, 20, 60),
+    translationSize: clampNum(raw.translationSize, base.translationSize, 12, 26),
+    city: strOr(raw.city, base.city),
+    country: strOr(raw.country, base.country),
+    method: METHODS.some(m => m.id === raw.method) ? raw.method as number : base.method,
+    theme: themePreference === 'system' ? base.theme : themePreference,
+    themePreference,
+    showTransliteration: boolOr(raw.showTransliteration, base.showTransliteration),
+    showTranslation: boolOr(raw.showTranslation, base.showTranslation),
+    notifications: boolOr(raw.notifications, base.notifications),
+    dailyGoal: Math.round(clampNum(raw.dailyGoal, base.dailyGoal, 1, 500)),
+    useLocation: boolOr(raw.useLocation, base.useLocation),
+    latitude: 'latitude' in raw ? coordOr(raw.latitude, 90) : base.latitude,
+    longitude: 'longitude' in raw ? coordOr(raw.longitude, 180) : base.longitude,
+    madhab: raw.madhab === 'hanafi' || raw.madhab === 'standard' ? raw.madhab : base.madhab,
+    highLatitude: raw.highLatitude === 'recommended' || raw.highLatitude === 'middleofthenight'
+      || raw.highLatitude === 'seventhofthenight' || raw.highLatitude === 'twilightangle'
+      ? raw.highLatitude : base.highLatitude,
+    adjustments,
+    timeFormat: raw.timeFormat === '12h' || raw.timeFormat === '24h' ? raw.timeFormat : base.timeFormat,
+    prayerAlerts,
+    preReminderMinutes: Math.round(clampNum(raw.preReminderMinutes, base.preReminderMinutes, 0, 120)),
+  };
+}
+
+/** Integer in [min, max], or 0 — out-of-range ids are dropped, never
+ *  clamped into a different surah/ayah than the one recorded. */
+const intInRange = (v: unknown, min: number, max: number): number => {
+  const n = typeof v === 'number' ? v : Number(v);
+  return Number.isInteger(n) && n >= min && n <= max ? n : 0;
+};
+
+export function sanitizeBookmarks(raw: unknown): Bookmark[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const out: Bookmark[] = [];
+  for (const b of raw) {
+    if (!isRecord(b)) continue;
+    const surah = intInRange(b.surah, 1, 114);
+    const ayah = intInRange(b.ayah, 1, 286);
+    if (!surah || !ayah) continue;
+    const key = `${surah}:${ayah}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({
+      surah, ayah,
+      surahName: strOr(b.surahName, `Surah ${surah}`),
+      arabic: typeof b.arabic === 'string' ? b.arabic : '',
+      ...(typeof b.note === 'string' && b.note ? { note: b.note.slice(0, 500) } : {}),
+      at: clampNum(b.at, 0, 0, Number.MAX_SAFE_INTEGER),
+    });
+  }
+  return out.sort((a, b) => b.at - a.at);
+}
+
+export function sanitizeLastRead(raw: unknown): LastRead {
+  if (!isRecord(raw)) return null;
+  const surah = intInRange(raw.surah, 1, 114);
+  const ayah = intInRange(raw.ayah, 1, 286);
+  if (!surah || !ayah) return null;
+  return {
+    surah, ayah,
+    surahName: strOr(raw.surahName, `Surah ${surah}`),
+    globalAyah: Math.round(clampNum(raw.globalAyah, 0, 0, 6236)),
+  };
+}
+
+/** `YYYY-MM-DD` -> non-negative ayah count; anything else dropped. */
+export function sanitizeHistory(raw: unknown): Record<string, number> {
+  if (!isRecord(raw)) return {};
+  const out: Record<string, number> = {};
+  for (const [day, count] of Object.entries(raw)) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) continue;
+    const n = Math.round(clampNum(count, 0, 0, 100000));
+    if (n > 0) out[day] = n;
+  }
+  return out;
+}
+
+function parseJson(raw: string | null): unknown {
+  if (!raw) return null;
+  try { return JSON.parse(raw); } catch { return null; }
+}
+
+/** Consecutive reading days ending today (or yesterday, if today has
+ *  not started yet), with one-day leeway: a single missed day does
+ *  not break the streak, two in a row do. Only days actually read
+ *  count toward the number. */
+export function computeStreak(history: Record<string, number>): number {
+  const d = new Date();
+  if (!history[dayKey(d)]) d.setDate(d.getDate() - 1);
+  let streak = 0; let missed = 0;
+  for (let i = 0; i < 3660; i++) {
+    if (history[dayKey(d)]) { streak++; missed = 0; }
+    else {
+      missed++;
+      if (missed > 1 || streak === 0) break;
+    }
+    d.setDate(d.getDate() - 1);
+  }
+  return streak;
+}
+
+export function StoreProvider({ children }: { children: React.ReactNode }) {
+  const systemScheme = useColorScheme();
+  const [settings, setSettings] = useState<Settings>(DEFAULTS);
+  const [bookmarks, setBookmarks] = useState<Bookmark[]>([]);
+  const [lastRead, setLastReadState] = useState<LastRead>(null);
+  const [streak, setStreak] = useState(0);
+  const [readToday, setReadToday] = useState(0);
+  const [readingSecondsToday, setReadingSecondsToday] = useState(0);
+  const [hydrated, setHydrated] = useState(false);
+
+  // Edits made before hydration lands (a fast tap, or the sync merge
+  // applying a remote payload) must survive it: hydration replays
+  // them over the persisted values instead of clobbering them.
+  const preHydrationPatches = useRef<Partial<Settings>[]>([]);
+  const preHydrationBookmarkToggles = useRef<Omit<Bookmark, 'at'>[]>([]);
+  const preHydrationLastRead = useRef<{ set: boolean; value: LastRead }>({ set: false, value: null });
+  const hydratedRef = useRef(false);
+  // Serialises history/readKeys read-modify-write cycles: concurrent
+  // recordAyahsRead/markRead calls used to read the same snapshot and
+  // the later write silently dropped the earlier one's ayahs.
+  const writeQueue = useRef<Promise<unknown>>(Promise.resolve());
+  const enqueueWrite = useCallback(<T,>(job: () => Promise<T>): Promise<T> => {
+    const run = writeQueue.current.then(job, job);
+    writeQueue.current = run.catch(() => {});
+    return run;
+  }, []);
+
+  const refreshReadingStats = useCallback(async () => {
+    try {
+      const [hist, keys, secs] = await Promise.all([
+        AsyncStorage.getItem('alqiraa:history'),
+        AsyncStorage.getItem('alqiraa:readKeys:v1'),
+        AsyncStorage.getItem('alqiraa:readSeconds:v1'),
+      ]);
+      const h = sanitizeHistory(parseJson(hist));
+      // Unique ayahs seen today is the truth; the legacy count only
+      // ever raises it (e.g. merged in from another device).
+      let uniqueToday = 0;
+      const k = parseJson(keys);
+      if (isRecord(k) && Array.isArray(k[todayKey()])) {
+        uniqueToday = new Set((k[todayKey()] as unknown[]).filter(x => typeof x === 'string')).size;
+      }
+      const todayCount = Math.max(h[todayKey()] ?? 0, uniqueToday);
+      setReadToday(todayCount);
+      setStreak(computeStreak({ ...h, [todayKey()]: todayCount }));
+      const sec = parseJson(secs);
+      setReadingSecondsToday(isRecord(sec)
+        ? clampNum(sec[todayKey()], 0, 0, 24 * 3600) : 0);
+    } catch { /* stats are best-effort */ }
+  }, []);
+
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      // Each key loads independently: one corrupt value must not take
+      // the rest down with it (the old single try/catch meant a bad
+      // settings blob hid every bookmark, and the next toggle then
+      // overwrote the bookmark file with a one-item list).
+      const get = (key: string) => AsyncStorage.getItem(key).catch(() => null);
+      const [s, b, l] = await Promise.all([
+        get('alqiraa:settings'), get('alqiraa:bookmarks'), get('alqiraa:lastRead'),
+      ]);
+      if (!alive) return;
+
+      const parsedSettings = parseJson(s);
+      let nextSettings = sanitizeSettings(parsedSettings);
+      // v6 migration: 30 was the old default Arabic size, so a saved
+      // 30 almost certainly means "never changed it" — lift those
+      // readers to the new bigger default.
+      if (isRecord(parsedSettings) && parsedSettings.arabicSize === 30) {
+        nextSettings = { ...nextSettings, arabicSize: DEFAULTS.arabicSize };
+      }
+      const hadPatches = preHydrationPatches.current.length > 0;
+      for (const patch of preHydrationPatches.current) {
+        nextSettings = sanitizeSettings(patch, nextSettings);
+      }
+      preHydrationPatches.current = [];
+      setSettings(nextSettings);
+      if (hadPatches || (s && JSON.stringify(nextSettings) !== s)) {
+        AsyncStorage.setItem('alqiraa:settings', JSON.stringify(nextSettings)).catch(() => {});
+      }
+
+      let nextBookmarks = sanitizeBookmarks(parseJson(b));
+      for (const t of preHydrationBookmarkToggles.current) {
+        const exists = nextBookmarks.some(x => x.surah === t.surah && x.ayah === t.ayah);
+        nextBookmarks = exists
+          ? nextBookmarks.filter(x => !(x.surah === t.surah && x.ayah === t.ayah))
+          : [{ ...t, at: Date.now() }, ...nextBookmarks];
+      }
+      const hadToggles = preHydrationBookmarkToggles.current.length > 0;
+      preHydrationBookmarkToggles.current = [];
+      setBookmarks(nextBookmarks);
+      if (hadToggles) {
+        AsyncStorage.setItem('alqiraa:bookmarks', JSON.stringify(nextBookmarks)).catch(() => {});
+      }
+
+      setLastReadState(preHydrationLastRead.current.set
+        ? preHydrationLastRead.current.value
+        : sanitizeLastRead(parseJson(l)));
+
+      await refreshReadingStats();
+      if (!alive) return;
+      hydratedRef.current = true;
+      setHydrated(true);
+    })().catch(() => {
+      // Never leave the app gated on a failed load.
+      hydratedRef.current = true;
+      if (alive) setHydrated(true);
+    });
+    return () => { alive = false; };
+  }, [refreshReadingStats]);
+
+  // Midnight rollover while the app stays open (or returns from the
+  // background on a new day): readToday/streak must not keep showing
+  // yesterday's numbers, and recordAyahsRead's max() must not pin
+  // today's count to yesterday's total.
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    const arm = () => {
+      const midnight = new Date();
+      midnight.setHours(24, 0, 2, 0);
+      timer = setTimeout(() => { void refreshReadingStats(); arm(); },
+        Math.max(1000, midnight.getTime() - Date.now()));
+    };
+    arm();
+    let lastDay = todayKey();
+    const sub = AppState.addEventListener('change', next => {
+      if (next === 'active' && todayKey() !== lastDay) {
+        lastDay = todayKey();
+        void refreshReadingStats();
+      }
+    });
+    return () => { clearTimeout(timer); sub.remove(); };
+  }, [refreshReadingStats]);
+
+  const update = useCallback((p: Partial<Settings>) => {
+    // Legacy callers set `theme` directly: treat it as the preference.
+    const patch = p.theme && !p.themePreference
+      ? { ...p, themePreference: p.theme } : p;
+    if (!hydratedRef.current) preHydrationPatches.current.push(patch);
+    setSettings(prev => {
+      const next = sanitizeSettings(patch, prev);
+      // Pre-hydration writes would overwrite the stored file with
+      // defaults+patch before hydration reads it; hydration replays
+      // the patch over the stored values and persists the merge.
+      if (hydratedRef.current) {
+        AsyncStorage.setItem('alqiraa:settings', JSON.stringify(next)).catch(() => {});
+      }
+      return next;
+    });
+  }, []);
+
+  const toggleBookmark = useCallback((b: Omit<Bookmark, 'at'>) => {
+    const clean = sanitizeBookmarks([{ ...b, at: Date.now() }])[0];
+    if (!clean) return;
+    const { at: _at, ...toggle } = clean;
+    if (!hydratedRef.current) preHydrationBookmarkToggles.current.push(toggle);
+    setBookmarks(prev => {
+      const exists = prev.some(x => x.surah === clean.surah && x.ayah === clean.ayah);
+      const next = exists ? prev.filter(x => !(x.surah === clean.surah && x.ayah === clean.ayah))
+        : [clean, ...prev];
+      if (hydratedRef.current) {
+        AsyncStorage.setItem('alqiraa:bookmarks', JSON.stringify(next)).catch(() => {});
+      }
+      return next;
+    });
+  }, []);
+  const isBookmarked = useCallback((s: number, a: number) =>
+    bookmarks.some(x => x.surah === s && x.ayah === a), [bookmarks]);
+
+  const setLastRead = useCallback((l: LastRead) => {
+    const clean = sanitizeLastRead(l);
+    if (!hydratedRef.current) preHydrationLastRead.current = { set: true, value: clean };
+    setLastReadState(clean);
+    if (clean) AsyncStorage.setItem('alqiraa:lastRead', JSON.stringify(clean)).catch(() => {});
+    else AsyncStorage.removeItem('alqiraa:lastRead').catch(() => {});
+  }, []);
+
+  // Legacy counter, kept for the account-sync merge (auth.tsx lifts
+  // today's count by a delta). The reader must NOT call this on open:
+  // opening a surah is not reading. Use recordAyahsRead instead.
+  const markRead = useCallback((n = 1) => {
+    const delta = Math.round(clampNum(n, 0, 0, 10000));
+    if (delta <= 0) return;
+    setReadToday(prev => prev + delta);
+    void enqueueWrite(async () => {
+      const raw = await AsyncStorage.getItem('alqiraa:history').catch(() => null);
+      const h = sanitizeHistory(parseJson(raw));
+      h[todayKey()] = (h[todayKey()] ?? 0) + delta;
+      await AsyncStorage.setItem('alqiraa:history', JSON.stringify(h)).catch(() => {});
+      setStreak(computeStreak(h));
+    }).catch(() => {});
+  }, [enqueueWrite]);
+
+  const recordAyahsRead = useCallback((surah: number, ayahs: number[], seconds = 0) => {
+    const cleanAyahs = [...new Set(ayahs.map(a => intInRange(a, 1, 286)).filter(Boolean))];
+    const cleanSurah = intInRange(surah, 1, 114);
+    const cleanSeconds = clampNum(seconds, 0, 0, 3600);
+    if ((cleanAyahs.length === 0 || cleanSurah < 1) && cleanSeconds <= 0) return;
+    const today = todayKey();
+    void enqueueWrite(async () => {
+      try {
+        const [keysRaw, histRaw, secsRaw] = await Promise.all([
+          AsyncStorage.getItem('alqiraa:readKeys:v1'),
+          AsyncStorage.getItem('alqiraa:history'),
+          AsyncStorage.getItem('alqiraa:readSeconds:v1'),
+        ]);
+        const parsedKeys = parseJson(keysRaw);
+        const keys: Record<string, string[]> = {};
+        if (isRecord(parsedKeys)) {
+          for (const [day, list] of Object.entries(parsedKeys)) {
+            if (Array.isArray(list)) {
+              keys[day] = list.filter((x): x is string => typeof x === 'string');
+            }
+          }
+        }
+        const seen = new Set(keys[today] ?? []);
+        if (cleanSurah >= 1) cleanAyahs.forEach(a => seen.add(`${cleanSurah}:${a}`));
+        keys[today] = [...seen];
+        // Prune key lists older than 60 days; counts in history remain.
+        const cutoff = new Date(); cutoff.setDate(cutoff.getDate() - 60);
+        Object.keys(keys).forEach(k => { if (k < dayKey(cutoff)) delete keys[k]; });
+
+        const h = sanitizeHistory(parseJson(histRaw));
+        h[today] = Math.max(h[today] ?? 0, seen.size);
+
+        const parsedSecs = parseJson(secsRaw);
+        const secs: Record<string, number> = {};
+        if (isRecord(parsedSecs)) {
+          for (const [day, v] of Object.entries(parsedSecs)) {
+            const n = clampNum(v, 0, 0, 24 * 3600);
+            if (n > 0) secs[day] = n;
+          }
+        }
+        if (cleanSeconds > 0) secs[today] = (secs[today] ?? 0) + Math.round(cleanSeconds);
+
+        await Promise.all([
+          AsyncStorage.setItem('alqiraa:readKeys:v1', JSON.stringify(keys)),
+          AsyncStorage.setItem('alqiraa:history', JSON.stringify(h)),
+          AsyncStorage.setItem('alqiraa:readSeconds:v1', JSON.stringify(secs)),
+        ]);
+        // Only lift today's counters if this write is still for today
+        // (a queued write can land after midnight).
+        if (today === todayKey()) {
+          setReadToday(prev => Math.max(prev, h[today]));
+          if (cleanSeconds > 0) setReadingSecondsToday(secs[today] ?? 0);
+        }
+        setStreak(computeStreak(h));
+      } catch { /* measurement is best-effort, never block reading */ }
+    }).catch(() => {});
+  }, [enqueueWrite]);
+
+  const clearAll = useCallback(async () => {
+    // Keep the first-run flags: clearing data is not a reinstall, and
+    // wiping them re-ran the auth splash + onboarding on next launch
+    // while the in-memory gates disagreed until then.
+    const KEEP = new Set([
+      'alqiraa:onboarded', 'alqiraa:authChoice', 'alqiraa:whatsNewSeenVersion',
+    ]);
+    try {
+      const keys = await AsyncStorage.getAllKeys();
+      await AsyncStorage.multiRemove(
+        keys.filter(k => k.startsWith('alqiraa:') && !KEEP.has(k)));
+    } catch { /* still reset in-memory state below */ }
+    preHydrationPatches.current = [];
+    preHydrationBookmarkToggles.current = [];
+    preHydrationLastRead.current = { set: true, value: null };
+    setBookmarks([]); setLastReadState(null); setReadToday(0); setStreak(0);
+    setReadingSecondsToday(0); setSettings(DEFAULTS);
+  }, []);
+
+  const resolvedTheme: 'dark' | 'light' =
+    settings.themePreference === 'system'
+      ? (systemScheme === 'dark' ? 'dark' : 'light')
+      : settings.themePreference;
+
+  // Stable settings identity between renders: recreating it on
+  // every provider render defeated memoised rows app-wide.
+  const exposedSettings = useMemo(
+    () => ({ ...settings, theme: resolvedTheme }), [settings, resolvedTheme]);
+  const value = useMemo<Ctx>(() => ({
+    settings: exposedSettings, update, bookmarks, toggleBookmark, isBookmarked,
+    lastRead, setLastRead, streak, readToday, markRead, recordAyahsRead,
+    readingSecondsToday, clearAll, hydrated,
+    colors: resolvedTheme === 'dark' ? DARK : LIGHT,
+    resolvedTheme,
+  }), [exposedSettings, update, bookmarks, toggleBookmark, isBookmarked, lastRead, setLastRead, streak, readToday, markRead, recordAyahsRead, readingSecondsToday, clearAll, hydrated, resolvedTheme]);
+
+  return <StoreCtx.Provider value={value}>{children}</StoreCtx.Provider>;
+}

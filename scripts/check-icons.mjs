@@ -1,0 +1,82 @@
+#!/usr/bin/env node
+/**
+ * Icon sanity check — run with `npm run check:icons`.
+ *
+ * Why: icons are named with SF Symbols (iOS-only). On Android every
+ * glyph rendered blank — including play/pause — until src/icons.ts
+ * mapped each name to Material Symbols. This fails if a name used in
+ * app/ or src/ has no Android mapping, or maps to a Material symbol
+ * that does not exist, so a new icon can never silently go blank.
+ */
+import { readdirSync, readFileSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const errors = [];
+
+function walk(dir) {
+  const out = [];
+  for (const e of readdirSync(dir, { withFileTypes: true })) {
+    const p = join(dir, e.name);
+    if (e.isDirectory()) out.push(...walk(p));
+    else if (/\.tsx?$/.test(e.name)) out.push(p);
+  }
+  return out;
+}
+
+// The map itself.
+const iconsSrc = readFileSync(join(root, 'src/icons.ts'), 'utf8');
+const map = new Map();
+for (const m of iconsSrc.matchAll(/'([a-z][a-z0-9.]*)':\s*'([a-z0-9_]+)'/g)) {
+  map.set(m[1], m[2]);
+}
+if (map.size < 50) errors.push(`src/icons.ts map looks empty (${map.size} entries)`);
+
+// Material names must be real symbols.
+let material = null;
+try {
+  material = JSON.parse(readFileSync(
+    join(root, 'node_modules/expo-symbols/build/android/symbols.json'), 'utf8'));
+} catch { /* node_modules absent — skip existence check */ }
+if (material) {
+  for (const [sf, md] of map) {
+    if (!(md in material)) errors.push(`'${sf}' maps to unknown Material symbol '${md}'`);
+  }
+}
+
+// Names used as icons anywhere in the app.
+const used = new Map();
+const add = (name, file) => { if (!used.has(name)) used.set(name, file); };
+for (const file of [...walk(join(root, 'app')), ...walk(join(root, 'src'))]) {
+  if (file.endsWith('src/icons.ts')) continue;
+  const text = readFileSync(file, 'utf8');
+  const rel = file.slice(root.length + 1);
+  for (const m of text.matchAll(/(?:icon=|name=|icon:\s*)["']([a-z][a-z0-9.]*)["']/g)) add(m[1], rel);
+  for (const m of text.matchAll(/\?\s*'([a-z][a-z0-9.]*)'\s*:\s*'([a-z][a-z0-9.]*)'/g)) {
+    // Ternary pairs are icon names only if at least one is already mapped.
+    if (map.has(m[1]) || map.has(m[2])) { add(m[1], rel); add(m[2], rel); }
+  }
+  for (const m of text.matchAll(/sf=(?:\{\{[^}]*default:\s*'([a-z.]+)'[^}]*selected:\s*'([a-z.]+)'|["']([a-z.]+)["'])/g)) {
+    for (const g of m.slice(1)) if (g) add(g, rel);
+  }
+  for (const m of text.matchAll(/md=["']([a-z0-9_]+)["']/g)) {
+    if (material && !(m[1] in material)) {
+      errors.push(`${rel}: tab md="${m[1]}" is not a Material symbol`);
+    }
+  }
+}
+// Route names etc. captured by name= that are not icons.
+const NOT_ICONS = new Set(['index', 'quran', 'prayer', 'adhkar', 'more', 'profile',
+  'auth', 'downloads', 'names', 'legal', 'tracker', 'tasbih', '(tabs)', 'bookmarks']);
+for (const [name, file] of used) {
+  if (NOT_ICONS.has(name)) continue;
+  if (!map.has(name)) errors.push(`${file}: icon '${name}' has no Android mapping in src/icons.ts`);
+}
+
+if (errors.length) {
+  console.error('check:icons FAILED');
+  for (const e of errors) console.error(' -', e);
+  process.exit(1);
+}
+console.log(`check:icons OK — ${map.size} SF→Material mappings, all used icons covered`);

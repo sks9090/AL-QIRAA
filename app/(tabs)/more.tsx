@@ -1,0 +1,774 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ActivityIndicator, Alert, Image, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View,
+} from 'react-native';
+import { useRouter } from 'expo-router';
+import Constants from 'expo-constants';
+import * as Location from 'expo-location';
+import { withTimeout } from '../../src/net';
+import * as StoreReview from 'expo-store-review';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { METHODS, RECITERS, TRANSLATIONS, useStore } from '../../src/store';
+import { useAuth } from '../../src/auth';
+import { openFeedback, shareApp } from '../../src/firstrun';
+import {
+  Chip, FadeIn, Group, haptic, Header, Icon, ReciterAvatar,
+  PressScale, PrimaryButton, Row, SectionHeader,
+} from '../../src/ui';
+import { ARABIC_FONT, ARABIC_LINE_HEIGHT, BISMILLAH, radius, space, type as typeScale } from '../../src/theme';
+import { initialsOf } from '../edit-profile';
+import { cancelPrayerNotifications, placeFromSettings, syncPrayerNotifications } from '../../src/notifications';
+import { createAudioPlayer, type AudioPlayer } from 'expo-audio';
+import { audioUrl } from '../../src/api';
+
+/**
+ * More — organised like iOS Settings / Quran.com, one job per section:
+ *
+ *   Profile          who you are, today's reading, account entry
+ *   Library          your stuff + the extra destinations (hadith, names…)
+ *   Reading          translation, what's shown, font sizes, daily goal
+ *   Audio            reciter, offline audio
+ *   Prayer           location, calculation method, link to prayer settings
+ *   Appearance       theme (system / light / dark)
+ *   About & legal    share, rate, feedback, what's new, privacy/terms/sources
+ *
+ * Long pickers (translation, reciter, calculation method) collapse to a
+ * single row showing the current value and expand in place — that, plus
+ * merging the two old "Reading" blocks into one, is most of the cleanup.
+ * Prayer alerts/madhab/adjustments live on the Prayer tab; this screen
+ * links there instead of duplicating them.
+ */
+
+async function rateApp() {
+  try {
+    if (await StoreReview.hasAction()) {
+      await StoreReview.requestReview();
+      return;
+    }
+  } catch { /* fall through */ }
+  Alert.alert('Jazakumullah khayran', 'Ratings open once ALQIRAA is live on the store. Thank you for your support.');
+}
+
+type PickerId = 'translation' | 'reciter' | 'method';
+
+/**
+ * One collapsed row (icon · title · current value · chevron) that expands
+ * in place to the full checkmark list. Replaces the old always-open lists
+ * of 5 translations + 5 reciters + 13 methods.
+ */
+function Picker<T extends string | number>({ icon, title, options, value, open, onToggle, onSelect, last, avatars, onPreview, previewingId }: {
+  icon: string;
+  title: string;
+  options: { id: T; label: string; arabic?: string }[];
+  value: T;
+  open: boolean;
+  onToggle: () => void;
+  onSelect: (id: T) => void;
+  /** True when this picker is the last thing in its group (and closed). */
+  last?: boolean;
+  avatars?: boolean;
+  onPreview?: (id: T) => void;
+  previewingId?: T | null;
+}) {
+  const { colors } = useStore();
+  const current = options.find(o => o.id === value);
+  return (
+    <>
+      {/* Current choice as subtitle: long labels (calculation methods)
+          would otherwise squeeze the title against the chevron. */}
+      <Row icon={icon} title={title} subtitle={current?.label}
+        last={last && !open} onPress={onToggle}
+        right={(
+          <Icon name={open ? 'chevron.down' : 'chevron.right'} size={12}
+            color={colors.muted} weight="semibold" />
+        )} />
+      {open && (
+        <View accessibilityRole="radiogroup" accessibilityLabel={title}>
+          {options.map((o, i) => (
+        <Pressable key={String(o.id)} accessibilityRole="radio"
+          accessibilityLabel={o.label}
+          accessibilityState={{ selected: o.id === value, checked: o.id === value }}
+          onPress={() => { haptic('selection'); onSelect(o.id); }}
+          style={({ pressed }) => pressed && { backgroundColor: colors.pressed }}>
+          <View style={[s.optionRow, !(last && i === options.length - 1) && {
+            borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.separator,
+          }]}>
+            {!!avatars && <ReciterAvatar label={o.label} arabic={o.arabic} size={38} />}
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text maxFontSizeMultiplier={1.6} numberOfLines={1}
+                style={[s.optionTitle, { color: colors.text }]}>{o.label}</Text>
+              {!!o.arabic && (
+                <Text maxFontSizeMultiplier={1.4} numberOfLines={1}
+                  style={[s.optionArabic, { color: colors.muted }]}>{o.arabic}</Text>
+              )}
+            </View>
+            {!!onPreview && (
+              <Pressable onPress={() => onPreview(o.id)} hitSlop={6}
+                accessibilityRole="button"
+                accessibilityLabel={previewingId === o.id ? `Stop preview of ${o.label}` : `Preview ${o.label}`}
+                style={({ pressed }) => [s.previewBtn, { backgroundColor: colors.primarySoft }, pressed && { opacity: 0.6 }]}>
+                <Icon name={previewingId === o.id ? 'stop.fill' : 'play.fill'} size={14}
+                  color={colors.primary} weight="semibold" />
+              </Pressable>
+            )}
+            {o.id === value && (
+              <Icon name="checkmark" size={17} color={colors.primary} weight="semibold" />
+            )}
+          </View>
+        </Pressable>
+          ))}
+        </View>
+      )}
+    </>
+  );
+}
+
+export default function More() {
+  const { colors, settings, update, bookmarks, toggleBookmark, clearAll, streak, readToday } = useStore();
+  const auth = useAuth();
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const [city, setCity] = useState(settings.city);
+  const [country, setCountry] = useState(settings.country);
+  const [locating, setLocating] = useState(false);
+  const [openPicker, setOpenPicker] = useState<PickerId | null>(null);
+  const [showAllBookmarks, setShowAllBookmarks] = useState(false);
+  const [brokenAvatarUri, setBrokenAvatarUri] = useState<string | null>(null);
+  // Optimistic appearance choice: the checkmark moves on the tap
+  // itself; the app-wide theme swap (every mounted tab re-renders)
+  // is deferred until the press feedback has painted, so switching
+  // feels instant instead of freezing on the tap.
+  const [pendingTheme, setPendingTheme] = useState<'system' | 'light' | 'dark' | null>(null);
+  const themeTaskRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (themeTaskRef.current) clearTimeout(themeTaskRef.current); }, []);
+  const chooseTheme = useCallback((key: 'system' | 'light' | 'dark') => {
+    setPendingTheme(key);
+    if (themeTaskRef.current) clearTimeout(themeTaskRef.current);
+    // Two frames: let the checkmark paint first, then swap the theme.
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      themeTaskRef.current = setTimeout(() => {
+        update({ themePreference: key });
+        setPendingTheme(null);
+      }, 0);
+    }));
+  }, [update]);
+  const [clearing, setClearing] = useState(false);
+  const [previewingReciter, setPreviewingReciter] = useState<string | null>(null);
+  const previewPlayerRef = useRef<AudioPlayer | null>(null);
+  const stopPreview = useCallback(() => {
+    try { previewPlayerRef.current?.pause(); previewPlayerRef.current?.remove(); } catch { /* noop */ }
+    previewPlayerRef.current = null;
+    setPreviewingReciter(null);
+  }, []);
+  useEffect(() => stopPreview, [stopPreview]);
+  const togglePreview = useCallback((id: string) => {
+    if (previewingReciter === id) { stopPreview(); return; }
+    stopPreview();
+    try {
+      const player = createAudioPlayer({ uri: audioUrl(id, 1) });
+      previewPlayerRef.current = player;
+      setPreviewingReciter(id);
+      player.play();
+      setTimeout(() => { if (previewPlayerRef.current === player) stopPreview(); }, 30000);
+    } catch { setPreviewingReciter(null); }
+  }, [previewingReciter, stopPreview]);
+  const countryRef = useRef<React.ElementRef<typeof TextInput>>(null);
+  const placeDirtyRef = useRef(false);
+
+  // Keep the manual-city fields in step when the stored place changes
+  // elsewhere (location sync, account sync, clear-all) — but never
+  // overwrite what the user is in the middle of typing.
+  useEffect(() => { if (!placeDirtyRef.current) setCity(settings.city); }, [settings.city]);
+  useEffect(() => { if (!placeDirtyRef.current) setCountry(settings.country); }, [settings.country]);
+
+  const togglePicker = useCallback((id: PickerId) => {
+    setOpenPicker(prev => (prev === id ? null : id));
+  }, []);
+
+  /**
+   * "Use my location": foreground permission only. On grant we take one
+   * position fix, reverse-geocode it to a city for display, and store
+   * coords + city so prayer/qibla follow where the user actually is.
+   * Denied/error: explain, keep the manual city untouched.
+   */
+  const syncLocation = useCallback(async () => {
+    if (locating) return;
+    setLocating(true);
+    try {
+      const perm = await Location.requestForegroundPermissionsAsync();
+      if (perm.status !== 'granted') {
+        Alert.alert(
+          'Location permission needed',
+          'ALQIRAA only uses your location while the app is open, to calculate accurate prayer times and qibla for where you are. Nothing is tracked or shared for ads. You can allow it in your phone settings, or keep entering your city manually below.',
+        );
+        return;
+      }
+      const pos = await withTimeout(Location.getCurrentPositionAsync({
+        accuracy: Location.Accuracy.Balanced,
+      }), 10000);
+      const { latitude, longitude } = pos.coords;
+      let detectedCity = '';
+      let detectedCountry = '';
+      try {
+        const places = await withTimeout(Location.reverseGeocodeAsync({ latitude, longitude }), 6000);
+        const place = places[0];
+        detectedCity = place?.city ?? place?.district ?? place?.subregion ?? place?.region ?? '';
+        detectedCountry = place?.country ?? '';
+      } catch { /* coords alone are enough for prayer times */ }
+      update({
+        useLocation: true, latitude, longitude,
+        ...(detectedCity ? { city: detectedCity } : {}),
+        ...(detectedCountry ? { country: detectedCountry } : {}),
+      });
+      placeDirtyRef.current = false;
+      if (detectedCity) setCity(detectedCity);
+      if (detectedCountry) setCountry(detectedCountry);
+      haptic('success');
+    } catch {
+      Alert.alert(
+        'Could not get your location',
+        'Your position could not be determined just now. Your manual city is unchanged — try again, or enter your city below.',
+      );
+    } finally {
+      setLocating(false);
+    }
+  }, [update, locating]);
+
+  const onToggleLocation = useCallback((on: boolean) => {
+    haptic('selection');
+    if (on) syncLocation();
+    else update({ useLocation: false });
+  }, [syncLocation, update]);
+
+  const saveManualLocation = useCallback(() => {
+    if (!city.trim()) {
+      Alert.alert('Enter a city',
+        'Prayer times need a city to calculate for. Enter yours, or turn on Use my location above.');
+      return;
+    }
+    placeDirtyRef.current = false;
+    // Manual city always wins over GPS until the user re-enables location.
+    update({
+      city: city.trim(),
+      country: country.trim() || settings.country,
+      useLocation: false,
+    });
+    haptic('success');
+  }, [city, country, settings.country, update]);
+
+  /**
+   * Clear all data, honestly: signed in, this signs out first (else
+   * sync would immediately push the wiped defaults over the account,
+   * or union-merge the cloud bookmarks straight back), cancels the
+   * scheduled prayer notifications, and resets the local profile so
+   * the name/photo don't linger in memory after their storage is gone.
+   * Cloud data itself is untouched — deleting that is Delete account.
+   */
+  const clearAllData = useCallback(async () => {
+    if (clearing) return;
+    setClearing(true);
+    try {
+      if (auth.user) await auth.signOut().catch(() => {});
+      await cancelPrayerNotifications().catch(() => {});
+      await clearAll();
+      await auth.resetLocalProfile().catch(() => {});
+      placeDirtyRef.current = false;
+      setCity('Dublin');
+      setCountry('Ireland');
+      setShowAllBookmarks(false);
+      haptic('success');
+    } finally {
+      setClearing(false);
+    }
+  }, [auth, clearAll, clearing]);
+
+  const locationSynced = settings.useLocation && settings.latitude !== null;
+  // Saving also switches GPS off, so it stays available while synced.
+  const locationDirty = settings.useLocation
+    || city.trim() !== settings.city || country.trim() !== settings.country;
+  const reciterLabel = RECITERS.find(r => r.id === settings.reciter)?.label;
+  const visibleBookmarks = useMemo(
+    () => (showAllBookmarks ? bookmarks : bookmarks.slice(0, 3)),
+    [bookmarks, showAllBookmarks]);
+  // One identity for every switch on the screen, not a fresh object
+  // per row per render.
+  const switchTrack = useMemo(
+    () => ({ true: colors.primary, false: colors.surface2 }), [colors]);
+  const profileTitle = auth.profileName.trim() || 'Profile';
+  const profileSub = auth.user
+    ? 'Signed in'
+    : 'Sign in optional — everything works without an account';
+
+  const switchRow = (
+    icon: string, title: string, subtitle: string | undefined,
+    value: boolean, onChange: (on: boolean) => void, last?: boolean,
+  ) => (
+    <Row icon={icon} title={title} subtitle={subtitle} last={last}
+      right={(
+        <Switch value={value}
+          onValueChange={on => { haptic('selection'); onChange(on); }}
+          trackColor={switchTrack}
+          ios_backgroundColor={colors.surface2}
+          accessibilityLabel={title} />
+      )} />
+  );
+
+  return (
+    <ScrollView style={{ flex: 1, backgroundColor: colors.bg }}
+      contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: 48 }}
+      keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive"
+      automaticallyAdjustKeyboardInsets>
+      <Header title="More" sub="Your library and settings" />
+
+      {/* ------------------------------------------------ Profile */}
+      <FadeIn delay={20}>
+        <Group style={{ marginTop: space.xs }}>
+          <Pressable accessibilityRole="button"
+            accessibilityLabel={`Profile, ${profileTitle}. ${profileSub}`}
+            onPress={() => { haptic(); router.push('/profile'); }}
+            style={({ pressed }) => pressed && { backgroundColor: colors.pressed }}>
+            <View style={s.profileRow}>
+              {auth.profile.avatarUri && brokenAvatarUri !== auth.profile.avatarUri ? (
+                <Image source={{ uri: auth.profile.avatarUri }} style={s.profileAvatar}
+                  onError={() => setBrokenAvatarUri(auth.profile.avatarUri)}
+                  accessibilityLabel="Profile picture" resizeMode="cover" />
+              ) : auth.profileName.trim() ? (
+                <View style={[s.profileAvatar, s.profileInitialsAvatar,
+                  { backgroundColor: auth.profile.avatarColor || colors.primary }]}>
+                  <Text style={s.profileInitials}>{initialsOf(auth.profileName)}</Text>
+                </View>
+              ) : (
+                <View style={[s.profileAvatar, s.profileInitialsAvatar,
+                  { backgroundColor: auth.profile.avatarColor || colors.primary }]}>
+                  <Icon name="person.fill" size={26} color="#FFFFFF" weight="semibold" />
+                </View>
+              )}
+              <View style={{ flex: 1 }}>
+                <Text maxFontSizeMultiplier={1.6} style={[s.profileTitle, { color: colors.text }]} numberOfLines={1}>
+                  {profileTitle}
+                </Text>
+                <Text maxFontSizeMultiplier={1.6} style={[s.rowSub, { color: colors.muted }]} numberOfLines={2}>
+                  {profileSub}
+                </Text>
+              </View>
+              <Icon name="chevron.right" size={13} color={colors.muted} weight="semibold" />
+            </View>
+          </Pressable>
+        </Group>
+        <Text maxFontSizeMultiplier={1.6} style={[s.caption, { color: colors.muted }]}>
+          {readToday} of {settings.dailyGoal} ayahs read today
+          {streak > 0 ? ` · ${streak}-day streak` : ''}
+        </Text>
+      </FadeIn>
+
+      {/* ------------------------------------------------ Library */}
+      <FadeIn delay={40}>
+        <SectionHeader title="Library" />
+        <Group>
+          {bookmarks.length === 0 ? (
+            <Row icon="bookmark.fill" title="No bookmarks yet" last
+              subtitle="Tap any ayah while reading and choose Bookmark." />
+          ) : (
+            <>
+              {visibleBookmarks.map((b, i) => (
+                <Pressable key={`${b.surah}:${b.ayah}`} accessibilityRole="button"
+                  accessibilityLabel={`Open bookmark, ${b.surahName} ${b.surah}:${b.ayah}`}
+                  onPress={() => { haptic(); router.push(`/surah/${b.surah}?ayah=${b.ayah}`); }}
+                  style={({ pressed }) => pressed && { backgroundColor: colors.pressed }}>
+                  <View style={[s.bookmarkRow, (i < visibleBookmarks.length - 1 || bookmarks.length > 3) && {
+                    borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.separator,
+                  }]}>
+                    <Icon name="bookmark.fill" size={18} color={colors.primary} weight="medium" />
+                    <View style={{ flex: 1 }}>
+                      <View style={s.bookmarkTitleLine}>
+                        <Text maxFontSizeMultiplier={1.6} style={[s.bookmarkTitle, { color: colors.text }]} numberOfLines={1}>
+                          {b.surahName}
+                        </Text>
+                        <Text style={[s.verseKey, { color: colors.muted }]}>{b.surah}:{b.ayah}</Text>
+                      </View>
+                      <Text accessibilityLanguage="ar" maxFontSizeMultiplier={1.3} numberOfLines={1}
+                        style={[s.bookmarkArabic, { color: colors.muted }]}>{b.arabic}</Text>
+                    </View>
+                    <PressScale onPress={() => toggleBookmark(b)} haptic="selection"
+                      accessibilityLabel={`Remove bookmark, ${b.surahName} ${b.surah}:${b.ayah}`}
+                      style={s.iconButton}>
+                      <Icon name="trash" size={18} color={colors.danger} />
+                    </PressScale>
+                  </View>
+                </Pressable>
+              ))}
+              {bookmarks.length > 3 && (
+                <Row title={showAllBookmarks ? 'Show fewer bookmarks' : `Show all ${bookmarks.length} bookmarks`}
+                  last onPress={() => setShowAllBookmarks(v => !v)}
+                  right={(
+                    <Icon name={showAllBookmarks ? 'chevron.up' : 'chevron.down'} size={12}
+                      color={colors.muted} weight="semibold" />
+                  )} />
+              )}
+            </>
+          )}
+        </Group>
+
+        <Group style={{ marginTop: space.lg }}>
+          <Row icon="note.text" title="Notes & collections"
+            subtitle="Highlights, collections and backup"
+            onPress={() => router.push('/downloads?tab=library')} />
+          <Row icon="checkmark.circle" title="Prayer tracker"
+            subtitle="Log prayers and fasts, gently" onPress={() => router.push('/tracker')} />
+          <Row icon="book.closed.fill" title="Hadith"
+            subtitle="Collections and saved hadith" onPress={() => router.push('/hadith')} />
+          <Row icon="sparkles" title="99 Names of Allah"
+            subtitle="Asma ul-Husna" onPress={() => router.push('/names')} />
+          <Row icon="calendar" title="Hijri calendar"
+            subtitle="Months and prayer times" onPress={() => router.push('/calendar')} />
+          <Row icon="circle.dotted" title="Tasbih counter" last
+            subtitle="Digital dhikr counter" onPress={() => router.push('/tasbih')} />
+        </Group>
+      </FadeIn>
+
+      {/* ------------------------------------------------ Reading */}
+      <FadeIn delay={80}>
+        <SectionHeader title="Reading" />
+        <Group>
+          <Picker icon="character.book.closed.fill" title="Translation"
+            options={TRANSLATIONS} value={settings.translation}
+            open={openPicker === 'translation'}
+            onToggle={() => togglePicker('translation')}
+            onSelect={id => { update({ translation: id }); setOpenPicker(null); }} />
+          {switchRow('text.book.closed', 'Show translation', undefined,
+            settings.showTranslation, on => update({ showTranslation: on }))}
+          {switchRow('character', 'Show transliteration', 'Pronunciation under the Arabic',
+            settings.showTransliteration, on => update({ showTransliteration: on }))}
+          <View style={[s.chipRow, {
+            borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.separator,
+          }]}>
+            <View style={s.chipTitleLine}>
+              <Icon name="textformat.size" size={20} color={colors.primary} />
+              <Text maxFontSizeMultiplier={1.6} style={[s.rowTitle, { color: colors.text }]}>Arabic font size</Text>
+            </View>
+            <Text accessibilityLanguage="ar" maxFontSizeMultiplier={1.2}
+              style={[s.fontPreview, {
+                color: colors.text, fontSize: settings.arabicSize,
+                lineHeight: settings.arabicSize * ARABIC_LINE_HEIGHT,
+              }]}>
+              {BISMILLAH}
+            </Text>
+            <View style={s.wrap}>
+              {[28, 32, 36, 40, 44].map(n => (
+                <Chip key={n} label={String(n)} active={settings.arabicSize === n}
+                  onPress={() => update({ arabicSize: n })} />
+              ))}
+            </View>
+          </View>
+          <View style={[s.chipRow, {
+            borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.separator,
+          }]}>
+            <View style={s.chipTitleLine}>
+              <Icon name="textformat" size={20} color={colors.primary} />
+              <Text maxFontSizeMultiplier={1.6} style={[s.rowTitle, { color: colors.text }]}>Translation font size</Text>
+            </View>
+            <Text maxFontSizeMultiplier={1.2}
+              style={[s.translationPreview, {
+                color: colors.muted, fontSize: settings.translationSize,
+                lineHeight: settings.translationSize * 1.55,
+              }]}>
+              In the name of Allah, the Most Gracious, the Most Merciful.
+            </Text>
+            <View style={s.wrap}>
+              {[14, 16, 18, 20].map(n => (
+                <Chip key={n} label={String(n)} active={settings.translationSize === n}
+                  onPress={() => update({ translationSize: n })} />
+              ))}
+            </View>
+          </View>
+          <View style={s.chipRow}>
+            <View style={s.chipTitleLine}>
+              <Icon name="target" size={20} color={colors.primary} />
+              <View style={{ flex: 1 }}>
+                <Text maxFontSizeMultiplier={1.6} style={[s.rowTitle, { color: colors.text }]}>Daily goal</Text>
+                <Text maxFontSizeMultiplier={1.6} style={[s.rowSub, { color: colors.muted }]}>Ayahs per day</Text>
+              </View>
+            </View>
+            <View style={s.wrap}>
+              {[5, 10, 20, 50].map(n => (
+                <Chip key={n} label={String(n)} active={settings.dailyGoal === n}
+                  onPress={() => update({ dailyGoal: n })} />
+              ))}
+            </View>
+          </View>
+        </Group>
+      </FadeIn>
+
+      {/* ------------------------------------------------ Audio */}
+      <FadeIn delay={120}>
+        <SectionHeader title="Audio" />
+        <Group>
+          <Picker icon="waveform" title="Reciter" avatars
+            options={RECITERS} value={settings.reciter}
+            open={openPicker === 'reciter'}
+            onToggle={() => { if (openPicker === 'reciter') stopPreview(); togglePicker('reciter'); }}
+            onPreview={togglePreview} previewingId={previewingReciter}
+            onSelect={id => { update({ reciter: id }); setOpenPicker(null); }} />
+          <Row icon="arrow.down.circle.fill" title="Downloads" last
+            subtitle={`Offline Quran text and ${reciterLabel ?? 'recitation'} audio`}
+            onPress={() => router.push('/downloads')} />
+        </Group>
+      </FadeIn>
+
+      {/* ------------------------------------------------ Prayer */}
+      <FadeIn delay={160}>
+        <SectionHeader title="Prayer" />
+        <Group>
+          <View style={[s.locationRow, {
+            borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.separator,
+          }]}>
+            <Icon name="location.fill" size={20} color={colors.primary} weight="medium" />
+            <View style={{ flex: 1 }}>
+              <Text maxFontSizeMultiplier={1.6} style={[s.rowTitle, { color: colors.text }]}>Use my location</Text>
+              <Text maxFontSizeMultiplier={1.6} style={[s.rowSub, { color: locationSynced ? colors.primary : colors.muted }]}
+                numberOfLines={2}>
+                {locating
+                  ? 'Finding where you are…'
+                  : locationSynced
+                    ? `Synced · ${settings.city}${settings.country ? `, ${settings.country}` : ''} — prayer times follow you`
+                    : 'Prayer times and qibla for where you actually are'}
+              </Text>
+            </View>
+            {locating
+              ? <ActivityIndicator color={colors.primary} />
+              : (
+                <Switch value={settings.useLocation} onValueChange={onToggleLocation}
+                  trackColor={switchTrack}
+                  ios_backgroundColor={colors.surface2}
+                  accessibilityLabel="Use my location" />
+              )}
+          </View>
+          {locationSynced && (
+            <Pressable onPress={syncLocation} accessibilityRole="button"
+              accessibilityLabel="Refresh my location"
+              style={({ pressed }) => [s.refreshRow, pressed && { backgroundColor: colors.pressed },
+                { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.separator }]}>
+              <Icon name="arrow.clockwise" size={15} color={colors.primary} weight="semibold" />
+              <Text maxFontSizeMultiplier={1.6} style={[s.refreshText, { color: colors.primary }]}>Refresh location</Text>
+            </Pressable>
+          )}
+          <View style={[s.inputRow, {
+            borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.separator,
+          }]}>
+            <Text maxFontSizeMultiplier={1.6} style={[s.rowTitle, s.inputLabel, { color: colors.text }]}>City</Text>
+            <TextInput value={city} onChangeText={t => { placeDirtyRef.current = true; setCity(t); }} placeholder="City"
+              placeholderTextColor={colors.muted} accessibilityLabel="City"
+              autoCapitalize="words" autoCorrect={false} returnKeyType="next"
+              autoComplete="address-line2" textContentType="addressCity"
+              onSubmitEditing={() => countryRef.current?.focus()}
+              style={[s.input, { color: colors.text }]} />
+          </View>
+          <View style={s.inputRow}>
+            <Text maxFontSizeMultiplier={1.6} style={[s.rowTitle, s.inputLabel, { color: colors.text }]}>Country</Text>
+            <TextInput ref={countryRef} value={country} onChangeText={t => { placeDirtyRef.current = true; setCountry(t); }} placeholder="Country"
+              placeholderTextColor={colors.muted} accessibilityLabel="Country"
+              autoCapitalize="words" autoCorrect={false} returnKeyType="done"
+              autoComplete="country" textContentType="countryName"
+              onSubmitEditing={saveManualLocation}
+              style={[s.input, { color: colors.text }]} />
+          </View>
+        </Group>
+        <Text maxFontSizeMultiplier={1.6} style={[s.caption, { color: colors.muted }]}>
+          {settings.useLocation
+            ? 'Saving a manual city turns location sync off.'
+            : 'With location on, prayer times are calculated on your phone — your coordinates never leave it. With a manual city, only the city name is sent to look up times.'}
+        </Text>
+        <View style={{ marginHorizontal: space.gutter, marginTop: space.md }}>
+          <PrimaryButton
+            label={locationDirty ? 'Save location' : 'Location saved'}
+            icon={locationDirty ? 'mappin.and.ellipse' : 'checkmark'}
+            disabled={!locationDirty} onPress={saveManualLocation} />
+        </View>
+
+        <Group style={{ marginTop: space.lg }}>
+          <Picker icon="moon.stars.fill" title="Calculation method"
+            options={METHODS} value={settings.method}
+            open={openPicker === 'method'}
+            onToggle={() => togglePicker('method')}
+            onSelect={id => {
+              const next = { ...settings, method: id };
+              update({ method: id });
+              syncPrayerNotifications(next, placeFromSettings(next), true).catch(() => {});
+              setOpenPicker(null);
+            }} />
+          <Row icon="bell.fill" title="Notifications & prayer settings" last
+            subtitle="Alerts, Asr madhab, time format and adjustments"
+            value={settings.notifications ? 'On' : 'Off'}
+            onPress={() => router.push('/prayer')} />
+        </Group>
+      </FadeIn>
+
+      {/* ------------------------------------------------ Appearance */}
+      <FadeIn delay={200}>
+        <SectionHeader title="Appearance" />
+        <View style={s.themePreviews}>
+          {([
+            { key: 'system' as const, label: 'System', bg: '#ECE6D9', surface: '#FFFFFF', line: '#CFC6B2', text: '#1C1A17' },
+            { key: 'light' as const, label: 'Light', bg: '#F8F6F1', surface: '#FFFFFF', line: '#DCD3BE', text: '#1C1A17' },
+            { key: 'dark' as const, label: 'Dark', bg: '#0A100D', surface: '#131A16', line: '#2C3A31', text: '#F3F0E8' },
+          ]).map(t => {
+            const active = (pendingTheme ?? settings.themePreference) === t.key;
+            return (
+              <PressScale key={t.key} haptic="selection"
+                onPress={() => chooseTheme(t.key)}
+                accessibilityLabel={`${t.label} appearance`} selected={active}
+                style={[s.themePreview, {
+                  backgroundColor: t.bg,
+                  borderColor: active ? colors.primary : colors.border,
+                  borderWidth: 2,
+                }]}>
+                <View style={[s.themeHero, { backgroundColor: '#0A5C3F' }]} />
+                <View style={[s.themeCard, { backgroundColor: t.surface }]}>
+                  <View style={[s.themeLine, { backgroundColor: t.line, width: '72%' }]} />
+                  <View style={[s.themeLine, { backgroundColor: t.line, width: '48%' }]} />
+                </View>
+                <View style={s.themeLabelRow}>
+                  <Icon name={t.key === 'light' ? 'sun.max.fill' : t.key === 'dark' ? 'moon.fill' : 'circle.lefthalf.filled'} size={15}
+                    color={active ? colors.primary : t.text} weight="medium" />
+                  <Text maxFontSizeMultiplier={1.15} numberOfLines={1}
+                    style={[s.themeLabel, { color: t.text }]}>{t.label}</Text>
+                  <View style={s.themeCheck}>
+                    {active && <Icon name="checkmark.circle.fill" size={18} color={colors.primary} />}
+                  </View>
+                </View>
+              </PressScale>
+            );
+          })}
+        </View>
+        <Text maxFontSizeMultiplier={1.6} style={[s.caption, { color: colors.muted }]}>
+          {(pendingTheme ?? settings.themePreference) === 'system'
+            ? 'System follows your phone’s light and dark setting.'
+            : `Always ${pendingTheme ?? settings.themePreference}, whatever your phone is set to.`}
+        </Text>
+      </FadeIn>
+
+      {/* ------------------------------------------------ About & legal */}
+      <FadeIn delay={240}>
+        <SectionHeader title="About & legal" />
+        <View style={{ paddingHorizontal: space.gutter }}>
+          <View style={s.aboutHead}>
+            <Image source={require('../../assets/logo.png')} style={s.aboutLogo}
+              accessibilityLabel="ALQIRAA logo" resizeMode="cover" />
+            <View style={{ flex: 1 }}>
+              <Text maxFontSizeMultiplier={1.5} style={[s.aboutTitle, { color: colors.text }]}>
+                Read, reflect, remember.
+              </Text>
+            </View>
+          </View>
+          <Text maxFontSizeMultiplier={1.6} style={[s.aboutMission, { color: colors.muted }]}>
+            Free forever: no ads, no paywall, no subscriptions, no tracking — everything
+            other apps charge for, given freely. Provided by Wiley for the Muslim community,
+            in the spirit of sadaqah jariyah.
+          </Text>
+        </View>
+
+        <Group style={{ marginTop: space.lg }}>
+          <Row icon="square.and.arrow.up" title="Share ALQIRAA"
+            subtitle="Sadaqah jariyah — pass the khayr on" onPress={shareApp} />
+          <Row icon="star.fill" title="Rate ALQIRAA"
+            subtitle="A kind rating helps others find it" onPress={rateApp} />
+          <Row icon="envelope.fill" title="Send feedback"
+            subtitle="Bugs, ideas, corrections — we read it all" onPress={openFeedback} />
+          <Row icon="sparkles" title="What’s new" last
+            subtitle="Latest features and improvements" onPress={() => router.push('/whats-new')} />
+        </Group>
+
+        <Group style={{ marginTop: space.lg }}>
+          <Row icon="lock.shield.fill" title="Privacy policy"
+            onPress={() => router.push('/legal?page=privacy')} />
+          <Row icon="doc.text.fill" title="Terms of use"
+            onPress={() => router.push('/legal?page=terms')} />
+          <Row icon="info.circle.fill" title="Credits & licences"
+            onPress={() => router.push('/legal?page=credits')} />
+          <Row icon="app.badge" title="Version" last
+            value={Constants.expoConfig?.version ?? '1.0.0'} />
+        </Group>
+
+        <Group style={{ marginTop: space.xxl }}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Clear all data"
+            accessibilityState={{ disabled: clearing }}
+            disabled={clearing}
+            onPress={() => Alert.alert('Clear all data?',
+              auth.user
+                ? 'Bookmarks, settings, saved content and reading history will be removed from this device, and you will be signed out. Your account data stays with your account — use Delete account in your profile to remove that.'
+                : 'Bookmarks, settings, saved content and reading history will be removed from this device.',
+              [
+                { text: 'Cancel', style: 'cancel' },
+                { text: 'Clear', style: 'destructive', onPress: () => { void clearAllData(); } },
+              ])}
+            style={({ pressed }) => [s.clearRow, pressed && { backgroundColor: colors.pressed }]}>
+            <Text maxFontSizeMultiplier={1.6} style={{ color: colors.danger, fontSize: 16, fontWeight: '600' }}>
+              {clearing ? 'Clearing…' : 'Clear all data'}
+            </Text>
+          </Pressable>
+        </Group>
+        <Text maxFontSizeMultiplier={1.6} style={[s.caption, { color: colors.muted }]}>
+          Removes bookmarks, settings and reading history from this device.
+        </Text>
+      </FadeIn>
+    </ScrollView>
+  );
+}
+
+const s = StyleSheet.create({
+  caption: { paddingHorizontal: space.gutter, marginTop: 10, ...typeScale.footnote, fontVariant: ['tabular-nums'] },
+  profileRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 16, paddingVertical: 13, minHeight: 72 },
+  profileAvatar: {
+    width: 44, height: 44, borderRadius: 12,
+    borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(0,0,0,0.08)',
+  },
+  profileTitle: { ...typeScale.headline, fontWeight: '700' },
+  profileInitialsAvatar: { alignItems: 'center', justifyContent: 'center' },
+  profileInitials: { color: '#FFFFFF', fontSize: 16, fontWeight: '700', letterSpacing: 0.3 },
+  rowTitle: { fontSize: 16, letterSpacing: -0.2 },
+  rowSub: { fontSize: 13, lineHeight: 18, marginTop: 2 },
+  optionRow: {
+    flexDirection: 'row', alignItems: 'center', gap: 12,
+    paddingLeft: 60, paddingRight: 16, paddingVertical: 11, minHeight: 48,
+  },
+  optionTitle: { fontSize: 16, letterSpacing: -0.2 },
+  optionArabic: { fontSize: 13, marginTop: 1 },
+  previewBtn: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
+  bookmarkRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 10, minHeight: 62 },
+  bookmarkTitle: { fontSize: 16, fontWeight: '600', letterSpacing: -0.1 },
+  bookmarkTitleLine: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  verseKey: { ...typeScale.caption, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  // 32/17 = 1.88x line-height: Scheherazade marks clip below 1.8x.
+  bookmarkArabic: { fontFamily: ARABIC_FONT, fontSize: 17, lineHeight: 34, writingDirection: 'rtl', textAlign: 'left' },
+  iconButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginRight: -8 },
+  locationRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 13, minHeight: 66 },
+  refreshRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, minHeight: 48 },
+  refreshText: { fontSize: 15, fontWeight: '600' },
+  coords: { flex: 1, textAlign: 'right', fontSize: 12, fontVariant: ['tabular-nums'] },
+  inputRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, minHeight: 54 },
+  inputLabel: { minWidth: 72 },
+  input: { flex: 1, fontSize: 16, textAlign: 'right', paddingVertical: 14, minHeight: 52 },
+  themePreviews: { flexDirection: 'row', gap: 12, marginHorizontal: space.gutter },
+  themePreview: { flex: 1, borderRadius: radius.lg, padding: 10, gap: 9, overflow: 'hidden' },
+  themeHero: { height: 34, borderRadius: 10 },
+  themeCard: { borderRadius: 10, padding: 10, gap: 7 },
+  themeLine: { height: 7, borderRadius: 4 },
+  themeLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 24 },
+  themeLabel: { fontSize: 14, fontWeight: '700', flex: 1, flexShrink: 1 },
+  // Fixed slot, always reserved: the checkmark can never push the
+  // label or spill outside the card, selected or not.
+  themeCheck: { width: 18, height: 18, alignItems: 'center', justifyContent: 'center' },
+  chipRow: { paddingHorizontal: 16, paddingVertical: 15 },
+  chipTitleLine: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  fontPreview: { fontFamily: ARABIC_FONT, textAlign: 'center', writingDirection: 'rtl', marginTop: 8 },
+  translationPreview: { marginTop: 10, marginLeft: 32 },
+  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 13, marginLeft: 32 },
+  aboutHead: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+  aboutLogo: {
+    width: 72, height: 72, borderRadius: radius.xl,
+    borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.35)',
+  },
+  aboutTitle: { ...typeScale.title, marginTop: 7 },
+  aboutMission: { ...typeScale.subhead, lineHeight: 23, marginTop: 14 },
+  clearRow: { alignItems: 'center', justifyContent: 'center', minHeight: 54 },
+});

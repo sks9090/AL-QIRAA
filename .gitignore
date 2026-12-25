@@ -1,0 +1,10 @@
+node_modules/
+.expo/
+dist/
+*.log
+.DS_Store
+google-play-service-account.json
+.env
+
+# Reference screenshots for design study — not shipped, not ours
+design-refs/

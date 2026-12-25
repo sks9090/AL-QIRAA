@@ -1,0 +1,249 @@
+import React, { useEffect, useState } from 'react';
+import { Stack, usePathname, useRouter } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import * as ScreenOrientation from 'expo-screen-orientation';
+import { Modal, Platform, Pressable, Text, useColorScheme, View } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useFonts } from 'expo-font';
+import { ARABIC_FONT, ARABIC_FONT_BOLD } from '../src/theme';
+import { StoreProvider, useStore } from '../src/store';
+import { Onboarding } from '../src/onboarding';
+import { OfflineBanner } from '../src/ui';
+import { AuthProvider, useAuth } from '../src/auth';
+import { AuthRouter } from '../src/AuthRouter';
+import { recordAppOpen, shouldShowWhatsNew } from '../src/firstrun';
+
+/**
+ * Root navigator: a Stack. The tab bar is one screen of it — the
+ * (tabs) group — and every other screen (profile, auth, the surah
+ * reader, downloads, ...) is pushed on top of the tabs.
+ *
+ * Do NOT collapse this back into rendering <NativeTabs> here with the
+ * other routes as siblings: expo-router redirects any focused route
+ * that has no visible tab trigger back to the initial tab, which made
+ * Profile (and every other pushed screen) teleport to Home.
+ * scripts/check-routes.mjs fails if that structure regresses.
+ */
+
+// Deep links / cold starts into a pushed screen keep the tabs beneath
+// it, so Back always has somewhere to go.
+export const unstable_settings = { anchor: '(tabs)' };
+
+function RootStack() {
+  const { colors, settings } = useStore();
+  return (
+    <>
+      <StatusBar style={settings.theme === 'dark' ? 'light' : 'dark'} />
+      <Stack
+        screenOptions={{
+          // Native UINavigationBar on every pushed screen: real system
+          // back chevron, native title, edge swipe-back gesture —
+          // the same native feel as the tab bar. No JS back buttons.
+          headerShown: true,
+          headerStyle: { backgroundColor: colors.bg },
+          // Header controls in full ink, not brand green: the green
+          // tint measured only ~5:1 on the ivory ground and the back
+          // chevron read as faint. colors.text is ~16:1 (light) /
+          // ~17:1 (dark) — unmissable in both themes, and it matches
+          // how first-party iOS apps tint their nav bars.
+          headerTintColor: colors.text,
+          headerTitleStyle: { color: colors.text, fontSize: 17, fontWeight: '700' },
+          // Native hairline under the bar so the header reads as a
+          // distinct, official chrome strip instead of dissolving
+          // into the page.
+          headerShadowVisible: true,
+          headerBackButtonDisplayMode: 'minimal',
+          // Zakaria: back button only — no swipe-to-go-back gesture.
+          // (Mushaf page swipe is content paging, unaffected.)
+          gestureEnabled: false,
+          fullScreenGestureEnabled: false,
+          contentStyle: { backgroundColor: colors.bg },
+        }}>
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="profile" options={{ title: 'Profile' }} />
+        <Stack.Screen name="auth" options={{ title: 'Sign In', headerShown: false }} />
+        <Stack.Screen name="auth-callback" options={{ title: 'Sign In', headerShown: false }} />
+        <Stack.Screen name="edit-profile" options={{ title: 'Edit Profile' }} />
+        <Stack.Screen name="downloads" options={{ title: 'Downloads & Library' }} />
+        <Stack.Screen name="tracker" options={{ title: 'Prayer Tracker' }} />
+        <Stack.Screen name="calendar" options={{ title: 'Hijri Calendar' }} />
+        <Stack.Screen name="names" options={{ title: '99 Names' }} />
+        <Stack.Screen name="tasbih" options={{ title: 'Tasbih' }} />
+        <Stack.Screen name="legal" options={{ title: 'Legal' }} />
+        <Stack.Screen name="whats-new" options={{ title: "What's New" }} />
+        <Stack.Screen name="adhkar/[category]" options={{ title: 'Adhkar' }} />
+        <Stack.Screen name="hadith/index" options={{ title: 'Hadith' }} />
+        <Stack.Screen name="hadith/[collection]" options={{ title: 'Hadith' }} />
+        <Stack.Screen name="surah/[id]" options={{ title: 'Surah' }} />
+      </Stack>
+    </>
+  );
+}
+
+
+/**
+ * First launch only: Zakaria's auth router (logo splash -> Sign in /
+ * Sign up / Continue without signing). The choice is remembered;
+ * returning signed-in users go straight in. Never a gate — Continue
+ * without signing is the full app.
+ */
+function FirstLaunchAuth({ children }: { children: React.ReactNode }) {
+  const auth = useAuth();
+  const [choice, setChoice] = useState<string | null>(null);
+  const [checked, setChecked] = useState(false);
+  useEffect(() => {
+    AsyncStorage.getItem('alqiraa:authChoice')
+      .then(v => { setChoice(v); setChecked(true); })
+      .catch(() => setChecked(true));
+  }, []);
+  const show = checked && !choice && !auth.user && !auth.loading;
+  const choose = (c: string) => {
+    AsyncStorage.setItem('alqiraa:authChoice', c).catch(() => {});
+    setChoice(c);
+  };
+  return (
+    <>
+      {children}
+      <Modal visible={show} animationType="fade" presentationStyle="fullScreen" statusBarTranslucent navigationBarTranslucent
+        // Android back is "continue without signing", never a trap:
+        // the account is optional, so backing out of the splash is a
+        // valid choice, remembered like tapping the button.
+        onRequestClose={() => choose('guest')}>
+        <AuthRouter firstLaunch onDone={choose} />
+      </Modal>
+    </>
+  );
+}
+
+function OnboardingGate() {
+  const auth = useAuth();
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    if (ready) return;
+    if (auth.user) { setReady(true); return; }
+    // Poll only until the auth choice lands, then stop for good —
+    // the old interval read AsyncStorage every 800ms forever.
+    let alive = true;
+    const check = () => AsyncStorage.getItem('alqiraa:authChoice')
+      .then(v => { if (alive && v) setReady(true); })
+      .catch(() => { if (alive) setReady(true); });
+    check();
+    const t = setInterval(check, 800);
+    return () => { alive = false; clearInterval(t); };
+  }, [auth.user, ready]);
+  return <Onboarding enabled={ready} />;
+}
+
+class ErrorBoundary extends React.Component<
+  { children: React.ReactNode; dark: boolean }, { failed: boolean }
+> {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  componentDidCatch() {
+    // The user only sees calm copy; nothing is logged or sent.
+  }
+  render() {
+    const { dark } = this.props;
+    if (this.state.failed) {
+      return (
+        <View style={{ flex: 1, backgroundColor: dark ? '#0A100D' : '#F8F6F1', alignItems: 'center', justifyContent: 'center', padding: 28 }}>
+          <View style={{
+            width: 44, height: 44, borderRadius: 12,
+            backgroundColor: dark ? '#123527' : '#E1F2E8',
+            transform: [{ rotate: '45deg' }], marginBottom: 28,
+          }} />
+          <Text style={{ color: dark ? '#F2F1EC' : '#1C1A17', fontSize: 22, fontWeight: '700', letterSpacing: -0.4, textAlign: 'center' }}>
+            Something Went Wrong
+          </Text>
+          <Text style={{ color: dark ? '#9DB8A6' : '#6E675C', textAlign: 'center', marginTop: 10, lineHeight: 22, fontSize: 15 }}>
+            Your bookmarks and settings are safe on this device. Tap below to try again.
+          </Text>
+          <Pressable onPress={() => this.setState({ failed: false })} accessibilityRole="button"
+            accessibilityLabel="Try Again"
+            style={({ pressed }) => ({
+              marginTop: 24, backgroundColor: dark ? '#35D48C' : '#087A4B', borderRadius: 16,
+              paddingHorizontal: 24, paddingVertical: 13, minHeight: 48,
+              justifyContent: 'center', opacity: pressed ? 0.8 : 1,
+            })}>
+            <Text style={{ color: dark ? '#04241A' : '#FFFFFF', fontWeight: '600', fontSize: 16 }}>Try Again</Text>
+          </Pressable>
+        </View>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+export default function RootLayout() {
+  // Scheherazade New (OFL — see FONTS.md) for all Arabic/Quranic
+  // text. UI text stays on the system font (SF/Roboto).
+  const [fontsLoaded, fontError] = useFonts({
+    [ARABIC_FONT]: require('../assets/fonts/ScheherazadeNew-Regular.ttf'),
+    [ARABIC_FONT_BOLD]: require('../assets/fonts/ScheherazadeNew-Bold.ttf'),
+  });
+
+  // Portrait only, like Quran.com and Muslim Pro. app.json declares it
+  // for the native config; this locks it at runtime too, so rotating
+  // the phone never triggers a choppy relayout.
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(() => {});
+  }, []);
+
+  const router = useRouter();
+  const pathname = usePathname();
+  const pathnameRef = React.useRef(pathname);
+  pathnameRef.current = pathname;
+  const scheme = useColorScheme();
+  const [fontWaited, setFontWaited] = useState(false);
+  useEffect(() => {
+    // A hung font load must never blank the app forever.
+    const t = setTimeout(() => setFontWaited(true), 3000);
+    return () => clearTimeout(t);
+  }, []);
+  useEffect(() => {
+    (async () => {
+      await recordAppOpen().catch(() => {});
+      if (!(await shouldShowWhatsNew().catch(() => false))) return;
+      // Not over the first-launch auth splash or onboarding, and not
+      // over a deep-linked screen: defer to a later launch instead
+      // (it stays unseen until actually shown).
+      const [choice, onboarded] = await Promise.all([
+        AsyncStorage.getItem('alqiraa:authChoice').catch(() => null),
+        AsyncStorage.getItem('alqiraa:onboarded').catch(() => null),
+      ]);
+      if (!choice || !onboarded) return;
+      setTimeout(() => {
+        const path = pathnameRef.current;
+        if (path === '/' || path === '/index') {
+          router.push('/whats-new' as never);
+        }
+      }, 600);
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Hold the first frame until the Arabic face is ready: rendering
+  // immediately paints Quranic text in a fallback font, then swaps
+  // and reflows every line when the real face lands — the visible
+  // "choppy" jump on launch. The fonts are local, so this is a
+  // frame or two; on error we proceed with the fallback rather
+  // than block the app.
+  if (!fontsLoaded && !fontError && !fontWaited) {
+    return <View style={{ flex: 1, backgroundColor: scheme === 'dark' ? '#0A100D' : '#F8F6F1' }} />;
+  }
+
+  return (
+    <ErrorBoundary dark={scheme === 'dark'}>
+      <StoreProvider>
+        <AuthProvider>
+          <FirstLaunchAuth>
+            <RootStack />
+            <OfflineBanner />
+            <OnboardingGate />
+          </FirstLaunchAuth>
+        </AuthProvider>
+      </StoreProvider>
+    </ErrorBoundary>
+  );
+}

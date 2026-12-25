@@ -1,0 +1,75 @@
+{
+  "expo": {
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#00BF62",
+        "foregroundImage": "./assets/alqiraa-adaptive-icon.png"
+      },
+      "package": "com.wiley.alqiraa",
+      "versionCode": 1,
+      "permissions": [
+        "POST_NOTIFICATIONS",
+        "VIBRATE",
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION"
+      ]
+    },
+    "icon": "./assets/alqiraa-icon.png",
+    "ios": {
+      "bundleIdentifier": "com.wiley.alqiraa",
+      "supportsTablet": true,
+      "buildNumber": "1",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSMotionUsageDescription": "ALQIRAA uses the compass sensor only to point the qibla needle. Readings never leave your device.",
+        "NSLocationWhenInUseUsageDescription": "ALQIRAA uses your location only to calculate accurate prayer times and qibla direction for where you are. It is never tracked or shared."
+      }
+    },
+    "name": "ALQIRAA",
+    "orientation": "portrait",
+    "plugins": [
+      "expo-router",
+      "expo-status-bar",
+      [
+        "expo-audio",
+        {
+          "enableBackgroundPlayback": true
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#00BF62"
+        }
+      ],
+      "expo-font",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "ALQIRAA uses your location only to calculate accurate prayer times and qibla direction for where you are. It is never tracked or shared."
+        }
+      ],
+      "expo-screen-orientation",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "ALQIRAA uses your photo library only so you can choose a profile picture. Photos never leave your device."
+        }
+      ]
+    ],
+    "scheme": "alqiraa",
+    "slug": "alqiraa",
+    "splash": {
+      "backgroundColor": "#00BF62",
+      "image": "./assets/alqiraa-splash.png",
+      "resizeMode": "contain"
+    },
+    "userInterfaceStyle": "automatic",
+    "version": "1.9.0",
+    "web": {
+      "bundler": "metro",
+      "favicon": "./assets/alqiraa-favicon.png"
+    },
+    "description": "ALQIRAA \u2014 the complete Quran, hadith, prayer times, adhkar and more. Free forever: no ads, no paywall, no tracking. Provided by Wiley for the Muslim community."
+  }
+}

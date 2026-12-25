@@ -1,0 +1,341 @@
+/**
+ * Prayer notification scheduling (P0-3).
+ *
+ * - Per-prayer mode: off / silent (banner, no sound) / notification (sound).
+ * - Optional pre-prayer reminder (5/10/15/30 min before).
+ * - Scheduled 30 days ahead from the on-device calculation when coords are
+ *   known; city-only users get Aladhan calendarByCity (city string only,
+ *   never precise GPS). iOS keeps at most 64 pending notifications, so we
+ *   schedule the soonest 60 and top up on every app open / settings change.
+ *
+ * Sound: the system default for now. A partial-adhan sound needs a
+ * licence-clear recording bundled via the expo-notifications config plugin
+ * (≤30s .wav on iOS) and only applies in a dev/production build — Expo Go
+ * always plays the default sound. No copyrighted adhan is bundled.
+ */
+import { Platform } from 'react-native';
+import * as Notifications from 'expo-notifications';
+import { fetchPrayerMonthByCity } from './api';
+import {
+  computePrayerDay, formatTime, isValidCoords, ObligatoryPrayer, PrayerCalcOptions,
+} from './prayerCalc';
+import type { Settings } from './store';
+
+export const ALERT_PRAYERS: ObligatoryPrayer[] =
+  ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
+export const PRE_REMINDER_OPTIONS = [0, 5, 10, 15, 30] as const;
+
+const ID_PREFIX = 'alqiraa-prayer-';
+const DAYS_AHEAD = 30;
+const MAX_SCHEDULED = 60; // iOS pending-notification limit is 64.
+
+export type SchedulePlace = {
+  city: string; country: string;
+  coords: { latitude: number; longitude: number } | null;
+};
+
+let handlerSet = false;
+function ensureHandler() {
+  if (handlerSet) return;
+  handlerSet = true;
+  Notifications.setNotificationHandler({
+    // Silent-mode prayers carry data.silent: without this the handler
+    // asked the OS to play a sound for every foreground notification,
+    // including the ones the user explicitly set to silent.
+    handleNotification: async notification => ({
+      shouldShowBanner: true, shouldShowList: true,
+      shouldPlaySound: notification.request.content.data?.silent !== true,
+      shouldSetBadge: false,
+    }),
+  });
+}
+
+async function ensureAndroidChannels() {
+  if (Platform.OS !== 'android') return;
+  await Notifications.setNotificationChannelAsync('prayer', {
+    name: 'Prayer times',
+    importance: Notifications.AndroidImportance.HIGH,
+    sound: 'default',
+    vibrationPattern: [0, 250, 250, 250],
+  }).catch(() => {});
+  await Notifications.setNotificationChannelAsync('prayer-silent', {
+    name: 'Prayer times (silent)',
+    importance: Notifications.AndroidImportance.LOW,
+    sound: null,
+    vibrationPattern: null,
+  }).catch(() => {});
+  await Notifications.setNotificationChannelAsync('prayer-reminder', {
+    name: 'Prayer reminders',
+    importance: Notifications.AndroidImportance.DEFAULT,
+    sound: 'default',
+  }).catch(() => {});
+}
+
+export async function requestNotificationPermission(): Promise<boolean> {
+  ensureHandler();
+  const perm = await Notifications.requestPermissionsAsync().catch(() => null);
+  if (perm?.granted) await ensureAndroidChannels();
+  return !!perm?.granted;
+}
+
+/* Scheduling is serialised through one chain. Bell cycling, minute
+ * steppers and tab-focus top-ups can all ask for a rebuild within the
+ * same second; unserialised, their cancel+schedule passes interleave
+ * and the user ends up with duplicates, a half-empty schedule, or the
+ * older settings winning. */
+let scheduleChain: Promise<unknown> = Promise.resolve();
+function enqueue<T>(fn: () => Promise<T>): Promise<T> {
+  const run = scheduleChain.then(fn, fn);
+  scheduleChain = run.catch(() => {});
+  return run;
+}
+
+async function cancelPrayerNotificationsNow(): Promise<void> {
+  const scheduled = await Notifications.getAllScheduledNotificationsAsync().catch(() => []);
+  await Promise.all(
+    scheduled
+      .filter(n => n.identifier.startsWith(ID_PREFIX))
+      .map(n => Notifications.cancelScheduledNotificationAsync(n.identifier).catch(() => {})),
+  );
+}
+
+/** Cancel only our prayer notifications, leaving anything else untouched.
+ *  Also drops any debounced resync still waiting, so turning reminders
+ *  off can never be undone a second later by a queued rebuild. */
+export function cancelPrayerNotifications(): Promise<void> {
+  clearPendingSync();
+  lastSync = null;
+  return enqueue(cancelPrayerNotificationsNow);
+}
+
+type Planned = { at: Date; title: string; body: string; silent: boolean; reminder: boolean };
+
+async function planNotifications(
+  settings: Settings, place: SchedulePlace,
+): Promise<Planned[]> {
+  const calc: PrayerCalcOptions = {
+    method: settings.method, madhab: settings.madhab,
+    highLatitude: settings.highLatitude, adjustments: settings.adjustments,
+  };
+  const now = new Date();
+  const planned: Planned[] = [];
+  // Corrupt stored coords must degrade to the city path, not throw
+  // inside computePrayerDay and kill the whole schedule.
+  const coords = isValidCoords(place.coords) ? place.coords : null;
+  const cityLabel = (place.city ?? '').trim();
+  const inCity = cityLabel ? ` in ${cityLabel}` : '';
+  const pre = PRE_REMINDER_OPTIONS.includes(
+    settings.preReminderMinutes as (typeof PRE_REMINDER_OPTIONS)[number])
+    ? settings.preReminderMinutes : 0;
+
+  // City-only fallback: fetch the (at most two) calendar months spanned.
+  let monthTimings: Record<string, Record<string, string>> = {};
+  if (!coords) {
+    const months = new Set<string>();
+    for (let d = 0; d < DAYS_AHEAD; d++) {
+      const date = new Date(now); date.setDate(date.getDate() + d);
+      months.add(`${date.getFullYear()}-${date.getMonth() + 1}`);
+    }
+    for (const key of months) {
+      const [y, m] = key.split('-').map(Number);
+      const part = await fetchPrayerMonthByCity(place.city, place.country, calc, y, m)
+        .catch(() => ({}));
+      monthTimings = { ...monthTimings, ...part };
+    }
+  }
+
+  for (let d = 0; d < DAYS_AHEAD; d++) {
+    const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() + d);
+    const times: Partial<Record<ObligatoryPrayer, Date>> = {};
+    if (coords) {
+      try {
+        const day = computePrayerDay(coords, date, calc);
+        for (const name of ALERT_PRAYERS) times[name] = day.times[name];
+      } catch { continue; /* one uncomputable day must not lose the rest */ }
+    } else {
+      const timings = monthTimings[`${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}`];
+      if (!timings) continue;
+      for (const name of ALERT_PRAYERS) {
+        const m = String(timings[name] ?? '').match(/(\d{1,2}):(\d{2})/);
+        if (!m) continue;
+        const h = Number(m[1]); const min = Number(m[2]);
+        if (h > 23 || min > 59) continue;
+        const at = new Date(date); at.setHours(h, min, 0, 0);
+        times[name] = at;
+      }
+    }
+
+    for (const name of ALERT_PRAYERS) {
+      const rawMode = settings.prayerAlerts?.[name];
+      const mode = rawMode === 'off' || rawMode === 'silent' ? rawMode : 'notification';
+      const at = times[name];
+      if (mode === 'off' || !at || !Number.isFinite(at.getTime())) continue;
+      if (at > now) {
+        planned.push({
+          at,
+          title: `${name} prayer`,
+          body: `It is time for ${name}${inCity} (${formatTime(at, settings.timeFormat)}).`,
+          silent: mode === 'silent',
+          reminder: false,
+        });
+      }
+      if (pre > 0) {
+        const remindAt = new Date(at.getTime() - pre * 60_000);
+        if (remindAt > now) {
+          planned.push({
+            at: remindAt,
+            title: `${name} in ${pre} minutes`,
+            body: `${name} is at ${formatTime(at, settings.timeFormat)}${inCity}.`,
+            silent: mode === 'silent',
+            reminder: true,
+          });
+        }
+      }
+    }
+  }
+
+  // De-dupe identical instants+titles (minute adjustments can make a
+  // reminder land exactly on another prayer's alert with the same
+  // wording), then soonest-first up to the iOS pending cap. With a
+  // pre-reminder on, 60 slots cover ~6 days rather than 30 — the
+  // schedule is topped up on every app open (see sync below).
+  const seen = new Set<string>();
+  return planned
+    .sort((a, b) => a.at.getTime() - b.at.getTime())
+    .filter(p => {
+      const key = `${p.at.getTime()}:${p.title}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .slice(0, MAX_SCHEDULED);
+}
+
+/**
+ * (Re)schedule prayer notifications from current settings + resolved place.
+ * Call on app open and whenever location/method/madhab/adjustments/alert
+ * settings change. Returns how many were scheduled, or -1 without permission.
+ */
+export function schedulePrayerNotifications(
+  settings: Settings, place: SchedulePlace,
+): Promise<number> {
+  return enqueue(() => schedulePrayerNotificationsNow(settings, place));
+}
+
+async function schedulePrayerNotificationsNow(
+  settings: Settings, place: SchedulePlace,
+): Promise<number> {
+  ensureHandler();
+  const perm = await Notifications.getPermissionsAsync().catch(() => null);
+  if (!perm?.granted) return -1;
+  await ensureAndroidChannels();
+  const planned = await planNotifications(settings, place);
+  await cancelPrayerNotificationsNow();
+  let count = 0;
+  for (const [i, p] of planned.entries()) {
+    // Planning + cancelling takes a moment; a trigger already well
+    // in the past would fire immediately on iOS as a stale alert.
+    if (p.at.getTime() < Date.now() - 60_000) continue;
+    await Notifications.scheduleNotificationAsync({
+      identifier: `${ID_PREFIX}${p.at.getTime()}-${p.reminder ? 'pre' : 'at'}-${i}`,
+      content: {
+        title: p.title,
+        body: p.body,
+        sound: p.silent ? false : 'default',
+        data: { silent: p.silent, reminder: p.reminder },
+        ...(Platform.OS === 'android'
+          ? { channelId: p.silent ? 'prayer-silent' : p.reminder ? 'prayer-reminder' : 'prayer' }
+          : {}),
+      },
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: p.at },
+    }).then(() => { count++; }).catch(() => {});
+  }
+  return count;
+}
+
+// Avoid re-scheduling 60 notifications on every tab focus: identical
+// signature within the hour is a no-op (app-open top-up still happens
+// because the signature includes the calendar date).
+let lastSync: { signature: string; at: number } | null = null;
+
+export function prayerNotificationSignature(settings: Settings, place: SchedulePlace): string {
+  return JSON.stringify({
+    date: new Date().toDateString(),
+    city: place.city, country: place.country,
+    coords: isValidCoords(place.coords)
+      ? [place.coords.latitude.toFixed(3), place.coords.longitude.toFixed(3)] : null,
+    method: settings.method, madhab: settings.madhab,
+    highLatitude: settings.highLatitude, adjustments: settings.adjustments,
+    alerts: settings.prayerAlerts, pre: settings.preReminderMinutes,
+    // Notification bodies embed formatted times: a 12h/24h switch must
+    // rebuild them, or reminders keep the old format for up to a day.
+    timeFormat: settings.timeFormat,
+    tz: Intl.DateTimeFormat().resolvedOptions().timeZone ?? '',
+  });
+}
+
+/* Resyncs are debounced and coalesced: tapping a minute stepper ten
+ * times (or cycling bells) used to fire ten full 60-notification
+ * rebuilds that raced each other. Only the latest settings rebuild,
+ * once the taps settle. */
+let pendingSync: {
+  settings: Settings; place: SchedulePlace; force: boolean;
+  timer: ReturnType<typeof setTimeout>;
+  resolvers: (() => void)[];
+} | null = null;
+
+function clearPendingSync() {
+  if (!pendingSync) return;
+  clearTimeout(pendingSync.timer);
+  pendingSync.resolvers.forEach(r => r());
+  pendingSync = null;
+}
+
+/** Reschedule if enabled and anything relevant changed (or `force`). */
+export function syncPrayerNotifications(
+  settings: Settings, place: SchedulePlace, force = false,
+): Promise<void> {
+  if (!settings.notifications) { clearPendingSync(); return Promise.resolve(); }
+  return new Promise(resolve => {
+    const resolvers = pendingSync ? [...pendingSync.resolvers, resolve] : [resolve];
+    if (pendingSync) clearTimeout(pendingSync.timer);
+    const timer = setTimeout(() => {
+      const pending = pendingSync;
+      pendingSync = null;
+      if (!pending) { resolve(); return; }
+      void (async () => {
+        try {
+          if (!pending.settings.notifications) return;
+          const signature = prayerNotificationSignature(pending.settings, pending.place);
+          if (!pending.force && lastSync?.signature === signature
+            && Date.now() - lastSync.at < 60 * 60_000) return;
+          const count = await schedulePrayerNotifications(
+            pending.settings, pending.place).catch(() => -1);
+          // Only a successful schedule earns the one-hour no-op window.
+          // Caching the signature before scheduling (the old behaviour)
+          // meant a permission denial or transient failure suppressed
+          // every retry for an hour.
+          if (count >= 0) lastSync = { signature, at: Date.now() };
+        } finally {
+          pending.resolvers.forEach(r => r());
+        }
+      })();
+    }, 700);
+    pendingSync = {
+      settings, place,
+      force: force || (pendingSync?.force ?? false),
+      timer, resolvers,
+    };
+  });
+}
+
+/** Place from stored settings (for callers without a resolved location). */
+export function placeFromSettings(settings: Settings): SchedulePlace {
+  return {
+    city: settings.city, country: settings.country,
+    coords: settings.useLocation
+      && isValidCoords({ latitude: settings.latitude ?? NaN, longitude: settings.longitude ?? NaN })
+      ? { latitude: settings.latitude as number, longitude: settings.longitude as number }
+      : null,
+  };
+}

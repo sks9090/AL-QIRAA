@@ -1,0 +1,255 @@
+import React, { memo, useCallback, useEffect, useRef, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Stack, useFocusEffect, useRouter } from 'expo-router';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { COLLECTIONS, fetchSections, isCollectionId } from '../../src/hadith';
+import { useStore } from '../../src/store';
+import { arabicText, EmptyState, ErrorBox, FadeIn, Group, haptic, Icon, Medallion, SectionHeader, ScreenSub, SkeletonRows, type ThemeColors } from '../../src/ui';
+import { space, type as typeScale } from '../../src/theme';
+
+
+
+type Collection = (typeof COLLECTIONS)[number];
+
+// Colours arrive as a prop (stable DARK/LIGHT object): a useStore()
+// inside a memoised row re-renders it on every store write.
+const CollectionRow = memo(function CollectionRow({ c, last, books, colors, onPress }: {
+  c: Collection; last: boolean; books?: number; colors: ThemeColors;
+  onPress: (id: string) => void;
+}) {
+  return (
+    <Pressable onPress={() => onPress(c.id)} accessibilityRole="button"
+      accessibilityLabel={`${c.name}, ${c.grade}${books ? `, ${books} books` : ''}`}
+      accessibilityHint="Double tap to browse its books"
+      style={({ pressed }) => [
+        s.collectionRow,
+        pressed && { backgroundColor: colors.surface2 },
+        !last && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.separator },
+      ]}>
+      <View style={[s.tile, { backgroundColor: colors.primarySoft }]}>
+        <Icon name="book.closed.fill" size={16} color={colors.primary} weight="medium" />
+      </View>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text style={[s.collectionName, { color: colors.text }]} numberOfLines={1}>{c.name}</Text>
+        <Text style={[s.collectionMeta, { color: colors.muted }]}>
+          {c.grade}{books ? ` · ${books} books` : ''}
+        </Text>
+      </View>
+      <Text accessibilityLanguage="ar" maxFontSizeMultiplier={1.2}
+        style={[arabicText(21), s.collectionArabic, { color: colors.text }]} numberOfLines={1}>
+        {c.arabic}
+      </Text>
+      <Icon name="chevron.right" size={12} color={colors.muted} weight="semibold" />
+    </Pressable>
+  );
+});
+
+const SectionRow = memo(function SectionRow({ n, title, last, colors, onPress }: {
+  n: number; title: string; last: boolean; colors: ThemeColors;
+  onPress: (n: number, title: string) => void;
+}) {
+  return (
+    <Pressable onPress={() => onPress(n, title)} accessibilityRole="button"
+      accessibilityLabel={`Book ${n}: ${title}`}
+      style={({ pressed }) => [
+        s.row,
+        pressed && { backgroundColor: colors.surface2 },
+        !last && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.separator },
+      ]}>
+      <Medallion n={n} />
+      <View style={{ flex: 1 }}>
+        <Text style={[s.rowTitle, { color: colors.text }]}>{title}</Text>
+        <Text style={[s.rowSub, { color: colors.muted }]}>Book {n}</Text>
+      </View>
+      <Icon name="chevron.right" size={12} color={colors.muted} weight="semibold" />
+    </Pressable>
+  );
+});
+
+export default function HadithHome() {
+  const { colors } = useStore();
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const [selected, setSelected] = useState<string | null>(null);
+  const [sections, setSections] = useState<{ n: number; title: string }[]>([]);
+  const [bookCounts, setBookCounts] = useState<Record<string, number>>({});
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState<any[]>([]);
+  const openSeqRef = useRef(0);
+
+  // Reload saved hadith whenever this screen regains focus (returning
+  // from a collection where one was saved/removed), not only when the
+  // selected collection changes. Corrupt/non-array storage reads as
+  // empty instead of crashing the list render.
+  useFocusEffect(useCallback(() => {
+    let alive = true;
+    AsyncStorage.getItem('alqiraa:hadithBookmarks')
+      .then(v => {
+        if (!alive) return;
+        try {
+          const parsed: unknown = v ? JSON.parse(v) : [];
+          const list = Array.isArray(parsed) ? parsed.filter(h =>
+            h && typeof h === 'object' && isCollectionId(h.collection)
+            && typeof h.number === 'number') : [];
+          const seen = new Set<string>();
+          setSaved(list.filter(h => {
+            const key = `${h.collection}:${h.number}`;
+            if (seen.has(key)) return false;
+            seen.add(key);
+            return true;
+          }));
+        } catch { setSaved([]); }
+      })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, []));
+
+  // Book counts per collection. fetchSections reads one shared, cached
+  // info.json, so warming it once makes the rest local reads.
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      const counts: Record<string, number> = {};
+      for (const c of COLLECTIONS) {
+        try { counts[c.id] = (await fetchSections(c.id)).length; } catch { /* offline: omit */ }
+      }
+      if (alive) setBookCounts(counts);
+    })();
+    return () => { alive = false; };
+  }, []);
+
+  const open = useCallback(async (id: string) => {
+    if (!isCollectionId(id)) return;
+    haptic();
+    // Only the newest open may write state: tapping collection A,
+    // going back and tapping B must not let A's slower response
+    // render under B's title.
+    const seq = ++openSeqRef.current;
+    setSelected(id); setLoading(true); setError(null); setSections([]);
+    try {
+      const result = await fetchSections(id);
+      if (seq === openSeqRef.current) setSections(result);
+    } catch {
+      if (seq === openSeqRef.current) {
+        setError('This collection could not load just now. Books you have opened before stay available offline.');
+      }
+    } finally {
+      if (seq === openSeqRef.current) setLoading(false);
+    }
+  }, []);
+
+  const openSection = useCallback((n: number, title: string) => {
+    haptic();
+    router.push(`/hadith/${selected}?section=${n}&title=${encodeURIComponent(title)}`);
+  }, [router, selected]);
+
+  const collection = COLLECTIONS.find(c => c.id === selected);
+
+  return (
+    <ScrollView style={{ flex: 1, backgroundColor: colors.bg }}
+      contentContainerStyle={{ paddingTop: 8, paddingBottom: insets.bottom + 40 }}>
+      <Stack.Screen options={{ title: collection ? collection.name : 'Hadith' }} />
+      <ScreenSub text={collection
+        ? `${collection.arabic} · ${collection.grade}${sections.length ? ` · ${sections.length} books` : ''}`
+        : 'The sayings of the Prophet ﷺ — free, like everything here'} />
+      {!!selected && (
+        <Pressable onPress={() => {
+            haptic('selection');
+            openSeqRef.current++;
+            setSelected(null); setLoading(false); setError(null);
+          }}
+          accessibilityRole="button" accessibilityLabel="All collections"
+          style={({ pressed }) => [s.allCollections, pressed && { opacity: 0.5 }]}>
+          <Icon name="chevron.left" size={13} color={colors.primary} weight="semibold" />
+          <Text style={{ color: colors.primary, fontSize: 15, fontWeight: '600' }}>All collections</Text>
+        </Pressable>
+      )}
+      {error && <ErrorBox message={error} onRetry={() => selected && open(selected)} />}
+      {loading && <SkeletonRows />}
+
+      {!selected ? (
+        <FadeIn delay={40}>
+          <Group>
+            {COLLECTIONS.map((c, i) => (
+              <CollectionRow key={c.id} c={c} books={bookCounts[c.id]} colors={colors}
+                last={i === COLLECTIONS.length - 1} onPress={open} />
+            ))}
+          </Group>
+          {saved.length === 0 ? (
+            <>
+              <SectionHeader title="Saved hadith" />
+              <EmptyState icon="bookmark" title="Nothing saved yet"
+                message="Tap the bookmark on any hadith while reading and it will be kept here." />
+            </>
+          ) : (
+            <>
+              <SectionHeader title="Saved hadith" />
+              <Group>
+                {saved.map((h, i) => (
+                  <Pressable key={`${h.collection}:${h.number}`}
+                    onPress={() => {
+                      // Saved records carry their book (section) since
+                      // this fix; older ones fall back to the collection.
+                      if (typeof h.section === 'number' && h.section >= 1) {
+                        haptic();
+                        router.push(`/hadith/${h.collection}?section=${h.section}`);
+                      } else if (h.collection) open(h.collection);
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Saved hadith ${h.number} from ${h.collectionName ?? 'Hadith'}. ${typeof h.text === 'string' ? h.text.slice(0, 140) : ''}`}
+                    style={({ pressed }) => [s.savedRow, pressed && { backgroundColor: colors.pressed },
+                    i < saved.length - 1 && {
+                      borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.separator,
+                    }]}>
+                    <View style={[s.savedTile, { backgroundColor: colors.primarySoft }]}>
+                      <Icon name="bookmark.fill" size={16} color={colors.primary} weight="medium" />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={[s.rowTitle, { color: colors.text }]} numberOfLines={1}>
+                        {h.collectionName ?? 'Hadith'} · {h.number}
+                      </Text>
+                      <Text style={[s.savedText, { color: colors.muted }]} numberOfLines={2}>{h.text}</Text>
+                    </View>
+                    <Icon name="chevron.right" size={12} color={colors.muted} weight="semibold" />
+                  </Pressable>
+                ))}
+              </Group>
+            </>
+          )}
+        </FadeIn>
+      ) : !loading && sections.length > 0 ? (
+        <FadeIn delay={40}>
+          <Group>
+            {sections.map((sec, i) => (
+              <SectionRow key={sec.n} n={sec.n} title={sec.title} colors={colors}
+                last={i === sections.length - 1} onPress={openSection} />
+            ))}
+          </Group>
+        </FadeIn>
+      ) : !loading && !error ? (
+        <EmptyState icon="book.closed" title="No books to show"
+          message="This collection came back empty. Try another collection, or check your connection." />
+      ) : null}
+    </ScrollView>
+  );
+}
+
+const s = StyleSheet.create({
+  allCollections: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: space.gutter, minHeight: 44 },
+  collectionRow: {
+    flexDirection: 'row', alignItems: 'center', gap: 13,
+    paddingHorizontal: 16, paddingVertical: 13, minHeight: 72,
+  },
+  tile: { width: 32, height: 32, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+  collectionName: { fontSize: 16, fontWeight: '700', letterSpacing: -0.2 },
+  collectionMeta: { ...typeScale.footnote, marginTop: 3 },
+  collectionArabic: { textAlign: 'right', maxWidth: 104 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 13, paddingHorizontal: 16, paddingVertical: 10, minHeight: 62 },
+  rowTitle: { fontSize: 16, fontWeight: '600', lineHeight: 21 },
+  rowSub: { fontSize: 12, marginTop: 1, fontVariant: ['tabular-nums'] },
+  savedRow: { flexDirection: 'row', alignItems: 'center', gap: 13, paddingHorizontal: 16, paddingVertical: 12, minHeight: 62 },
+  savedTile: { width: 32, height: 32, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+  savedText: { ...typeScale.footnote, marginTop: 2 },
+});

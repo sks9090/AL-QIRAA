@@ -1,0 +1,542 @@
+import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Image, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { fetchAyah, fetchSurahs, nextPrayer, PrayerData } from '../../src/api';
+import { useStore } from '../../src/store';
+import { useAuth } from '../../src/auth';
+import { AnimatedProgress, arabicText, Card, ErrorBox, FadeIn, HeroGradient, Icon, PressScale, SectionHeader, SkeletonRows, SunArc } from '../../src/ui';
+import { hadithOfTheDay, Hadith } from '../../src/hadith';
+import { radius, space, type } from '../../src/theme';
+import { calcOptionsFrom, CountdownPill, fetchPrayerAt, resolveLocation } from './prayer';
+import { syncPrayerNotifications } from '../../src/notifications';
+import { initialsOf } from '../edit-profile';
+import { formatTiming } from '../../src/prayerCalc';
+
+// Well-known verses rotated daily (global ayah numbers).
+const DAILY = [262, 255, 201, 152, 286, 153, 425, 493, 282, 116, 313, 350, 572, 614, 640, 1120, 1738, 1901, 2145, 2490, 2760, 3135, 3420, 3812, 4099, 4401, 4690, 5025, 5402, 6222];
+const PRAYERS = ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'] as const;
+const PRAYER_ICONS: Record<string, string> = {
+  Fajr: 'sun.horizon', Dhuhr: 'sun.max.fill', Asr: 'sun.min.fill',
+  Maghrib: 'sunset.fill', Isha: 'moon.fill',
+};
+const PRAYER_ARABIC: Record<string, string> = {
+  Fajr: 'الفجر', Dhuhr: 'الظهر', Asr: 'العصر', Maghrib: 'المغرب', Isha: 'العشاء',
+};
+
+type Colors = ReturnType<typeof useStore>['colors'];
+
+/** One prayer in the hero strip. Primitives + stable theme colours
+ *  only, so verse/hadith arriving (or the next-prayer tick) never
+ *  re-renders cells whose name/time/state did not change. */
+const PrayerStripCell = memo(function PrayerStripCell({ name, label, time, isNext, past, colors }: {
+  name: string; label: string; time: string; isNext: boolean; past: boolean; colors: Colors;
+}) {
+  const fg = isNext ? colors.heroGold : colors.heroText;
+  return (
+    <View style={[s.prayerCell, past && { opacity: 0.45 }]}>
+      <Icon name={PRAYER_ICONS[name]} size={15} color={fg} weight="medium" />
+      <Text maxFontSizeMultiplier={1.2} numberOfLines={1} adjustsFontSizeToFit
+        minimumFontScale={0.8}
+        style={[s.prayerCellName, { color: fg, fontWeight: isNext ? '700' : '600' }]}>
+        {label}
+      </Text>
+      <Text maxFontSizeMultiplier={1.2} style={[s.prayerCellTime, { color: fg, fontWeight: isNext ? '700' : '600' }]}>
+        {time}
+      </Text>
+    </View>
+  );
+});
+
+export default function Home() {
+  const { colors, settings, update, lastRead, streak, readToday } = useStore();
+  const auth = useAuth();
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const [prayer, setPrayer] = useState<PrayerData | null>(null);
+  const [tomorrow, setTomorrow] = useState<PrayerData | null>(null);
+  const [place, setPlace] = useState({ city: settings.city, country: settings.country });
+  const [synced, setSynced] = useState(false);
+  const [verse, setVerse] = useState<{ arabic: string; translation: string; surahName: string; surahNumber: number; numberInSurah: number } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [hadith, setHadith] = useState<(Hadith & { collectionName: string }) | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [dailyLoading, setDailyLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [, setTick] = useState(0);
+  const [brokenAvatarUri, setBrokenAvatarUri] = useState('');
+
+  const useLocation = settings.useLocation;
+
+  // Only the newest load may write state: a settings change or a
+  // pull-to-refresh mid-flight must not let the slower, older
+  // response overwrite fresher prayer/verse data.
+  const loadSeqRef = useRef(0);
+  const loadedDateRef = useRef('');
+  const load = useCallback(async () => {
+    const seq = ++loadSeqRef.current;
+    const fresh = () => seq === loadSeqRef.current;
+    setLoading(true); setDailyLoading(true); setError(null);
+    try {
+      // Local calendar day: the verse/hadith rotate at the user's
+      // midnight, not UTC's.
+      const nowDate = new Date();
+      const day = Math.floor(
+        Date.UTC(nowDate.getFullYear(), nowDate.getMonth(), nowDate.getDate()) / 86400000);
+      // Sync to the user's actual location first (cached 5 min, shared with
+      // the Prayer tab), then fetch timings by coordinates when synced.
+      const loc = await resolveLocation(settings, update);
+      if (!fresh()) return;
+      setPlace({ city: loc.city, country: loc.country });
+      setSynced(loc.synced);
+      const calc = calcOptionsFrom(settings);
+      const tmr = new Date(); tmr.setDate(tmr.getDate() + 1);
+      // Prayer first and on its own: with a location fix it is
+      // calculated on-device, so a flaky network must never take the
+      // prayer hero down with it. Verse/hadith load independently and
+      // simply stay absent (or cached) when offline.
+      const [p, tm] = await Promise.all([
+        fetchPrayerAt(loc.city, loc.country, settings.method, new Date(), loc.coords, calc),
+        fetchPrayerAt(loc.city, loc.country, settings.method, tmr, loc.coords, calc),
+      ]);
+      if (!fresh()) return;
+      loadedDateRef.current = new Date().toDateString();
+      setPrayer(p); setTomorrow(tm);
+      const dailyGlobal = DAILY[day % DAILY.length];
+      const versePromise = Promise.all([
+        fetchAyah(dailyGlobal, settings.translation),
+        fetchSurahs().catch(() => null),
+      ]).then(([v, surahs]) => {
+        if (!fresh()) return;
+        let surahNumber = 0;
+        if (surahs) {
+          let seen = 0;
+          for (const m of surahs) {
+            if (dailyGlobal <= seen + m.numberOfAyahs) { surahNumber = m.number; break; }
+            seen += m.numberOfAyahs;
+          }
+        }
+        setVerse({ ...v, surahNumber });
+      }).catch(() => {});
+      // App-open top-up of the 30-day prayer notification schedule.
+      syncPrayerNotifications(settings, {
+        city: loc.city, country: loc.country, coords: loc.coords,
+      }).catch(() => {});
+      const hadithPromise = hadithOfTheDay()
+        .then(h => { if (fresh()) setHadith(h); }).catch(() => {});
+      // The daily card has its own loading state: the prayer load
+      // finishing first used to drop the skeleton, then the verse
+      // popped in and shoved the page down.
+      void Promise.allSettled([versePromise, hadithPromise])
+        .then(() => { if (fresh()) setDailyLoading(false); });
+    } catch {
+      if (fresh()) {
+        setError('Prayer times could not load just now. Anything you have opened before still works offline — pull down to try again.');
+        setDailyLoading(false);
+      }
+    } finally { if (fresh()) setLoading(false); }
+    // Primitive deps only (see prayer.tsx): lat/lng writes from the sync
+    // itself must not retrigger load.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [settings.city, settings.country, settings.method, settings.madhab,
+    settings.highLatitude, JSON.stringify(settings.adjustments),
+    settings.translation, useLocation, update]);
+
+  useEffect(() => { load(); }, [load]);
+
+  // Tabs stay mounted: coming back tomorrow (or after a timezone
+  // change) must not keep yesterday's date, verse and Fajr. The
+  // Prayer tab already guards this; Home now matches it.
+  const loadRef = useRef(load);
+  loadRef.current = load;
+  useFocusEffect(useCallback(() => {
+    if (loadedDateRef.current && loadedDateRef.current !== new Date().toDateString()) {
+      loadRef.current();
+    }
+  }, []));
+
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    try { await load(); } finally { setRefreshing(false); }
+  }, [load]);
+
+  // City-fallback timings can arrive as "05:12 (EET)"; strip any
+  // suffix before arithmetic so next-prayer / past-state maths
+  // never sees NaN minutes. (Display already regex-parses.)
+  const cleanTimings = useMemo(() => {
+    if (!prayer) return null;
+    const out: Record<string, string> = {};
+    for (const [k, v] of Object.entries(prayer.timings)) {
+      const m = String(v).match(/(\d{1,2}):(\d{2})/);
+      if (m) out[k] = `${m[1].padStart(2, '0')}:${m[2]}`;
+    }
+    return out;
+  }, [prayer]);
+  const next = cleanTimings ? nextPrayer(cleanTimings) : null;
+
+  // Wake once when the next prayer arrives; the countdown pill ticks alone.
+  const nextAtMs = next?.at.getTime() ?? null;
+  useEffect(() => {
+    if (nextAtMs === null) return;
+    const id = setTimeout(() => setTick(t => t + 1), Math.max(1000, nextAtMs - Date.now() + 1000));
+    return () => clearTimeout(id);
+  }, [nextAtMs]);
+
+  // After Isha there is no next prayer today, so the wake-up above
+  // never fires: reload at midnight so date, Hijri day and Fajr
+  // roll over instead of going stale overnight.
+  useEffect(() => {
+    if (!prayer || nextAtMs !== null) return;
+    const midnight = new Date(); midnight.setHours(24, 0, 1, 0);
+    const id = setTimeout(() => load(), Math.max(1000, midnight.getTime() - Date.now()));
+    return () => clearTimeout(id);
+  }, [prayer, nextAtMs, load]);
+
+  const khatmah = lastRead && Number.isFinite(lastRead.globalAyah)
+    ? Math.min(100, Math.max(0, Math.round((lastRead.globalAyah / 6236) * 100))) : 0;
+  const hijri = prayer
+    ? `${prayer.hijri.day} ${prayer.hijri.monthEn} ${prayer.hijri.year} AH · ${place.city}`
+    : place.city;
+  const nextName = next ? next.name : 'Fajr';
+  const now = new Date();
+
+  // One daily text, not two stacked cards: verse and hadith alternate by day.
+  const showVerse = Math.floor(
+    Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000) % 2 === 0;
+
+  // Friday: Dhuhr is Jumu‘ah, and the day carries Surah Al-Kahf —
+  // the pattern leading Quran apps surface on the home screen.
+  const isFriday = now.getDay() === 5;
+  const displayName = (name: string) => (isFriday && name === 'Dhuhr' ? 'Jumu‘ah' : name);
+
+  // After Isha, count down to tomorrow's real Fajr (the Prayer tab
+  // already does) instead of a vague "Tomorrow" pill.
+  const tomorrowFajrAt = useMemo(() => {
+    if (next || !tomorrow) return null;
+    const m = (tomorrow.timings.Fajr ?? '').match(/(\d{1,2}):(\d{2})/);
+    if (!m) return null;
+    const at = new Date(); at.setDate(at.getDate() + 1);
+    at.setHours(Number(m[1]), Number(m[2]), 0, 0);
+    return at;
+  }, [next, tomorrow]);
+
+  const isPast = (name: string) => {
+    // After Isha, nextName falls back to Fajr for the hero (tomorrow's
+    // Fajr) — today's Fajr in the strip is still in the past.
+    if (!prayer || (next && nextName === name)) return false;
+    const match = (cleanTimings?.[name] ?? '').match(/(\d{1,2}):(\d{2})/);
+    if (!match) return false;
+    const h = Number(match[1]); const m = Number(match[2]);
+    const at = new Date(now); at.setHours(h, m, 0, 0);
+    return at <= now;
+  };
+
+  return (
+    <ScrollView style={{ flex: 1, backgroundColor: colors.bg }}
+      contentContainerStyle={{ paddingTop: insets.top + space.sm, paddingBottom: space.xxxl }}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}>
+      <View style={s.topRow}>
+        <View style={{ flex: 1 }}>
+          <Text maxFontSizeMultiplier={1.35} style={[s.topDate, { color: colors.text }]} numberOfLines={1}>{hijri}</Text>
+          <Text maxFontSizeMultiplier={1.6} style={[s.topSub, { color: colors.muted }]} numberOfLines={2}>
+            {auth.profileName.trim()
+              ? `Assalamu alaikum, ${auth.profileName.trim()} · `
+              : ''}
+            {new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}
+          </Text>
+        </View>
+        <PressScale onPress={() => router.push('/profile')} haptic="selection" hitSlop={4}
+          accessibilityLabel="Your profile" style={s.logoBtn}>
+          {auth.profile.avatarUri && brokenAvatarUri !== auth.profile.avatarUri ? (
+            <Image source={{ uri: auth.profile.avatarUri }}
+              onError={() => setBrokenAvatarUri(auth.profile.avatarUri)}
+              style={[s.avatar, { borderColor: colors.border }]}
+              accessibilityLabel="Profile picture" resizeMode="cover" />
+          ) : auth.profileName.trim() ? (
+            <View style={[s.avatar, s.avatarInitials,
+              { backgroundColor: auth.profile.avatarColor || colors.primary }]}>
+              <Text maxFontSizeMultiplier={1.2} style={s.avatarInitialsText}>
+                {initialsOf(auth.profileName)}
+              </Text>
+            </View>
+          ) : (
+            <View style={[s.avatar, s.avatarInitials,
+              { backgroundColor: auth.profile.avatarColor || colors.primary }]}>
+              <Icon name="person.fill" size={22} color="#FFFFFF" weight="semibold" />
+            </View>
+          )}
+        </PressScale>
+      </View>
+
+      {error && !prayer && <ErrorBox message={error} onRetry={load} />}
+      {loading && !prayer && <SkeletonRows count={4} />}
+
+      {prayer && (
+        <FadeIn delay={40}>
+          <PressScale onPress={() => router.push('/prayer')}
+            accessibilityLabel={`Next prayer ${displayName(nextName)} at ${formatTiming(next ? prayer.timings[nextName] : tomorrow?.timings.Fajr, settings.timeFormat)}. ${PRAYERS.map(n => `${displayName(n)} ${formatTiming(prayer.timings[n], settings.timeFormat)}`).join(', ')}. Open prayer times.`}
+            haptic="light" style={s.heroWrap}>
+            <HeroGradient>
+              <View style={s.heroTopRow}>
+                <View style={s.locationLine}
+                  accessibilityLabel={synced ? `Location synced to ${place.city}, ${place.country}` : `${place.city}, ${place.country}`}>
+                  <Icon name="location.fill" size={13} color={colors.heroMuted} />
+                  <Text maxFontSizeMultiplier={1.4} numberOfLines={1}
+                    style={[s.locationText, { color: colors.heroMuted }]}>
+                    {place.city}, {place.country}
+                  </Text>
+                  {synced && <Icon name="checkmark.circle.fill" size={14} color={colors.heroGold} />}
+                </View>
+                <Text accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+                  maxFontSizeMultiplier={1.3}
+                  style={[arabicText(22), s.heroArabic, { color: colors.heroText }]}>
+                  {isFriday && nextName === 'Dhuhr' ? 'الجمعة' : PRAYER_ARABIC[nextName]}
+                </Text>
+              </View>
+
+              <Text maxFontSizeMultiplier={1.4} style={[s.heroLabel, { color: colors.heroMuted }]}>Next prayer</Text>
+              <View style={s.heroMain}>
+                <Text maxFontSizeMultiplier={1.25} numberOfLines={1} adjustsFontSizeToFit
+                  minimumFontScale={0.75} style={[s.heroName, { color: colors.heroText }]}>{displayName(nextName)}</Text>
+                <Text maxFontSizeMultiplier={1.25} numberOfLines={1} adjustsFontSizeToFit
+                  minimumFontScale={0.75} style={[s.heroTime, { color: colors.heroText }]}>
+                  {formatTiming(next ? prayer.timings[nextName] : tomorrow?.timings.Fajr, settings.timeFormat)}
+                </Text>
+              </View>
+              <View style={s.heroCountdownRow}>
+                <CountdownPill at={next?.at ?? tomorrowFajrAt} fallback="Tomorrow" />
+              </View>
+              <View style={s.arcWrap}>
+                <SunArc timings={cleanTimings ?? prayer.timings} color={colors.heroText}
+                  mutedColor={colors.heroMuted} accentColor={colors.heroGold} height={58} />
+              </View>
+
+              <View style={s.prayerStrip} accessibilityElementsHidden
+                importantForAccessibility="no-hide-descendants">
+                {PRAYERS.map(name => (
+                  <PrayerStripCell key={name} name={name} label={displayName(name)}
+                    time={formatTiming(prayer.timings[name], settings.timeFormat)}
+                    isNext={!!next && nextName === name} past={isPast(name)}
+                    colors={colors} />
+                ))}
+              </View>
+            </HeroGradient>
+          </PressScale>
+        </FadeIn>
+      )}
+
+      <FadeIn delay={110}>
+        <SectionHeader title={lastRead ? 'Continue reading' : 'Start reading'} />
+        <PressScale haptic="light"
+          accessibilityLabel={lastRead ? `Continue ${lastRead.surahName}, ayah ${lastRead.ayah}` : 'Start reading Al-Faatiha'}
+          onPress={() => lastRead ? router.push(`/surah/${lastRead.surah}?ayah=${lastRead.ayah}`) : router.push('/surah/1')}
+          style={s.cardWrap}>
+          <Card style={s.continueCard}>
+            <View style={s.continueRow}>
+              <Icon name="book" size={22} color={colors.primary} weight="regular" />
+              <View style={{ flex: 1 }}>
+                <Text maxFontSizeMultiplier={1.6} style={[s.continueTitle, { color: colors.text }]}>
+                  {lastRead ? lastRead.surahName : 'Al-Faatiha'}
+                </Text>
+                <Text maxFontSizeMultiplier={1.6} style={[s.continueSub, { color: colors.muted }]}>
+                  {lastRead ? `Ayah ${lastRead.ayah} · tap to continue` : 'Begin with the opening surah'}
+                </Text>
+              </View>
+              <Icon name="chevron.right" size={13} color={colors.muted} weight="semibold" />
+            </View>
+            {!!lastRead && (
+              <View style={s.progressWrap}>
+                <AnimatedProgress pct={khatmah / 100} height={3} />
+                <View style={s.progressLabels}>
+                  <Text maxFontSizeMultiplier={1.6} style={[s.progressLabel, { color: colors.muted }]}>Khatmah progress</Text>
+                  <Text maxFontSizeMultiplier={1.6} style={[s.progressLabel, s.tabular, { color: colors.muted }]}>
+                    {Math.min(6236, Math.max(0, lastRead.globalAyah || 0)).toLocaleString()} of 6,236 ayahs
+                  </Text>
+                </View>
+              </View>
+            )}
+          </Card>
+        </PressScale>
+      </FadeIn>
+
+      {isFriday && (
+        <FadeIn delay={150}>
+          <SectionHeader title="Jumu‘ah · Friday" />
+          <PressScale haptic="light"
+            accessibilityLabel="Read Surah Al-Kahf, the Friday surah"
+            onPress={() => router.push('/surah/18')}
+            style={s.cardWrap}>
+            <Card style={s.continueCard}>
+              <View style={s.continueRow}>
+                <View style={{ flex: 1 }}>
+                  <Text maxFontSizeMultiplier={1.6} style={[s.continueTitle, { color: colors.text }]}>Surah Al-Kahf</Text>
+                  <Text maxFontSizeMultiplier={1.6} style={[s.continueSub, { color: colors.muted }]}>
+                    The Friday surah · 110 ayahs
+                  </Text>
+                </View>
+                <Text accessibilityLanguage="ar" maxFontSizeMultiplier={1.3}
+                  style={[arabicText(22), { color: colors.primary }]}>الكهف</Text>
+                <Icon name="chevron.right" size={13} color={colors.muted} weight="semibold" />
+              </View>
+            </Card>
+          </PressScale>
+        </FadeIn>
+      )}
+
+      {verse && showVerse && (
+        <FadeIn delay={180}>
+          <SectionHeader title="Verse of the day" />
+          <PressScale haptic="light"
+            disabled={!verse.surahNumber}
+            accessibilityLabel={verse.surahNumber
+              ? `Verse of the day, Surah ${verse.surahName} ayah ${verse.numberInSurah}. Tap to read the full surah.`
+              : `Verse of the day, ${verse.surahName} ayah ${verse.numberInSurah}`}
+            onPress={() => verse.surahNumber
+              && router.push(`/surah/${verse.surahNumber}?ayah=${verse.numberInSurah}`)}
+            style={s.verseTap}>
+            <View style={[s.dailyBlock, { borderLeftColor: colors.gold }]}>
+              <Text accessibilityLanguage="ar" maxFontSizeMultiplier={1.3}
+                style={[arabicText(Math.min(30, Math.max(24, settings.arabicSize))), { color: colors.text }]}>{verse.arabic}</Text>
+              <Text maxFontSizeMultiplier={1.2} style={[s.translation, { color: colors.text, fontSize: settings.translationSize, lineHeight: settings.translationSize * 1.55 }]}>
+                {verse.translation}
+              </Text>
+              <View style={s.verseRefRow}>
+                <Text style={[s.dailyRef, { color: colors.muted, marginTop: 0 }]}>
+                  {verse.surahNumber
+                    ? `Surah ${verse.surahName} ${verse.surahNumber}:${verse.numberInSurah}`
+                    : `${verse.surahName} · ${verse.numberInSurah}`}
+                </Text>
+                {!!verse.surahNumber && (
+                  <View style={s.verseReadRow}>
+                    <Text style={[s.verseReadText, { color: colors.primary }]}>
+                      Read the full surah
+                    </Text>
+                    <Icon name="chevron.right" size={11} color={colors.primary} weight="semibold" />
+                  </View>
+                )}
+              </View>
+            </View>
+          </PressScale>
+        </FadeIn>
+      )}
+
+      {hadith && (!showVerse || !verse) && (
+        <FadeIn delay={180}>
+          <SectionHeader title="Hadith of the day" action="All hadith" onAction={() => router.push('/hadith')} />
+          <PressScale onPress={() => router.push('/hadith')}
+            accessibilityLabel={`Hadith of the day, ${hadith.collectionName} ${hadith.number}. Open hadith.`}
+            haptic="light" style={s.cardWrap}>
+            <View style={[s.dailyBlock, { borderLeftColor: colors.gold }]}>
+              {!!hadith.arabic && (
+                <Text accessibilityLanguage="ar" maxFontSizeMultiplier={1.3}
+                  style={[arabicText(22), { color: colors.text }]}>{hadith.arabic}</Text>
+              )}
+              <Text maxFontSizeMultiplier={1.6} numberOfLines={4} style={[s.translation, { color: colors.text }]}>{hadith.text}</Text>
+              <View style={s.verseRefRow}>
+                <Text maxFontSizeMultiplier={1.6} style={[s.dailyRef, { color: colors.muted, marginTop: 0 }]}>
+                  {hadith.collectionName} · {hadith.number}
+                </Text>
+                <View style={s.verseReadRow}>
+                  <Text maxFontSizeMultiplier={1.6} style={[s.verseReadText, { color: colors.primary }]}>
+                    Read more
+                  </Text>
+                  <Icon name="chevron.right" size={11} color={colors.primary} weight="semibold" />
+                </View>
+              </View>
+            </View>
+          </PressScale>
+        </FadeIn>
+      )}
+
+      {dailyLoading && !verse && !hadith && (
+        <View>
+          <SectionHeader title={showVerse ? 'Verse of the day' : 'Hadith of the day'} />
+          <SkeletonRows count={2} />
+        </View>
+      )}
+
+      <View style={s.goalBlock} accessible accessibilityRole="progressbar"
+        accessibilityLabel={readToday >= settings.dailyGoal
+          ? `Daily goal reached, ${readToday} ayahs read today${streak > 0 ? `, ${streak}-day streak` : ''}`
+          : `${readToday} of ${settings.dailyGoal} ayahs read today${streak > 0 ? `, ${streak}-day streak` : ''}`}
+        accessibilityValue={{ min: 0, max: settings.dailyGoal, now: Math.min(readToday, settings.dailyGoal) }}>
+        <View style={s.goalLabels}>
+          <Text maxFontSizeMultiplier={1.6} style={[s.progressLabel, { color: colors.muted }]}>
+            {readToday >= settings.dailyGoal ? 'Daily goal reached' : 'Daily goal'}
+          </Text>
+          <Text maxFontSizeMultiplier={1.6} style={[s.progressLabel, s.tabular, { color: colors.muted }]}>
+            {readToday} of {settings.dailyGoal} ayahs{streak > 0 ? ` · ${streak}-day streak` : ''}
+          </Text>
+        </View>
+        <AnimatedProgress pct={settings.dailyGoal > 0 ? readToday / settings.dailyGoal : 0} height={3} />
+      </View>
+    </ScrollView>
+  );
+}
+
+const s = StyleSheet.create({
+  // One 20pt gutter (space.gutter) for header, hero, cards and the
+  // daily block alike — the old 16/20 mix read as generated.
+  dailyBlock: {
+    marginHorizontal: space.gutter, borderLeftWidth: 3,
+    paddingLeft: space.lg, paddingVertical: space.xs,
+  },
+  verseTap: { minHeight: 48 },
+  verseRefRow: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    gap: space.md, marginTop: space.md,
+  },
+  verseReadRow: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  verseReadText: { ...type.footnote, fontWeight: '700' },
+  dailyRef: { ...type.footnote, fontWeight: '600', marginTop: space.md, flexShrink: 1 },
+  goalBlock: { marginHorizontal: space.gutter, marginTop: space.xxxl, gap: space.sm },
+  goalLabels: { flexDirection: 'row', justifyContent: 'space-between', gap: space.md },
+  tabular: { fontVariant: ['tabular-nums'] },
+  heroWrap: { marginHorizontal: space.gutter },
+  topRow: {
+    flexDirection: 'row', alignItems: 'center', gap: space.md,
+    paddingHorizontal: space.gutter, paddingTop: space.sm, paddingBottom: space.lg,
+  },
+  topDate: { ...type.title },
+  topSub: { ...type.subhead, marginTop: 2 },
+  logoBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  avatar: {
+    width: 42, height: 42, borderRadius: 21,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  avatarInitials: { alignItems: 'center', justifyContent: 'center' },
+  avatarInitialsText: { color: '#FFFFFF', fontSize: 16, fontWeight: '700' },
+  arcWrap: { marginTop: space.sm, marginHorizontal: -space.xs },
+  heroTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md },
+  heroArabic: { lineHeight: 34, opacity: 0.9 },
+  locationLine: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 30, flexShrink: 1 },
+  locationText: { ...type.footnote, fontWeight: '600', flexShrink: 1 },
+  heroLabel: {
+    ...type.footnote, fontWeight: '600', letterSpacing: 0.6,
+    textTransform: 'uppercase', marginTop: space.lg,
+  },
+  heroMain: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: space.md, marginTop: space.xs },
+  heroName: { fontSize: 40, lineHeight: 46, fontWeight: '700', letterSpacing: -0.8, flexShrink: 1 },
+  heroTime: {
+    fontSize: 40, lineHeight: 46, fontWeight: '300', letterSpacing: -0.8,
+    fontVariant: ['tabular-nums'], flexShrink: 1,
+  },
+  heroCountdownRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, marginTop: space.md },
+  prayerStrip: {
+    // No drawn line through the Salah strip — spacing alone, like a
+    // native iOS summary row.
+    flexDirection: 'row', marginTop: space.lg,
+  },
+  prayerCell: { flex: 1, alignItems: 'center', gap: space.xs, paddingVertical: space.xs },
+  prayerCellName: { ...type.caption, letterSpacing: 0.1 },
+  prayerCellTime: { ...type.footnote, fontVariant: ['tabular-nums'] },
+  cardWrap: { marginHorizontal: space.gutter },
+  continueCard: { padding: space.xl },
+  continueRow: { flexDirection: 'row', alignItems: 'center', gap: space.lg, minHeight: 48 },
+  continueTitle: { ...type.headline, fontWeight: '700' },
+  continueSub: { ...type.subhead, marginTop: 2 },
+  progressWrap: { marginTop: space.lg },
+  progressLabels: { flexDirection: 'row', justifyContent: 'space-between', gap: space.md, marginTop: space.sm },
+  progressLabel: { ...type.footnote },
+  translation: { ...type.callout, lineHeight: 25, marginTop: space.lg },
+});
