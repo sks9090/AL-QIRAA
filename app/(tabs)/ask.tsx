@@ -9,7 +9,7 @@ import AsyncStorage from '../../src/storage';
 import { askAlqiraa, ASK_TOPICS, SUGGESTED_QUESTIONS, AskAnswer, AskSource } from '../../src/ask';
 import { useColors, useSettings } from '../../src/store';
 import { arabicText, Card, Chip, FadeIn, Header, Icon, PressScale, SectionHeader, type ThemeColors } from '../../src/ui';
-import { radius, space } from '../../src/theme';
+import { androidTabClearance, radius, space } from '../../src/theme';
 
 type Turn = { question: string; answer?: AskAnswer; failed?: boolean };
 
@@ -288,9 +288,8 @@ export default function Ask() {
   const [keyboardUp, setKeyboardUp] = useState(false);
 
   useEffect(() => {
-    if (Platform.OS !== 'ios') return;
-    const show = Keyboard.addListener('keyboardWillShow', () => setKeyboardUp(true));
-    const hide = Keyboard.addListener('keyboardWillHide', () => setKeyboardUp(false));
+    const show = Keyboard.addListener(IS_ANDROID ? 'keyboardDidShow' : 'keyboardWillShow', () => setKeyboardUp(true));
+    const hide = Keyboard.addListener(IS_ANDROID ? 'keyboardDidHide' : 'keyboardWillHide', () => setKeyboardUp(false));
     return () => { show.remove(); hide.remove(); };
   }, []);
 
@@ -378,12 +377,11 @@ export default function Ask() {
 
       {/*
         Composer placement, no gap on either platform:
-        - Android: NativeTabs already insets the scene above the
-          Material tab bar, and with adjustResize +
-          tabBarRespectsIMEInsets={false} the window bottom IS the
-          keyboard top while typing (the keyboard overlays the tab
-          bar). So a plain 12pt pad sits the pill right above the
-          tabs when closed and right above the keyboard when open.
+        - Android (v46): custom floating iPhone-style tab pill
+          overlays the scene, so closed pad = androidTabClearance
+          + 8 (flush above the pill); keyboard hides the pill and
+          adjustResize makes window bottom the keyboard top, so
+          space.md sits it right above the keyboard.
           The old insets.bottom + 72 pad double-counted the tab bar
           (the big gap), and KeyboardAvoidingView 'height'
           double-counted the keyboard (the lag + float).
@@ -402,7 +400,7 @@ export default function Ask() {
       <View style={{
         paddingHorizontal: space.gutter, paddingTop: space.md,
         paddingBottom: IS_ANDROID
-          ? space.md
+          ? keyboardUp ? space.md : androidTabClearance(insets.bottom) + space.sm
           : keyboardUp ? space.md : insets.bottom + space.sm,
         backgroundColor: colors.bg,
       }}>

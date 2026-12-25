@@ -1,5 +1,11 @@
 import React from 'react';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '../../src/TText';
+import { Tabs } from 'expo-router';
 import { NativeTabs } from 'expo-router/native-tabs';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Icon, haptic } from '../../src/ui';
+import { ANDROID_TAB_BAR_HEIGHT } from '../../src/theme';
 import { useTheme, useSettings } from '../../src/store';
 import { t } from '../../src/i18n';
 
@@ -23,17 +29,84 @@ import { t } from '../../src/i18n';
  *  - Earlier iOS: translucent chrome-material blur over a
  *    see-through ground, so content glides under glass instead of
  *    hitting an opaque slab.
- *  - Android: Material navigation bar with the pill active
- *    indicator in a stronger primary tint.
+ *  - Android (v46): custom floating iPhone-style glass pill below;
+ *    Material navigation bar removed, iOS native tabs unchanged.
  * Icons are the filled, chunky glyph in BOTH states — selection is
  * carried by tint + label weight, not by swapping outline→filled,
  * which made unselected tabs look spindly next to the tiles.
  */
+
+const ANDROID_TABS = [
+  { name: 'index', icon: 'house.fill', label: 'home' },
+  { name: 'quran', icon: 'book.fill', label: 'quran' },
+  { name: 'ask', icon: 'text.bubble.fill', label: 'ask' },
+  { name: 'prayer', icon: 'clock.fill', label: 'prayer' },
+  { name: 'more', icon: 'ellipsis.circle.fill', label: 'more' },
+] as const;
+
+/** v46: Android-only custom tab bar modelled on iPhone: floating
+ * glass pill, filled glyphs, tiny semibold labels, selected capsule.
+ * No Material bar, no pill indicator, no ripple. iOS unchanged. */
+function AndroidTabBar({ state, navigation }: any) {
+  const { colors, resolvedTheme } = useTheme();
+  const { settings } = useSettings();
+  const insets = useSafeAreaInsets();
+  const dark = resolvedTheme === 'dark';
+  return (
+    <View pointerEvents="box-none" style={[styles.androidWrap, { bottom: Math.max(insets.bottom, 12) }]}>
+      <View style={[styles.androidBar, {
+        backgroundColor: dark ? 'rgba(28,36,31,0.94)' : 'rgba(255,255,255,0.94)',
+        borderColor: colors.border,
+      }]}>
+        {ANDROID_TABS.map((tab, i) => {
+          const selected = state.index === i;
+          const label = t(settings.uiLanguage, tab.label);
+          return (
+            <Pressable key={tab.name} accessibilityRole="tab" accessibilityLabel={label}
+              accessibilityState={{ selected }}
+              onPress={() => { if (!selected) { haptic('selection'); navigation.navigate(tab.name); } }}
+              style={styles.androidTab}>
+              <View style={[styles.androidCapsule, selected && { backgroundColor: colors.primarySoft }]}>
+                <Icon name={tab.icon} size={23} color={selected ? colors.primary : colors.muted} weight="bold" solid />
+              </View>
+              <Text numberOfLines={1} maxFontSizeMultiplier={1.25}
+                style={[styles.androidLabel, { color: selected ? colors.primary : colors.muted, fontWeight: selected ? '700' : '600' }]}>
+                {label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  androidWrap: { position: 'absolute', left: 14, right: 14, zIndex: 40 },
+  androidBar: {
+    height: ANDROID_TAB_BAR_HEIGHT, flexDirection: 'row', alignItems: 'stretch',
+    borderRadius: 32, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 6,
+    shadowColor: '#000', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.18,
+    shadowRadius: 24, elevation: 10,
+  },
+  androidTab: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 1, minWidth: 0 },
+  androidCapsule: { width: 46, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  androidLabel: { fontSize: 10.5, lineHeight: 13, letterSpacing: -0.1 },
+});
+
 export default function TabsLayout() {
   const { colors, resolvedTheme } = useTheme();
   const { settings } = useSettings();
   const lang = settings.uiLanguage;
   const dark = resolvedTheme === 'dark';
+  if (Platform.OS === 'android') {
+    return (
+      <Tabs screenOptions={{ headerShown: false, tabBarHideOnKeyboard: true }}
+        tabBar={(props: any) => <AndroidTabBar {...props} />}>
+        {ANDROID_TABS.map(tab => <Tabs.Screen key={tab.name} name={tab.name} />)}
+      </Tabs>
+    );
+  }
   return (
     <NativeTabs
       // Translucent ground + blur = glass bar pre-iOS 26; on iOS 26
