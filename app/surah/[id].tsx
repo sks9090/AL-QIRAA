@@ -702,7 +702,9 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
     // plugin's enableBackgroundPlayback — see report to parent.
     setAudioModeAsync({
       playsInSilentMode: true,
-      shouldPlayInBackground: true,
+      // Background service cannot start in Expo Go on Android and
+      // surfaces a native error toast; real builds only.
+      shouldPlayInBackground: Constants.executionEnvironment !== ExecutionEnvironment.StoreClient,
       interruptionMode: 'doNotMix',
     }).catch(() => {});
     return () => {
