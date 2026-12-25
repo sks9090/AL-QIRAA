@@ -41,6 +41,10 @@ export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 24, xxxl: 32, 
  */
 export const radius = { sm: 10, md: 14, lg: 20, card: 20, xl: 24, pill: 999 };
 
+/** v46 Android-only iPhone-style chrome geometry. iOS keeps native. */
+export const ANDROID_TAB_BAR_HEIGHT = 64;
+export const androidTabClearance = (bottomInset: number) => ANDROID_TAB_BAR_HEIGHT + Math.max(bottomInset, 12);
+
 /**
  * iOS type scale. Weights stay at 400/500/600/700 — anything heavier
  * reads as generated. Large titles track tight, captions track loose.

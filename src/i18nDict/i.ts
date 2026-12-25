@@ -1,6 +1,9 @@
 export const I = {
   "ar": {
     "See all": "عرض الكل",
+    "Android, beautiful like iPhone.": "أندرويد، جميل مثل آيفون.",
+    "Android looks like iPhone": "أندرويد يبدو مثل آيفون",
+    "On Android the tabs are now a floating glass pill, headers are centred with a glass back button, and buttons feel like iPhone — no more plain Material bars. iPhone is unchanged.": "على أندرويد أصبحت التبويبات الآن حبة زجاجية عائمة، والترويسات في المنتصف مع زر رجوع زجاجي، والأزرار تشبه آيفون — لا أشرطة ماتيريال عادية بعد الآن. آيفون لم يتغير.",
     "Curated mix": "مزيج مختار بعناية",
     "Curated mixes": "مزائج مختارة بعناية",
     "All 97": "كل الـ97",
@@ -33,6 +36,9 @@ export const I = {
   },
   "ur": {
     "See all": "سب دیکھیں",
+    "Android, beautiful like iPhone.": "Android، iPhone جیسا خوبصورت۔",
+    "Android looks like iPhone": "Android اب iPhone جیسا لگتا ہے",
+    "On Android the tabs are now a floating glass pill, headers are centred with a glass back button, and buttons feel like iPhone — no more plain Material bars. iPhone is unchanged.": "Android پر ٹیبز اب تیرتی ہوئی شیشے کی گولی ہیں، ہیڈر درمیان میں شیشے کے واپسی بٹن کے ساتھ ہیں، اور بٹن iPhone جیسے محسوس ہوتے ہیں — اب سادہ Material بار نہیں۔ iPhone بدلا نہیں۔",
     "Curated mix": "منتخب مکس",
     "Curated mixes": "منتخب مکسز",
     "All 97": "تمام 97",
@@ -65,6 +71,9 @@ export const I = {
   },
   "fr": {
     "See all": "Tout voir",
+    "Android, beautiful like iPhone.": "Android, beau comme iPhone.",
+    "Android looks like iPhone": "Android ressemble à iPhone",
+    "On Android the tabs are now a floating glass pill, headers are centred with a glass back button, and buttons feel like iPhone — no more plain Material bars. iPhone is unchanged.": "Sur Android, les onglets sont maintenant une pilule flottante en verre, les en-têtes sont centrés avec un bouton retour en verre, et les boutons ressemblent à ceux d'iPhone — fini les barres Material ordinaires. iPhone est inchangé.",
     "Curated mix": "Mix sélectionné",
     "Curated mixes": "Mixs sélectionnés",
     "All 97": "Les 97",
@@ -97,6 +106,9 @@ export const I = {
   },
   "es": {
     "See all": "Ver todo",
+    "Android, beautiful like iPhone.": "Android, bonito como iPhone.",
+    "Android looks like iPhone": "Android se ve como iPhone",
+    "On Android the tabs are now a floating glass pill, headers are centred with a glass back button, and buttons feel like iPhone — no more plain Material bars. iPhone is unchanged.": "En Android las pestañas ahora son una píldora flotante de cristal, los encabezados están centrados con un botón de volver de cristal y los botones se sienten como iPhone, sin barras Material simples. iPhone no cambia.",
     "Curated mix": "Mix seleccionado",
     "Curated mixes": "Mixes seleccionados",
     "All 97": "Los 97",
@@ -129,6 +141,9 @@ export const I = {
   },
   "tr": {
     "See all": "Tümünü gör",
+    "Android, beautiful like iPhone.": "Android, iPhone gibi güzel.",
+    "Android looks like iPhone": "Android artık iPhone gibi görünüyor",
+    "On Android the tabs are now a floating glass pill, headers are centred with a glass back button, and buttons feel like iPhone — no more plain Material bars. iPhone is unchanged.": "Android'de sekmeler artık yüzen cam bir hap, başlıklar cam geri düğmesiyle ortada ve düğmeler iPhone gibi hissettiriyor — sade Material çubukları yok. iPhone değişmedi.",
     "Curated mix": "Seçilmiş karışım",
     "Curated mixes": "Seçilmiş karışımlar",
     "All 97": "97'si de",
@@ -161,6 +176,9 @@ export const I = {
   },
   "id": {
     "See all": "Lihat semua",
+    "Android, beautiful like iPhone.": "Android, seindah iPhone.",
+    "Android looks like iPhone": "Android terlihat seperti iPhone",
+    "On Android the tabs are now a floating glass pill, headers are centred with a glass back button, and buttons feel like iPhone — no more plain Material bars. iPhone is unchanged.": "Di Android tab kini berupa pil kaca melayang, header di tengah dengan tombol kembali kaca, dan tombol terasa seperti iPhone — tanpa bilah Material biasa. iPhone tidak berubah.",
     "Curated mix": "Mix pilihan",
     "Curated mixes": "Mix pilihan",
     "All 97": "Semua 97",
@@ -193,6 +211,9 @@ export const I = {
   },
   "ms": {
     "See all": "Lihat semua",
+    "Android, beautiful like iPhone.": "Android, cantik seperti iPhone.",
+    "Android looks like iPhone": "Android kelihatan seperti iPhone",
+    "On Android the tabs are now a floating glass pill, headers are centred with a glass back button, and buttons feel like iPhone — no more plain Material bars. iPhone is unchanged.": "Di Android tab kini pil kaca terapung, pengepala di tengah dengan butang kembali kaca, dan butang terasa seperti iPhone — tiada lagi bar Material biasa. iPhone tidak berubah.",
     "Curated mix": "Mix pilihan",
     "Curated mixes": "Mix pilihan",
     "All 97": "Semua 97",
@@ -225,6 +246,9 @@ export const I = {
   },
   "so": {
     "See all": "Dhammaan arag",
+    "Android, beautiful like iPhone.": "Android, qurux sida iPhone.",
+    "Android looks like iPhone": "Android wuxuu u eg yahay iPhone",
+    "On Android the tabs are now a floating glass pill, headers are centred with a glass back button, and buttons feel like iPhone — no more plain Material bars. iPhone is unchanged.": "Android, tab-yadu hadda waa kiniin galaas ah oo sabbaynaya, cinwaannadu waa dhexda oo leh badhan dib-u-noqosho galaas ah, badhamaduna waxay u dareemaan sida iPhone — ma jiraan baarar Material oo caadi ah. iPhone isma beddelin.",
     "Curated mix": "Mix la doortay",
     "Curated mixes": "Mix-yo la doortay",
     "All 97": "Dhammaan 97",
