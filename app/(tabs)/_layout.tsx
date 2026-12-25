@@ -16,12 +16,10 @@ import { t } from '../../src/i18n';
  * the tabs, so tapping Profile (or a surah, or Downloads...) silently
  * teleported back to Home. scripts/check-routes.mjs guards this.
  *
- * Floating pill bar: NativeTabs exposes no geometry (no insets,
- * radius or detached-bar option), so the bar cannot be floated by
- * hand without abandoning native tabs. The closest native look:
- *  - iOS 26+: the system already draws the bar as a floating glass
- *    pill; `minimizeBehavior="onScrollDown"` shrinks it to the
- *    compact pill while reading and expands it on scroll up.
+ * Normal, familiar tab bar: all five tabs stay visible at all
+ * times. `minimizeBehavior="never"` is deliberate — the iOS 26
+ * minimise-on-scroll behaviour hid every tab except the current
+ * one, which many users would not understand. Do not re-enable it.
  *  - Earlier iOS: translucent chrome-material blur over a
  *    see-through ground, so content glides under glass instead of
  *    hitting an opaque slab.
@@ -42,7 +40,7 @@ export default function TabsLayout() {
       backgroundColor={dark ? 'rgba(23,31,26,0.72)' : 'rgba(255,255,255,0.72)'}
       blurEffect={dark ? 'systemChromeMaterialDark' : 'systemChromeMaterialLight'}
       shadowColor="transparent"
-      minimizeBehavior="onScrollDown"
+      minimizeBehavior="never"
       tintColor={colors.primary}
       iconColor={{ default: colors.muted, selected: colors.primary }}
       labelStyle={{

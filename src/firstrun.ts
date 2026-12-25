@@ -281,6 +281,14 @@ export type WhatsNewRelease = {
  */
 export const WHATS_NEW_RELEASES: WhatsNewRelease[] = [
   {
+    version: '2.12.0',
+    title: "What's New",
+    intro: 'Tabs, back to normal.',
+    items: [
+      { icon: 'house.fill', title: 'All five tabs, always', body: 'The tab bar no longer shrinks away while you scroll. Home, Quran, Ask, Prayer and More stay visible, exactly where you expect them.' },
+    ],
+  },
+  {
     version: '2.11.0',
     title: "What's New",
     intro: 'One clean player bar. Search that tries harder.',
