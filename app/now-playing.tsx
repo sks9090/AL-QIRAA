@@ -219,7 +219,8 @@ export default function NowPlaying() {
   const queuePosition = item ? ayahsBefore + (ayah - itemFrom(item)) + 1 : 0;
 
   const playerRef = useRef<AudioPlayer | null>(null);
-  const prefetchRef = useRef<{ key: string; player: AudioPlayer } | null>(null);
+  // Gapless pool: next three ayahs buffering ahead, keyed by position.
+  const prefetchRef = useRef<Map<string, AudioPlayer>>(new Map());
   const finishedPlayerRef = useRef<AudioPlayer | null>(null);
   const watchdogRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const stateRef = useRef({ itemIndex, ayah, repeat, queue, reciterId: reciter.id });
@@ -236,8 +237,8 @@ export default function NowPlaying() {
     } catch { /* already gone */ }
     playerRef.current?.remove();
     playerRef.current = null;
-    prefetchRef.current?.player.remove();
-    prefetchRef.current = null;
+    prefetchRef.current.forEach(pl => { try { pl.remove(); } catch { /* noop */ } });
+    prefetchRef.current.clear();
     setPlaying(false);
     setBuffering(false);
   }, []);
@@ -267,13 +268,14 @@ export default function NowPlaying() {
     const uri = audioUrl(reciterId, globalAyah(target.surah, clampedAyah));
 
     let player: AudioPlayer;
-    if (prefetchRef.current?.key === key) {
-      player = prefetchRef.current.player;
-      prefetchRef.current = null;
+    const pooled = prefetchRef.current.get(key);
+    if (pooled) {
+      player = pooled;
+      prefetchRef.current.delete(key);
     } else {
-      prefetchRef.current?.player.remove();
-      prefetchRef.current = null;
-      player = createAudioPlayer({ uri });
+      prefetchRef.current.forEach(pl => { try { pl.remove(); } catch { /* noop */ } });
+      prefetchRef.current.clear();
+      player = createAudioPlayer({ uri }, { updateInterval: 100 });
     }
     killPlayer(playerRef.current);
     playerRef.current = player;
@@ -303,18 +305,29 @@ export default function NowPlaying() {
       }
     } catch { /* lock screen is a real-build surface; playback continues */ }
 
-    // Warm the next ayah so the queue flows without a network gap.
-    const upcoming = nextPosition(i, clampedAyah, stateRef.current.repeat);
-    if (upcoming && !(upcoming.i === i && upcoming.a === clampedAyah)) {
-      const nextItem = q[upcoming.i];
-      try {
-        prefetchRef.current = {
-          key: `${upcoming.i}:${upcoming.a}:${reciterId}`,
-          player: createAudioPlayer({
-            uri: audioUrl(reciterId, globalAyah(nextItem.surah, upcoming.a)),
-          }),
-        };
-      } catch { prefetchRef.current = null; }
+    // Preload the next three ayahs so the queue flows gaplessly.
+    {
+      const upcomingKeys: string[] = [];
+      let cursor: { i: number; a: number } | null = { i, a: clampedAyah };
+      for (let k = 0; k < 3 && cursor; k++) {
+        cursor = nextPosition(cursor.i, cursor.a, stateRef.current.repeat);
+        if (!cursor || (cursor.i === i && cursor.a === clampedAyah)) break;
+        const cKey = `${cursor.i}:${cursor.a}:${reciterId}`;
+        upcomingKeys.push(cKey);
+        if (prefetchRef.current.has(cKey)) continue;
+        const cItem = q[cursor.i];
+        try {
+          prefetchRef.current.set(cKey, createAudioPlayer(
+            { uri: audioUrl(reciterId, globalAyah(cItem.surah, cursor.a)) },
+            { updateInterval: 100 }));
+        } catch { /* loads on demand instead */ }
+      }
+      for (const [k2, pl] of [...prefetchRef.current]) {
+        if (!upcomingKeys.includes(k2)) {
+          try { pl.remove(); } catch { /* noop */ }
+          prefetchRef.current.delete(k2);
+        }
+      }
     }
 
     player.addListener('playbackStatusUpdate', (status: any) => {
@@ -329,7 +342,13 @@ export default function NowPlaying() {
         });
         if (status.duration > 0) durationsRef.current.push(status.duration);
       }
-      if (!status.didJustFinish || finishedPlayerRef.current === player) return;
+      // Gapless swap ~0.25s before the file ends (trailing silence),
+      // when a next ayah exists — continuous recitation, no breath gap.
+      const earlySwap = !status.didJustFinish && status.isLoaded
+        && status.duration > 1.5
+        && (status.currentTime ?? 0) >= status.duration - 0.25
+        && !!nextPosition(i, clampedAyah, stateRef.current.repeat);
+      if ((!status.didJustFinish && !earlySwap) || finishedPlayerRef.current === player) return;
       finishedPlayerRef.current = player;
       // Listened to completion counts, once per day per ayah — the
       // same honest measure the reader uses.
@@ -370,7 +389,8 @@ export default function NowPlaying() {
     if (watchdogRef.current) clearTimeout(watchdogRef.current);
     try { playerRef.current?.pause(); } catch { /* noop */ }
     playerRef.current?.remove();
-    prefetchRef.current?.player.remove();
+    prefetchRef.current.forEach(pl => { try { pl.remove(); } catch { /* noop */ } });
+    prefetchRef.current.clear();
   }, []);
 
   const togglePlay = useCallback(() => {

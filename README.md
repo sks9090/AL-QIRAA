@@ -47,7 +47,7 @@ devices — never as a gate.
 | --- | --- |
 | 📖 **The Noble Quran** | All 114 surahs in Uthmani script, browse by surah or juz, **30 translations**, word-by-word meanings with transliteration, and **9 tafsirs**. |
 | 🎨 **Tajweed Colours** | Rule-based colouring (ghunnah, qalqalah, madd and more) with a legend, in ayah view and mushaf mode. |
-| 💬 **Ask ALQIRAA** | Ask a question, get answers composed only from the Quran, tafsir, hadith and duas — every answer with its sources. No guessing, no paid AI, free forever. |
+| 💬 **Ask ALQIRAA** | Ask has its own tab: pick a topic — Duas, Salah, Fasting, Family, Hardship and more — or ask anything, and get answers composed only from the Quran, tafsir, hadith and duas, every answer with its sources. Recent questions stay on your phone. No guessing, no paid AI, free forever. |
 | 🎧 **Made For You Mixes** | Sleep, For Study, Morning, Night Prayer and more — curated recitation mixes with an immersive full-screen player. |
 | ▶️ **Continuous Player** | Whole surah as one track: scrub to any second, mini-player above the tab bar while you browse, previous/next surah. |
 | 🌙 **Ramadan Mode** | Countdown, suhoor/iftar times, taraweeh tracker and khatmah pace. |

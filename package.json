@@ -49,5 +49,5 @@
     "check:routes": "node scripts/check-routes.mjs",
     "check:icons": "node scripts/check-icons.mjs"
   },
-  "version": "2.1.0"
+  "version": "2.1.1"
 }

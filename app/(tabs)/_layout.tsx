@@ -3,7 +3,7 @@ import { NativeTabs } from 'expo-router/native-tabs';
 import { useStore } from '../../src/store';
 
 /**
- * The five tab screens. Everything else (profile, auth, surah reader,
+ * The six tab screens. Everything else (profile, auth, surah reader,
  * downloads, ...) lives OUTSIDE this group, as a pushed screen on the
  * root Stack in app/_layout.tsx.
  *
@@ -36,6 +36,10 @@ export default function TabsLayout() {
       <NativeTabs.Trigger name="quran">
         <NativeTabs.Trigger.Icon sf={{ default: 'book', selected: 'book.fill' }} md="menu_book" />
         <NativeTabs.Trigger.Label>Quran</NativeTabs.Trigger.Label>
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="ask">
+        <NativeTabs.Trigger.Icon sf={{ default: 'text.bubble', selected: 'text.bubble.fill' }} md="chat_bubble" />
+        <NativeTabs.Trigger.Label>Ask</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="prayer">
         <NativeTabs.Trigger.Icon sf={{ default: 'clock', selected: 'clock.fill' }} md="schedule" />

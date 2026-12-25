@@ -47,6 +47,38 @@ export const SUGGESTED_QUESTIONS = [
   'What should I say when I wake up?',
 ];
 
+
+export type AskTopic = { id: string; label: string; icon: string; questions: string[] };
+
+/** Topic shelves on the Ask tab — specific, answerable questions. */
+export const ASK_TOPICS: AskTopic[] = [
+  { id: 'duas', label: 'Duas', icon: 'hands.sparkles.fill', questions: [
+    'What should I say before sleeping?', 'Dua for wearing new clothes',
+    'Dua for my parents', 'What should I say when I wake up?',
+    'Dua before eating', 'Dua when leaving the home'] },
+  { id: 'salah', label: 'Salah', icon: 'clock.fill', questions: [
+    'What does the Quran say about prayer?', 'Verses about establishing prayer',
+    'What is said about prayer at its appointed times?', 'Dua after prayer'] },
+  { id: 'fasting', label: 'Fasting', icon: 'moon.stars.fill', questions: [
+    'What does the Quran say about fasting?', 'Verses about Ramadan',
+    'What is said about Laylatul Qadr?', 'Dua when breaking the fast'] },
+  { id: 'family', label: 'Family', icon: 'person.2.fill', questions: [
+    'Dua for my parents', 'What does the Quran say about parents?',
+    'Verses about children', 'What is said about kindness to mother and father?'] },
+  { id: 'hardship', label: 'Hardship', icon: 'heart.fill', questions: [
+    'Dua for anxiety and grief', 'What does the Quran say about patience?',
+    'Verses about hardship and ease', 'Dua in times of distress'] },
+  { id: 'gratitude', label: 'Gratitude', icon: 'sparkles', questions: [
+    'Verses about gratitude', 'What is said about thanking Allah?',
+    'Dua of gratitude in the morning'] },
+  { id: 'forgiveness', label: 'Forgiveness', icon: 'arrow.uturn.backward.circle.fill', questions: [
+    'Verses about forgiveness', 'Dua for forgiveness',
+    'What does the Quran say about repentance?'] },
+  { id: 'knowledge', label: 'Knowledge', icon: 'book.pages.fill', questions: [
+    'Verses about knowledge', 'Dua for knowledge',
+    'What is said about intentions?'] },
+];
+
 const STOP = new Set(('a an the and or of to in on for with is are was were be been am do does did '
   + 'what when where who whom why how which can could should would i me my we our you your he she '
   + 'they them it its this that these those there here about into from at by as if then than so '
@@ -89,6 +121,18 @@ const SYNONYMS: Record<string, string[]> = {
   friday: ['friday', 'jumuah'], ramadan: ['ramadan', 'fasting'],
   laylatul: ['laylatul', 'qadr', 'decree'], qadr: ['qadr', 'decree'],
   istighfar: ['forgiveness', 'astaghfirullah'], salawat: ['blessings', 'prophet'],
+  wudu: ['ablution', 'wash'], ablution: ['ablution'],
+  hardship: ['hardship', 'distress', 'trial', 'ease'], trial: ['trial', 'hardship'],
+  ease: ['ease', 'relief'], distress: ['distress', 'grief'],
+  repentance: ['repent', 'repentance', 'forgive'], repent: ['repent', 'forgive'],
+  appointed: ['appointed', 'times'], establishing: ['establish', 'prayer'],
+  kindness: ['kindness', 'kind', 'goodness'], breaking: ['breaking', 'fast'],
+  iftar: ['breaking', 'fast'], suhoor: ['dawn', 'fast'], taraweeh: ['night', 'prayer'],
+  zakat: ['charity', 'zakat', 'give'], hajj: ['pilgrimage', 'hajj'],
+  envy: ['envy'], jealousy: ['envy'], backbiting: ['backbiting', 'slander'],
+  honesty: ['truthful', 'truth'], truth: ['truth', 'truthful'],
+  provision: ['provision', 'sustenance'], success: ['success', 'prosper'],
+  guidance: ['guidance', 'guide', 'straight'], astray: ['astray', 'guidance'],
 };
 
 function keywords(question: string): string[] {
@@ -104,7 +148,23 @@ function keywords(question: string): string[] {
 
 const hits = (text: string, words: string[]) => {
   const t = ` ${text.toLowerCase()} `;
-  return words.reduce((n, w) => n + (t.includes(w) ? 1 : 0), 0);
+  // Whole-word hits count fully; a stem inside a longer word
+  // (patient -> patiently) counts half, so ranking favours the
+  // passage that actually uses the topic word.
+  return words.reduce((n, w) => {
+    if (new RegExp(`[^a-z]${w}[^a-z]`).test(t)) return n + 1;
+    return n + (t.includes(w) ? 0.5 : 0);
+  }, 0);
+};
+
+/** Bonus when several topic words appear together, in order. */
+const phraseBonus = (text: string, words: string[]) => {
+  const t = text.toLowerCase();
+  let bonus = 0;
+  for (let i = 0; i + 1 < words.length; i++) {
+    if (t.includes(`${words[i]} ${words[i + 1]}`)) bonus += 2;
+  }
+  return bonus;
 };
 
 /* ---------------- Adhkar & duas (on-device, always offline) ------- */
@@ -118,7 +178,7 @@ function searchAdhkar(question: string, words: string[]): AskSource[] {
       let score = 0;
       score += hits(item.title, words) * 4;
       score += hits(`${cat.title} ${cat.subtitle}`, words) * 3;
-      score += hits(item.translation, words) * 2;
+      score += hits(item.translation, words) * 2 + phraseBonus(item.translation, words);
       score += hits(item.transliteration, words);
       if (words.some(w => cat.id.includes(w))) score += 5;
       if (q.includes('sleep') && cat.id === 'sleep') score += 6;
@@ -183,7 +243,7 @@ async function searchQuranSources(
       const { matches } = await searchQuran(query, translation);
       for (const m of matches.slice(0, 60)) {
         const key = `${m.surahNumber}:${m.numberInSurah}`;
-        const score = 6 + hits(m.text, words) * 2 - Math.min(3, m.text.length / 220);
+        const score = 6 + hits(m.text, words) * 2 + phraseBonus(m.text, words) - Math.min(3, m.text.length / 220);
         const existing = byRef.get(key);
         if (existing) { existing.score += 3; continue; }
         byRef.set(key, {
@@ -240,7 +300,7 @@ async function searchHadithSources(words: string[]): Promise<{ sources: AskSourc
     try {
       const list = await fetchHadithSection(job.collection, job.section);
       for (const h of list) {
-        const score = hits(h.text, words) * 2;
+        const score = hits(h.text, words) * 2 + phraseBonus(h.text, words);
         if (score < 4) continue;
         scored.push({
           kind: 'hadith',
@@ -264,10 +324,16 @@ async function searchHadithSources(words: string[]): Promise<{ sources: AskSourc
 /* ---------------- Compose ----------------------------------------- */
 
 const FOLLOW_UPS: [RegExp, string[]][] = [
-  [/sleep|night/i, ['What should I say when I wake up?', 'Verses about gratitude']],
-  [/anxiety|grief|sad|worry/i, ['What does the Quran say about patience?', 'Dua for my parents']],
-  [/patience|patient/i, ['Dua for anxiety and grief', 'Verses about gratitude']],
-  [/cloth/i, ['What should I say before sleeping?', 'Dua for my parents']],
+  [/sleep|night/i, ['What should I say when I wake up?', 'Verses about gratitude', 'Dua for anxiety and grief']],
+  [/anxiety|grief|sad|worry|hardship|distress/i, ['What does the Quran say about patience?', 'Dua for my parents', 'Verses about hardship and ease']],
+  [/patience|patient/i, ['Dua for anxiety and grief', 'Verses about gratitude', 'Verses about forgiveness']],
+  [/cloth/i, ['What should I say before sleeping?', 'Dua before eating', 'Dua for my parents']],
+  [/prayer|salah/i, ['Verses about establishing prayer', 'Dua after prayer', 'What is said about intentions?']],
+  [/fast|ramadan/i, ['What is said about Laylatul Qadr?', 'Dua when breaking the fast', 'Verses about gratitude']],
+  [/parent|mother|father|family|children/i, ['Verses about children', 'What does the Quran say about parents?', 'Dua for my parents']],
+  [/forgiv|repent/i, ['Dua for forgiveness', 'Verses about mercy', 'What does the Quran say about repentance?']],
+  [/gratitude|grateful|thank/i, ['Dua of gratitude in the morning', 'Verses about patience', 'What should I say when I wake up?']],
+  [/knowledge|intention/i, ['Dua for knowledge', 'Verses about knowledge', 'What is said about intentions?']],
 ];
 
 export async function askAlqiraa(
@@ -284,9 +350,21 @@ export async function askAlqiraa(
   const wantsDua = /\b(dua|say|recite|before|when|wearing|sleep|wake|eat|travel|enter|leave)\b/i.test(q);
   const ruling = /\b(haram|halal|permissible|allowed|forbidden|sin|fatwa|ruling)\b/i.test(q);
 
-  let sources: AskSource[] = wantsDua
-    ? [...duas, ...quran.sources.slice(0, 2), ...hadith.sources.slice(0, 1)]
+  const pool = wantsDua
+    ? [...duas.map(d => ({ ...d, score: d.score + 6 })),
+       ...quran.sources.slice(0, 2), ...hadith.sources.slice(0, 1)]
     : [...quran.sources, ...hadith.sources, ...duas.slice(0, 1)];
+  // One copy of each passage, best first.
+  const seenSrc = new Set<string>();
+  let sources: AskSource[] = pool
+    .sort((a, b) => b.score - a.score)
+    .filter(src => {
+      const key = `${src.kind}:${src.citation}`;
+      if (seenSrc.has(key)) return false;
+      seenSrc.add(key);
+      return true;
+    })
+    .slice(0, 5);
 
   // Tafsir for the leading verse, when we have one.
   const lead = sources.find(s => s.kind === 'quran');
@@ -307,8 +385,9 @@ export async function askAlqiraa(
     } catch { /* tafsir is a bonus, never a blocker */ }
   }
 
-  const followUps = FOLLOW_UPS.find(([re]) => re.test(q))?.[1]
-    ?? ['What should I say before sleeping?', 'What does the Quran say about patience?'];
+  const followUps = (FOLLOW_UPS.find(([re]) => re.test(q))?.[1]
+    ?? ['What should I say before sleeping?', 'What does the Quran say about patience?', 'Verses about gratitude'])
+    .filter(f => f.toLowerCase() !== q.toLowerCase()).slice(0, 3);
 
   if (sources.length === 0) {
     return {

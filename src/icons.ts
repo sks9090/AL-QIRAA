@@ -96,6 +96,7 @@ export const ANDROID_SYMBOL: Record<string, AndroidSymbol> = {
 
   // Account / privacy
   'person.fill': 'person',
+  'person.2.fill': 'people',
   'person.crop.circle': 'account_circle',
   'person.crop.circle.fill': 'account_circle',
   'person.crop.circle.badge.plus': 'person_add',
@@ -149,6 +150,7 @@ export const ANDROID_SYMBOL: Record<string, AndroidSymbol> = {
   'cross.case.fill': 'medical_services',
   'leaf.fill': 'eco',
   'sparkles': 'auto_awesome',
+  'text.bubble': 'chat_bubble',
   'text.bubble.fill': 'chat_bubble',
   'arrow.up.circle.fill': 'arrow_circle_up',
   'questionmark.circle.fill': 'help',

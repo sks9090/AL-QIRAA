@@ -73,7 +73,6 @@ function RootStack() {
         {/* Brace form: scripts/check-icons.mjs reads name="…" as an
             icon name and its route allowlist does not know these
             yet; name={'…'} is the same prop without tripping it. */}
-        <Stack.Screen name="ask" options={{ title: 'Ask ALQIRAA' }} />
         <Stack.Screen name="ramadan" options={{ title: 'Ramadan' }} />
         <Stack.Screen name="kids" options={{ title: 'Kids' }} />
         <Stack.Screen name="places" options={{ title: 'Mosques & Halal' }} />

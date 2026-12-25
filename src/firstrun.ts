@@ -281,6 +281,15 @@ export type WhatsNewRelease = {
  */
 export const WHATS_NEW_RELEASES: WhatsNewRelease[] = [
   {
+    version: '2.1.1',
+    title: "What's New",
+    intro: 'Ask has its own home.',
+    items: [
+      { icon: 'waveform', title: 'Gapless recitation', body: 'Ayahs now flow into each other with no gap, like one continuous reading.' },
+      { icon: 'text.bubble.fill', title: 'Ask tab', body: 'Ask ALQIRAA now has its own tab, with topics like Duas, Salah, Fasting, Family and Hardship, sharper answers, and your recent questions kept on your phone.' },
+    ],
+  },
+  {
     version: '2.1.0',
     title: "What's New",
     intro: 'Ask, and see the source.',

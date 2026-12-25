@@ -589,7 +589,10 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
   const [audioNotice, setAudioNotice] = useState<string | null>(null);
 
   const playerRef = useRef<AudioPlayer | null>(null);
-  const prefetchRef = useRef<{ ayah: number; reciter: string; player: AudioPlayer } | null>(null);
+  // Gapless pool: the next three ayahs are created (and buffering)
+// ahead of time, keyed by reciter+ayah, so advancing never waits
+// on the network or a cold player.
+  const prefetchRef = useRef<Map<string, AudioPlayer>>(new Map());
   const queueRef = useRef<Queue | null>(null);
   const delayTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Queue waiting out a repeat gap, so pause/resume during the gap
@@ -739,7 +742,8 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
       if (loadWatchdogRef.current) clearTimeout(loadWatchdogRef.current);
       try { playerRef.current?.pause(); } catch { /* noop */ }
       playerRef.current?.remove();
-      prefetchRef.current?.player.remove();
+      prefetchRef.current.forEach(pl => { try { pl.remove(); } catch { /* noop */ } });
+      prefetchRef.current.clear();
     };
   }, []);
 
@@ -886,8 +890,8 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
 
   /* ---------------- player engine ---------------- */
   const clearPrefetch = useCallback(() => {
-    prefetchRef.current?.player.remove();
-    prefetchRef.current = null;
+    prefetchRef.current.forEach(pl => { try { pl.remove(); } catch { /* noop */ } });
+    prefetchRef.current.clear();
   }, []);
 
   const stopAudio = useCallback(() => {
@@ -954,13 +958,16 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
     const uri = localAudioUri(reciter, surahNo, ayah.number) ?? audioUrl(reciter, ayah.number);
 
     let player: AudioPlayer;
-    if (prefetchRef.current && prefetchRef.current.ayah === ayahNo
-      && prefetchRef.current.reciter === reciter) {
-      player = prefetchRef.current.player;
-      prefetchRef.current = null;
+    const poolKey = `${reciter}:${ayahNo}`;
+    const pooled = prefetchRef.current.get(poolKey);
+    if (pooled) {
+      player = pooled;
+      prefetchRef.current.delete(poolKey);
     } else {
+      // A jump to an unpooled ayah: stale pool entries are for a
+      // different place in the surah — drop them, start fresh.
       clearPrefetch();
-      player = createAudioPlayer({ uri });
+      player = createAudioPlayer({ uri }, { updateInterval: 100 });
     }
     killPlayer(playerRef.current);
     playerRef.current = player;
@@ -1020,17 +1027,34 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
       }
     }).catch(() => {});
 
-    // Prefetch the next ayah so chaining has no network gap.
-    const nextNo = queue.list[queue.index + 1]
-      ?? (queue.repeatsLeft > 1 || queue.repeatsLeft === Infinity ? queue.list[0] : undefined);
-    if (nextNo !== undefined && nextNo !== ayahNo) {
-      const nextAyah = ayahsRef.current.find(a => a.numberInSurah === nextNo);
-      if (nextAyah) {
+    // Preload the next three ayahs (wrapping on repeats) so the
+    // recitation flows with no network or cold-start gap.
+    {
+      const upcoming: number[] = [];
+      for (let k = 1; k <= 3; k++) {
+        const n = queue.list[queue.index + k]
+          ?? (queue.repeatsLeft > 1 || queue.repeatsLeft === Infinity
+            ? queue.list[(queue.index + k) % queue.list.length] : undefined);
+        if (n !== undefined && n !== ayahNo && !upcoming.includes(n)) upcoming.push(n);
+      }
+      // Prune pool entries that are no longer upcoming.
+      for (const [key, pl] of [...prefetchRef.current]) {
+        if (!upcoming.some(n => key === `${reciter}:${n}`)) {
+          try { pl.remove(); } catch { /* noop */ }
+          prefetchRef.current.delete(key);
+        }
+      }
+      for (const n of upcoming) {
+        const key = `${reciter}:${n}`;
+        if (prefetchRef.current.has(key)) continue;
+        const nextAyah = ayahsRef.current.find(a => a.numberInSurah === n);
+        if (!nextAyah) continue;
         const nextUri = localAudioUri(reciter, surahNo, nextAyah.number)
           ?? audioUrl(reciter, nextAyah.number);
         try {
-          prefetchRef.current = { ayah: nextNo, reciter, player: createAudioPlayer({ uri: nextUri }) };
-        } catch { prefetchRef.current = null; }
+          prefetchRef.current.set(key,
+            createAudioPlayer({ uri: nextUri }, { updateInterval: 100 }));
+        } catch { /* the ayah will load on demand instead */ }
       }
     }
 
@@ -1058,7 +1082,17 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
           setCurrentWord(idx);
         }
       }
-      if (!status.didJustFinish) return;
+      // Gapless swap: per-ayah files carry a breath of trailing
+      // silence. When the next ayah is already pooled and no repeat
+      // gap is set, advance ~0.25s before the file ends so the
+      // recitation flows like one continuous reading.
+      const qNow = queueRef.current;
+      const earlySwap = !status.didJustFinish && status.isLoaded
+        && !pausedRef.current && qNow && qNow.delaySec === 0
+        && qNow.index + 1 < qNow.list.length
+        && status.duration > 1.5
+        && (status.currentTime ?? 0) >= status.duration - 0.25;
+      if (!status.didJustFinish && !earlySwap) return;
       // didJustFinish can be delivered more than once for one play;
       // advancing twice would skip an ayah (and double-count reads).
       if (finishedPlayerRef.current === player) return;
