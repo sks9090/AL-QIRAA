@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="./assets/logo.svg" alt="ALQIRAA logo" width="160" />
+
 # ALQIRAA
 
 ### القراءة · *“The Reading”*
