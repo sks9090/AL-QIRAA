@@ -2,7 +2,7 @@
 
 <img src="./assets/logo.svg" alt="ALQIRAA logo" width="160" />
 
-# ALQIRAA
+# AL-QIRAA
 
 ### القراءة · *“The Reading”*
 
