@@ -102,15 +102,21 @@ export default function PlaylistDetail() {
   const reciter = playlist?.reciterId
     ? findReciter(playlist.reciterId) : findReciter(settings.reciter);
 
-  const shownSurahs = useMemo(() => (query.trim()
-    ? fuzzyRank(query, BUNDLED_SURAHS,
-      s => [s.englishName, s.englishNameTranslation, s.name, String(s.number)])
-      .map(h => h.item)
-    : BUNDLED_SURAHS), [query]);
-  const shownReciters = useMemo(() => (reciterQuery.trim()
-    ? fuzzyRank(reciterQuery, RECITERS, r => [r.label, r.arabic, r.style ?? ''])
-      .map(h => h.item)
-    : RECITERS), [reciterQuery]);
+  // Modal lists (114 surahs / every reciter) are only computed and
+  // rendered while their modal is open — a closed Modal still
+  // evaluates its children, so ungated lists taxed every render of
+  // this screen, including each keystroke in the title field.
+  const shownSurahs = useMemo(() => (!addOpen ? []
+    : query.trim()
+      ? fuzzyRank(query, BUNDLED_SURAHS,
+        s => [s.englishName, s.englishNameTranslation, s.name, String(s.number)])
+        .map(h => h.item)
+      : BUNDLED_SURAHS), [addOpen, query]);
+  const shownReciters = useMemo(() => (!reciterOpen ? []
+    : reciterQuery.trim()
+      ? fuzzyRank(reciterQuery, RECITERS, r => [r.label, r.arabic, r.style ?? ''])
+        .map(h => h.item)
+      : RECITERS), [reciterOpen, reciterQuery]);
 
   if (!playlist) {
     return (
@@ -461,6 +467,7 @@ setEditing(!editing);
 
       <Modal visible={addOpen} animationType="slide" presentationStyle="pageSheet"
         onRequestClose={() => setAddOpen(false)}>
+        {addOpen && (
         <View style={[s.modal, { backgroundColor: colors.bg, paddingTop: insets.top + space.md }]}>
           <View style={s.modalHead}>
             <Text accessibilityRole="header" maxFontSizeMultiplier={1.35}
@@ -499,10 +506,12 @@ setEditing(!editing);
             )}
           </ScrollView>
         </View>
+        )}
       </Modal>
 
       <Modal visible={reciterOpen} animationType="slide" presentationStyle="pageSheet"
         onRequestClose={() => setReciterOpen(false)}>
+        {reciterOpen && (
         <View style={[s.modal, { backgroundColor: colors.bg, paddingTop: insets.top + space.md }]}>
           <View style={s.modalHead}>
             <Text accessibilityRole="header" maxFontSizeMultiplier={1.35}
@@ -559,6 +568,7 @@ setEditing(!editing);
             </Group>
           </ScrollView>
         </View>
+        )}
       </Modal>
     </KeyboardAvoidingView>
   );

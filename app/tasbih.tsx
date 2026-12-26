@@ -72,7 +72,12 @@ export default function Tasbih() {
   const loadedRef = useRef(false);
   const writeChainRef = useRef<Promise<void>>(Promise.resolve());
   const queuedRef = useRef<TasbihState | null>(null);
+  const writeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const flushWrites = useCallback(() => {
+    if (writeTimerRef.current) {
+      clearTimeout(writeTimerRef.current);
+      writeTimerRef.current = null;
+    }
     const snapshot = queuedRef.current;
     if (!snapshot) return;
     queuedRef.current = null;
@@ -80,10 +85,14 @@ export default function Tasbih() {
       AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot)).catch(() => {}));
   }, []);
   const apply = useCallback((next: TasbihState) => {
+    // Paint first; persist is debounced so rapid counting never
+    // serialises a storage write per tap on the JS thread. The
+    // unmount cleanup below flushes whatever is still queued.
     stateRef.current = next;
     setState(next);
     queuedRef.current = next;
-    flushWrites();
+    if (writeTimerRef.current) clearTimeout(writeTimerRef.current);
+    writeTimerRef.current = setTimeout(flushWrites, 300);
   }, [flushWrites]);
 
   useEffect(() => {
@@ -160,6 +169,41 @@ export default function Tasbih() {
     });
   };
 
+  // Count + haptic on press-IN, not release: the number changes the
+  // moment the finger lands. countedPressRef guards the release —
+  // onPress fires after onPressOut for the same touch and must not
+  // count a second time. It is cleared by that onPress, or by the
+  // deferred clear in onPressOut when the touch was cancelled
+  // (dragged off / scroll took over) and no onPress follows.
+  // Accessibility activation fires onPress with no press-in, so
+  // onPress still counts when the guard is not set.
+  const countedPressRef = useRef(false);
+  const countNow = () => {
+    if (!loadedRef.current) return;
+    const cur = stateRef.current;
+    const curCount = cur.counts[cur.phrase] ?? 0;
+    haptic(curCount < cur.target && curCount + 1 >= cur.target ? 'success' : 'light');
+    tap();
+  };
+  const onCountPressIn = () => {
+    if (countedPressRef.current) return;
+    countedPressRef.current = true;
+    countNow();
+  };
+  const onCountPress = () => {
+    if (countedPressRef.current) {
+      countedPressRef.current = false;
+      return;
+    }
+    countNow();
+  };
+  const onCountPressOut = () => {
+    // Runs before onPress for a completed tap, so defer: onPress
+    // consumes the guard first; only a cancelled touch leaves it
+    // set for this clear. 0ms still lands before any next touch.
+    setTimeout(() => { countedPressRef.current = false; }, 0);
+  };
+
   const confirmReset = () => {
     if (total === 0) return;
     Alert.alert('Reset counter?', 'Counts, rounds and total for every phrase will go back to zero.', [
@@ -190,19 +234,20 @@ export default function Tasbih() {
               strokeDasharray={circumference}
               strokeDashoffset={circumference * (1 - Math.min(1, pct))} />
           </Svg>
-          <Pressable onPress={() => { haptic(!complete && count + 1 >= target ? 'success' : 'light'); tap(); }}
+          <Pressable onPressIn={onCountPressIn} onPress={onCountPress} onPressOut={onCountPressOut}
             accessibilityRole="button"
             accessibilityLabel={`Count ${PHRASES[phrase].label}`}
             accessibilityValue={{ min: 0, max: target, now: Math.min(count, target),
               text: complete ? `Round complete, ${count} of ${target}` : `${count} of ${target}` }}
             accessibilityHint={complete ? 'Double tap to start the next round' : 'Double tap to count one'}
-            style={({ pressed }) => [s.circle, {
+            // Static style, no pressed-state function: press state
+            // re-rendered the whole subtree per touch and any
+            // fade/scale resampled the digits. Feedback is the
+            // instant count + haptic; numbers stay pixel-sharp.
+            style={[s.circle, {
               width: size - stroke * 2 - 8, height: size - stroke * 2 - 8,
               borderRadius: radius.pill,
-              // Background-only press feedback: fading the whole
-              // circle ghosted the count digits on every tap.
-              backgroundColor: pressed ? colors.primarySoft
-                : complete ? colors.primarySoft : colors.surface,
+              backgroundColor: complete ? colors.primarySoft : colors.surface,
               borderColor: complete ? colors.primary : colors.border,
             }]}>
             <Text accessibilityLanguage="ar" maxFontSizeMultiplier={1.2} numberOfLines={1}

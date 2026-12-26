@@ -12,6 +12,7 @@ import {
   deleteAllAudio, deleteAllText, deleteSurahAudio, deleteSurahText, downloadAllText,
   downloadSurahAudio, downloadSurahText, EST_TEXT_ALL_BYTES, estAudioBytes,
   formatBytes, isExpensiveConnection, listAudioDownloads, listTextDownloads, storageTotals,
+  type AudioSurahState, type StorageTotals,
 } from '../src/downloads';
 import {
   deleteCollection, deleteNote, exportLibraryJSON, highlightTint, importLibraryJSON,
@@ -163,9 +164,50 @@ export default function Downloads() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const totals = useMemo(() => storageTotals(), [refresh]);
-  const textMap = useMemo(() => listTextDownloads(translation), [translation, refresh]);
-  const audioMap = useMemo(() => listAudioDownloads(reciter), [reciter, refresh]);
+  // Filesystem scans (every translation/reciter directory, then
+  // every ayah file) used to run synchronously in render, blocking
+  // first paint. Paint the screen with empty totals first, then
+  // scan after first paint and fill the numbers in with a
+  // single state update. Chip changes / post-job refresh rescan
+  // the same deferred way, keeping the previous numbers on screen
+  // until the new scan lands.
+  const [fsScan, setFsScan] = useState<{
+    scanned: boolean;
+    totals: StorageTotals;
+    textMap: Map<number, number>;
+    audioMap: Map<number, AudioSurahState>;
+  }>(() => ({
+    scanned: false,
+    totals: {
+      textBytes: 0, textSurahs: 0, audioBytes: 0, audioSurahs: 0,
+      totalBytes: 0, freeBytes: null,
+    },
+    textMap: new Map(), audioMap: new Map(),
+  }));
+  useEffect(() => {
+    // Double rAF: the first frame paints, the second guarantees the
+    // scan starts after that paint is on screen (InteractionManager
+    // was removed from react-native core).
+    let cancelled = false;
+    let inner = 0;
+    const outer = requestAnimationFrame(() => {
+      inner = requestAnimationFrame(() => {
+        if (cancelled) return;
+        setFsScan({
+          scanned: true,
+          totals: storageTotals(),
+          textMap: listTextDownloads(translation),
+          audioMap: listAudioDownloads(reciter),
+        });
+      });
+    });
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(outer);
+      cancelAnimationFrame(inner);
+    };
+  }, [translation, reciter, refresh]);
+  const { scanned, totals, textMap, audioMap } = fsScan;
   const totalAyahs = useMemo(() => surahs.reduce((a, s) => a + s.numberOfAyahs, 0) || 6236, [surahs]);
   const audioEstimate = estAudioBytes(reciter, totalAyahs);
 
@@ -538,10 +580,10 @@ export default function Downloads() {
               <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
                 <Text style={[styles.cardTitle, { color: colors.text }]}>On this device</Text>
                 <Text style={{ color: colors.muted, fontSize: 14, lineHeight: 21, marginTop: 4 }}>
-                  {formatBytes(totals.totalBytes)} total · text {formatBytes(totals.textBytes)}
+                  {!scanned ? 'Checking what is saved on this device…' : <>{formatBytes(totals.totalBytes)} total · text {formatBytes(totals.textBytes)}
                   {' '}({totals.textSurahs} surahs of text) · audio {formatBytes(totals.audioBytes)}
                   {' '}({totals.audioSurahs} surahs of audio)
-                  {totals.freeBytes !== null ? ` · ${formatBytes(totals.freeBytes)} free` : ''}
+                  {totals.freeBytes !== null ? ` · ${formatBytes(totals.freeBytes)} free` : ''}</>}
                 </Text>
                 <Text style={{ color: colors.muted, fontSize: 13, lineHeight: 19, marginTop: 6 }}>
                   Anything downloaded opens with no connection — plane, masjid

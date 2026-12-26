@@ -1,7 +1,7 @@
 import React, { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { Text } from '../../src/TText';
 import {
-  StyleSheet, View,
+  AppState, StyleSheet, View,
 } from 'react-native';
 import { translate } from '../../src/i18n';
 import { FlashList } from '@shopify/flash-list';
@@ -40,14 +40,34 @@ const DhikrCard = memo(function DhikrCard({ item, index, count, arabicSize, show
   onTap: (index: number, target: number) => void; onDecrement: (index: number) => void;
 }) {
   const complete = count >= item.count;
+  // Count + haptic on press-IN so the number changes as the finger
+  // lands, not on release. countedPressRef stops the following
+  // onPress (same touch) counting again; onPressOut's deferred
+  // clear covers a cancelled touch (scroll took over) where no
+  // onPress follows. Accessibility activation fires onPress with
+  // no press-in, so onPress still counts when the guard is unset.
+  const countedPressRef = useRef(false);
+  const countNow = () => {
+    haptic(complete ? 'light' : count + 1 >= item.count ? 'success' : 'light');
+    onTap(index, item.count);
+  };
   return (
     <PressScale
       accessibilityLabel={item.title}
       accessibilityValue={{ min: 0, max: item.count, now: Math.min(count, item.count),
         text: complete ? `Complete, ${count} of ${item.count}` : `${count} of ${item.count}` }}
       accessibilityHint={complete ? 'Complete' : 'Double tap to count one repetition'}
-      haptic={complete ? 'light' : count + 1 >= item.count ? 'success' : 'light'}
-      onPress={() => onTap(index, item.count)}
+      haptic={false}
+      onPressIn={() => {
+        if (countedPressRef.current) return;
+        countedPressRef.current = true;
+        countNow();
+      }}
+      onPress={() => {
+        if (countedPressRef.current) { countedPressRef.current = false; return; }
+        countNow();
+      }}
+      onPressOut={() => { setTimeout(() => { countedPressRef.current = false; }, 0); }}
       style={s.cardWrap}>
       <View style={[s.block, {
         backgroundColor: complete ? colors.primarySoft : colors.surface,
@@ -134,15 +154,25 @@ export default function AdhkarCategoryScreen() {
     return () => { alive = false; };
   }, []);
 
-  // Counts update in state instantly. Storage writes are serialised
-  // through a chain and only the latest snapshot is written, so
-  // rapid tapping neither queues a write per tap nor lets an older
-  // write land after a newer one. (The old 450ms debounce also lost
-  // the race with the Adhkar tab re-reading storage on focus, which
-  // showed stale badges after finishing a category.)
+  const countsRef = useRef(counts);
+  countsRef.current = counts;
+  const loadedRef = useRef(loaded);
+  loadedRef.current = loaded;
+
+  // Counts paint instantly (state + ref, synchronously). Storage
+  // writes are debounced 400ms — rapid tapping writes only the
+  // latest snapshot, serialised through a chain so an older write
+  // can never land after a newer one — and flushed on blur,
+  // unmount and backgrounding, so the Adhkar tab re-reading
+  // storage on focus never sees stale done-badges.
   const writeChainRef = useRef<Promise<void>>(Promise.resolve());
   const queuedRef = useRef<DayCounts | null>(null);
+  const writeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const flushWrites = useCallback(() => {
+    if (writeTimerRef.current) {
+      clearTimeout(writeTimerRef.current);
+      writeTimerRef.current = null;
+    }
     const snapshot = queuedRef.current;
     if (!snapshot) return;
     queuedRef.current = null;
@@ -152,13 +182,22 @@ export default function AdhkarCategoryScreen() {
         .catch(() => {}));
   }, []);
   const persist = useCallback((next: DayCounts) => {
+    // Ref first: two press-ins in one render batch must both count,
+    // not read the pre-render counts and collapse into one.
+    countsRef.current = next;
     setCounts(next);
     queuedRef.current = next;
-    flushWrites();
+    if (writeTimerRef.current) clearTimeout(writeTimerRef.current);
+    writeTimerRef.current = setTimeout(flushWrites, 400);
   }, [flushWrites]);
   useEffect(() => () => { flushWrites(); }, [flushWrites]);
-  // Leaving for the tab: make sure the write is on its way before
-  // the tab re-reads storage for its done-badges.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', state => {
+      if (state !== 'active') flushWrites();
+    });
+    return () => sub.remove();
+  }, [flushWrites]);
+  // Leaving for the tab: flush before it re-reads storage.
   useFocusEffect(useCallback(() => () => { flushWrites(); }, [flushWrites]));
 
   const doneIn = useCallback((cat: AdhkarCategory) =>
@@ -166,11 +205,6 @@ export default function AdhkarCategoryScreen() {
   [counts]);
 
   const category = ADHKAR_CATEGORIES.find(c => c.id === categoryId) ?? null;
-
-  const countsRef = useRef(counts);
-  countsRef.current = counts;
-  const loadedRef = useRef(loaded);
-  loadedRef.current = loaded;
   // Midnight rollover while the screen is open: yesterday's counts
   // must not be carried into (or re-stamped as) today.
   const rolloverIfNewDay = useCallback(() => {

@@ -69,13 +69,19 @@ const NameCell = memo(function NameCell({ item, showTransliteration, colors }: {
   );
 });
 
+/** Module-level cache: revisiting this screen in the same launch
+ *  seeds state synchronously, so warm visits render the grid (and
+ *  search) on the first frame with no skeleton. The mount load
+ *  still refreshes in the background. */
+let namesCache: Name99[] | null = null;
+
 export default function Names() {
   const colors = useColors();
   const { settings } = useSettings();
   const insets = useSafeAreaInsets();
-  const [names, setNames] = useState<Name99[]>([]);
+  const [names, setNames] = useState<Name99[]>(() => namesCache ?? []);
   const [query, setQuery] = useState('');
-  const [loaded, setLoaded] = useState(false);
+  const [loaded, setLoaded] = useState(() => namesCache !== null);
   const [error, setError] = useState<string | null>(null);
   const loadGenRef = useRef(0);
   const load = useCallback(() => {
@@ -84,7 +90,9 @@ export default function Names() {
     fetchNames()
       .then(n => {
         if (gen !== loadGenRef.current) return;
-        setNames(sanitiseNames(n));
+        const clean = sanitiseNames(n);
+        namesCache = clean;
+        setNames(clean);
         setLoaded(true);
       })
       .catch(() => {

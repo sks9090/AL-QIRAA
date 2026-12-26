@@ -16,18 +16,59 @@
 
 export type CivilDate = { year: number; month: number; day: number };
 
+/* Intl.DateTimeFormat construction is comparatively expensive and
+ * zonedParts() sits in hot paths (every prayer row, and repeatedly
+ * inside zonedWallToInstant's offset search), so formatters are
+ * cached per timezone. Both caches are bounded — timezone strings
+ * can come from saved/manual places, so they must not grow without
+ * limit; the oldest entry is evicted first. */
+const MAX_CACHED_ZONES = 32;
+const zonedFormatters = new Map<string, Intl.DateTimeFormat>();
+const validTimeZones = new Map<string, boolean>();
+
+function evictOldest<K, V>(cache: Map<K, V>) {
+  while (cache.size > MAX_CACHED_ZONES) {
+    const oldest = cache.keys().next().value;
+    if (oldest === undefined) break;
+    cache.delete(oldest);
+  }
+}
+
+function zonedFormatter(timeZone: string): Intl.DateTimeFormat {
+  let fmt = zonedFormatters.get(timeZone);
+  if (!fmt) {
+    fmt = new Intl.DateTimeFormat('en-GB', {
+      timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit',
+      hourCycle: 'h23', weekday: 'short',
+    });
+    zonedFormatters.set(timeZone, fmt);
+    evictOldest(zonedFormatters);
+  }
+  return fmt;
+}
+
 export function isValidTimeZone(tz: unknown): tz is string {
   if (typeof tz !== 'string' || !tz.trim()) return false;
+  const cached = validTimeZones.get(tz);
+  if (cached !== undefined) return cached;
+  let valid: boolean;
   try {
     Intl.DateTimeFormat('en-GB', { timeZone: tz });
-    return true;
+    valid = true;
   } catch {
-    return false;
+    valid = false;
   }
+  validTimeZones.set(tz, valid);
+  evictOldest(validTimeZones);
+  return valid;
 }
 
 export function deviceTimeZone(): string {
   try {
+    // Deliberately not cached: a formatter's zone is fixed at
+    // construction, and the phone's zone can change mid-session
+    // (flight, manual clock change) — this must stay current.
     return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
   } catch {
     return 'UTC';
@@ -48,11 +89,8 @@ const WEEKDAYS: Record<string, number> = {
 /** Calendar/clock fields of an instant as seen in `timeZone`. */
 export function zonedParts(date: Date, timeZone: string): ZonedParts {
   const tz = resolveTimeZone(timeZone);
-  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', {
-    timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit',
-    hour: '2-digit', minute: '2-digit', second: '2-digit',
-    hourCycle: 'h23', weekday: 'short',
-  }).formatToParts(date).map(p => [p.type, p.value]));
+  const parts = Object.fromEntries(zonedFormatter(tz)
+    .formatToParts(date).map(p => [p.type, p.value]));
   return {
     year: Number(parts.year), month: Number(parts.month), day: Number(parts.day),
     hour: Number(parts.hour) % 24, minute: Number(parts.minute),

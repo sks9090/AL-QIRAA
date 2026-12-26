@@ -225,6 +225,10 @@ function FirstLaunchAuth({ children }: { children: React.ReactNode }) {
   return (
     <>
       {children}
+      {/* Auth choice is lifted state, handed straight to onboarding:
+          it becomes ready the moment choose() runs (or a signed-in
+          user is known) — no AsyncStorage polling interval. */}
+      <OnboardingGate ready={!!choice || !!auth.user} />
       <Modal visible={show} animationType="none" presentationStyle="fullScreen" statusBarTranslucent navigationBarTranslucent
         // Android back is "continue without signing", never a trap:
         // the account is optional, so backing out of the splash is a
@@ -236,27 +240,12 @@ function FirstLaunchAuth({ children }: { children: React.ReactNode }) {
   );
 }
 
-function OnboardingGate() {
-  const auth = useAuth();
-  const [ready, setReady] = useState(false);
+function OnboardingGate({ ready }: { ready: boolean }) {
   const [needed, setNeeded] = useState<boolean | null>(null);
   useEffect(() => {
     AsyncStorage.getItem('alqiraa:onboarded')
       .then(v => setNeeded(!v)).catch(() => setNeeded(false));
   }, []);
-  useEffect(() => {
-    if (ready) return;
-    if (auth.user) { setReady(true); return; }
-    // Poll only until the auth choice lands, then stop for good —
-    // the old interval read AsyncStorage every 800ms forever.
-    let alive = true;
-    const check = () => AsyncStorage.getItem('alqiraa:authChoice')
-      .then(v => { if (alive && v) setReady(true); })
-      .catch(() => { if (alive) setReady(true); });
-    check();
-    const t = setInterval(check, 800);
-    return () => { alive = false; clearInterval(t); };
-  }, [auth.user, ready]);
   if (!needed) return null;
   return <Suspense fallback={null}><Onboarding enabled={ready} /></Suspense>;
 }
@@ -332,7 +321,12 @@ function WhatsNewChecker() {
 export default function RootLayout() {
   // Scheherazade New (OFL — see FONTS.md) for all Arabic/Quranic
   // text. UI text stays on the system font (SF/Roboto).
-  const [fontsLoaded, fontError] = useFonts({
+  // No font gate: render the UI immediately and let the Arabic
+  // face swap in when it lands. Holding a blank view until fonts
+  // loaded made every launch start with an empty screen; the
+  // fonts are local, so the swap is a frame or two after paint,
+  // and on error the fallback simply stays.
+  useFonts({
     [ARABIC_FONT]: require('../assets/fonts/ScheherazadeNew-Regular.ttf'),
     [ARABIC_FONT_BOLD]: require('../assets/fonts/ScheherazadeNew-Bold.ttf'),
   });
@@ -346,21 +340,6 @@ export default function RootLayout() {
   }, []);
 
   const scheme = useColorScheme();
-  const [fontWaited, setFontWaited] = useState(false);
-  useEffect(() => {
-    // A hung font load must never blank the app forever.
-    const t = setTimeout(() => setFontWaited(true), 3000);
-    return () => clearTimeout(t);
-  }, []);
-  // Hold the first frame until the Arabic face is ready: rendering
-  // immediately paints Quranic text in a fallback font, then swaps
-  // and reflows every line when the real face lands — the visible
-  // "choppy" jump on launch. The fonts are local, so this is a
-  // frame or two; on error we proceed with the fallback rather
-  // than block the app.
-  if (!fontsLoaded && !fontError && !fontWaited) {
-    return <View style={{ flex: 1, backgroundColor: scheme === 'dark' ? '#0A100D' : '#F8F6F1' }} />;
-  }
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
@@ -372,7 +351,6 @@ export default function RootLayout() {
             <WhatsNewChecker />
             <MiniPlayer />
             <OfflineBanner />
-            <OnboardingGate />
           </FirstLaunchAuth>
         </AuthProvider>
       </StoreProvider>

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Text } from '../src/TText';
 import {
   Pressable, ScrollView, StyleSheet, View,
@@ -31,22 +31,42 @@ const prettyDate = (key: string): string => {
   });
 };
 
+/** Module-level cache: revisiting Hifz in the same launch seeds
+ *  state synchronously and renders the full screen on the first
+ *  frame instead of the blank loading view. Storage is still
+ *  re-read on mount (it may have been cleared while unmounted)
+ *  and corrects the seed — unless the user already saved, in
+ *  which case their newer state wins. */
+let hifzCache: HifzState | null = null;
+
 export default function Hifz() {
   const colors = useColors();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const [state, setState] = useState<HifzState | null>(null);
+  const [state, setState] = useState<HifzState | null>(() => hifzCache);
+  const dirtyRef = useRef(false);
   const today = dayKey(new Date());
 
   useEffect(() => {
     let alive = true;
     storage.getItem(STORAGE_KEY)
-      .then(raw => { if (alive) setState(sanitiseHifz(raw ? JSON.parse(raw) : null)); })
-      .catch(() => { if (alive) setState(emptyHifz()); });
+      .then(raw => {
+        if (!alive || dirtyRef.current) return;
+        const next = sanitiseHifz(raw ? JSON.parse(raw) : null);
+        hifzCache = next;
+        setState(next);
+      })
+      .catch(() => {
+        if (!alive || dirtyRef.current) return;
+        hifzCache = emptyHifz();
+        setState(hifzCache);
+      });
     return () => { alive = false; };
   }, []);
 
   const save = useCallback((next: HifzState) => {
+    dirtyRef.current = true;
+    hifzCache = next;
     setState(next);
     storage.setItem(STORAGE_KEY, JSON.stringify(next)).catch(() => {});
   }, []);

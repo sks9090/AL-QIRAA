@@ -14,6 +14,14 @@ import { space } from '../../src/theme';
 
 
 type Collection = (typeof COLLECTIONS)[number];
+type Section = { n: number; title: string };
+
+/** Module-level caches: revisiting Hadith (or re-opening a
+ *  collection) in the same launch renders counts/books on the
+ *  first frame — no skeleton, no blank meta line. Warmup/open
+ *  still refresh them in the background. */
+let bookCountsCache: Record<string, number> = {};
+const sectionsCache = new Map<string, Section[]>();
 
 /** One warm tile colour per collection, white glyph in both themes. */
 const TILE = ['#0B6B4F', '#9A7B2D', '#14532D', '#9A3412', '#0E7490',
@@ -79,8 +87,8 @@ export default function HadithHome() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const [selected, setSelected] = useState<string | null>(null);
-  const [sections, setSections] = useState<{ n: number; title: string }[]>([]);
-  const [bookCounts, setBookCounts] = useState<Record<string, number>>({});
+  const [sections, setSections] = useState<Section[]>([]);
+  const [bookCounts, setBookCounts] = useState<Record<string, number>>(() => bookCountsCache);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<any[]>([]);
@@ -113,17 +121,26 @@ export default function HadithHome() {
     return () => { alive = false; };
   }, []));
 
-  // Book counts per collection. fetchSections reads one shared, cached
-  // info.json, so warming it once makes the rest local reads.
+  // Book counts per collection, warmed in parallel: fetchSections
+  // reads one shared info.json and src/hadith dedupes the in-flight
+  // load, so all collections resolve off a single fetch/storage
+  // read instead of nine sequential ones. Also seeds sectionsCache,
+  // so the first tap on any collection opens instantly.
   useEffect(() => {
     let alive = true;
-    (async () => {
-      const counts: Record<string, number> = {};
-      for (const c of COLLECTIONS) {
-        try { counts[c.id] = (await fetchSections(c.id)).length; } catch { /* offline: omit */ }
-      }
-      if (alive) setBookCounts(counts);
-    })();
+    Promise.all(COLLECTIONS.map(async c => {
+      try {
+        const secs = await fetchSections(c.id);
+        sectionsCache.set(c.id, secs);
+        return [c.id, secs.length] as const;
+      } catch { return null; /* offline: omit */ }
+    })).then(entries => {
+      if (!alive) return;
+      const counts: Record<string, number> = { ...bookCountsCache };
+      for (const e of entries) if (e) counts[e[0]] = e[1];
+      bookCountsCache = counts;
+      setBookCounts(counts);
+    });
     return () => { alive = false; };
   }, []);
 
@@ -134,12 +151,18 @@ export default function HadithHome() {
     // going back and tapping B must not let A's slower response
     // render under B's title.
     const seq = ++openSeqRef.current;
-    setSelected(id); setLoading(true); setError(null); setSections([]);
+    // Warm open: cached books render immediately, no skeleton;
+    // the fetch below just refreshes them in the background.
+    const cached = sectionsCache.get(id);
+    setSelected(id); setLoading(!cached); setError(null); setSections(cached ?? []);
     try {
       const result = await fetchSections(id);
+      sectionsCache.set(id, result);
       if (seq === openSeqRef.current) setSections(result);
     } catch {
-      if (seq === openSeqRef.current) {
+      // A failed background refresh keeps the cached books on
+      // screen instead of replacing them with an error.
+      if (seq === openSeqRef.current && !cached) {
         setError('This collection could not load just now. Books you have opened before stay available offline.');
       }
     } finally {

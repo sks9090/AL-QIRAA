@@ -164,7 +164,13 @@ export default function TabsLayout() {
   const dark = resolvedTheme === 'dark';
   if (Platform.OS === 'android') {
     return (
-      <Tabs screenOptions={{ headerShown: false, tabBarHideOnKeyboard: true, animation: 'none', lazy: true }}
+      // lazy:false pre-mounts all five tabs at launch so the first
+      // tap on each is instant, not a first-render hitch.
+      // freezeOnBlur MUST stay false here: a frozen blurred tab is
+      // a stale snapshot, which is exactly the v44 ghosting the
+      // root Stack opted out of — pre-mounted tabs stay live and
+      // opaque, and animation:'none' swaps them with no crossfade.
+      <Tabs screenOptions={{ headerShown: false, tabBarHideOnKeyboard: true, animation: 'none', lazy: false, freezeOnBlur: false }}
         tabBar={(props: any) => <AndroidTabBar {...props} />}>
         {ANDROID_TABS.map(tab => <Tabs.Screen key={tab.name} name={tab.name} />)}
       </Tabs>

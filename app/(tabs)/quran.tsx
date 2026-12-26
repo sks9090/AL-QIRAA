@@ -17,6 +17,7 @@ import { arabicText, EmptyState, ErrorBox, FadeIn, haptic, Header, Icon, Medalli
 import { radius, space, type } from '../../src/theme';
 import { didYouMean, fuzzyRank, SURAH_ALIASES } from '../../src/fuzzy';
 import { markAutoplayIntent } from '../../src/autoplayIntent';
+import { BUNDLED_SURAHS } from '../../src/surahMeta';
 
 const revelationLabel = (t: string) => (t === 'Meccan' ? 'Makki' : t === 'Medinan' ? 'Madani' : t);
 const ROW_H = 82;
@@ -184,7 +185,10 @@ export default function Quran() {
   const { colors, settings, lastRead } = useStore();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const [surahs, setSurahs] = useState<SurahMeta[]>([]);
+  // Seed from bundled metadata: the full 114-surah list is on
+  // screen on the first frame, no skeleton. fetchSurahs() below
+  // only refreshes it in the background.
+  const [surahs, setSurahs] = useState<SurahMeta[]>(BUNDLED_SURAHS);
   const [query, setQuery] = useState('');
   const [mode, setMode] = useState<'surah' | 'juz' | 'search'>('surah');
   const [juz, setJuz] = useState<number | null>(null);
@@ -210,23 +214,31 @@ export default function Quran() {
   const [searchError, setSearchError] = useState(false);
   const [searchNonce, setSearchNonce] = useState(0);
   const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   // Entrance stagger only for the first screenful, once — never on scroll/filter.
-  const entranceUntil = useRef(0);
+  // Starts at mount (the seed renders immediately), so the
+  // background refresh cannot replay it late.
+  const entranceUntil = useRef(Date.now() + 900);
 
   const loadSeqRef = useRef(0);
   const load = useCallback(async () => {
     const seq = ++loadSeqRef.current;
-    setLoading(true); setError(null);
+    setError(null);
     try {
       const list = await fetchSurahs();
       if (seq !== loadSeqRef.current) return; // a newer retry won
-      setSurahs(list);
-      if (!entranceUntil.current) entranceUntil.current = Date.now() + 900;
+      // Keep the seeded rows (and their identity, so memoised rows
+      // do not all re-render) when the refresh matches them.
+      setSurahs(prev => (prev.length === list.length && prev.every((s, i) =>
+        s.number === list[i].number && s.name === list[i].name
+        && s.englishName === list[i].englishName
+        && s.englishNameTranslation === list[i].englishNameTranslation
+        && s.revelationType === list[i].revelationType
+        && s.numberOfAyahs === list[i].numberOfAyahs) ? prev : list));
     } catch {
-      if (seq === loadSeqRef.current) {
-        setError('The surah list could not load just now. Surahs you have opened or downloaded still work offline.');
-      }
+      // The bundled seed is real metadata, so a failed refresh is
+      // not an error state — the list on screen stays correct.
+      if (seq === loadSeqRef.current) setLoading(false);
     } finally { if (seq === loadSeqRef.current) setLoading(false); }
   }, []);
   useEffect(() => { load(); }, [load]);
@@ -348,8 +360,10 @@ export default function Quran() {
       } catch {
         if (cancelled) return;
         // Offline is not "no matches" — say so calmly, offer retry.
-        setMatches([]); setMatchTotal(0); setResultQuery(trimmed);
-        setSearchDegraded(false); setSearchError(true);
+        // Previous results stay on screen (still labelled by their
+        // own resultQuery); only a first, empty search shows the
+        // error box instead of blanking to a skeleton.
+        setSearchError(true);
         if (isArabicQuery(trimmed) && !indexReadyRef.current) setIndexState('failed');
       } finally {
         if (!cancelled) { setSearching(false); setSearchPhase(null); }
@@ -388,13 +402,20 @@ export default function Quran() {
   }, [query, mode, reference, pageJump, surahs, surahNames, visible]);
 
   const juzSeqRef = useRef(0);
+  const juzCacheRef = useRef(new Map<number, number[]>());
   const pickJuz = useCallback(async (j: number | null) => {
     const seq = ++juzSeqRef.current;
-    setJuz(j); setJuzError(false); setJuzSurahs([]);
+    setJuz(j); setJuzError(false);
     if (!j) { setJuzSurahs([]); setJuzLoading(false); return; }
+    const cached = juzCacheRef.current.get(j);
+    if (cached) { setJuzSurahs(cached); setJuzLoading(false); return; }
+    // Optimistic: keep the list already on screen while this juz
+    // loads instead of clearing it, which flashed all 114 surahs.
+    // The subtitle withholds the count until the real list lands.
     setJuzLoading(true);
     try {
       const list = await fetchJuzSurahs(j);
+      juzCacheRef.current.set(j, list);
       // Rapid chip taps: only the last pick may land, otherwise a
       // slow earlier juz overwrites the one on screen.
       if (seq !== juzSeqRef.current) return;
@@ -409,12 +430,17 @@ export default function Quran() {
   }, []);
 
   // Double-taps used to push the reader twice (two stacked copies,
-  // audio in both). One navigation per 900ms window.
-  const navAtRef = useRef(0);
+  // audio in both). Dedupe only a repeat of the same destination
+  // (query string aside, so open-vs-play on one surah also counts)
+  // inside a short window — a different destination, or the same
+  // one after coming straight back, navigates instantly instead of
+  // waiting out a blanket 900ms lock.
+  const navRef = useRef({ dest: '', at: 0 });
   const navOnce = useCallback((route: string) => {
+    const dest = route.split('?')[0];
     const now = Date.now();
-    if (now - navAtRef.current < 900) return;
-    navAtRef.current = now;
+    if (dest === navRef.current.dest && now - navRef.current.at < 400) return;
+    navRef.current = { dest, at: now };
     router.push(route as any);
   }, [router]);
   const openSurah = useCallback((n: number) => {
@@ -464,7 +490,7 @@ export default function Quran() {
         ? `${matchTotal.toLocaleString()} matching ${matchTotal === 1 ? 'verse' : 'verses'}${matchTotal > visibleMatches.length ? ` · showing ${visibleMatches.length.toLocaleString()}` : ''}`
         : 'Search every verse, or jump with 2:255 / Al-Kahf 10')
     : mode === 'juz' && juz
-      ? `Juz ${juz} · ${visible.length} surahs`
+      ? (juzLoading ? `Juz ${juz}` : `Juz ${juz} · ${visible.length} surahs`)
       : surahs.length
         ? `114 surahs · ${totalAyahs.toLocaleString()} ayahs · 30 juz`
         : '114 surahs';
@@ -757,7 +783,7 @@ export default function Quran() {
 
       {mode === 'search' ? (
         reference || pageJump ? <View /> :
-        searching ? (
+        searching && matches.length === 0 ? (
           <View>
             <Text accessibilityLiveRegion="polite"
               style={{ color: colors.muted, ...type.footnote, paddingHorizontal: space.gutter, marginBottom: space.md }}>
@@ -767,7 +793,7 @@ export default function Quran() {
             </Text>
             <SkeletonRows count={6} />
           </View>
-        ) : searchError ? (
+        ) : searchError && matches.length === 0 ? (
           <ErrorBox
             message={isArabicQuery(query) && !indexReadyRef.current
               ? 'Arabic search needs a connection once to download the text, and it could not be reached just now. After that download it works offline. Surahs you have opened or downloaded still work offline.'
@@ -791,6 +817,16 @@ export default function Quran() {
               : query.trim().length >= 3 ? () => setQuery('') : undefined} />
         ) : (
           <View style={[s.listCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            {(searching || searchError) && (
+              <Text accessibilityLiveRegion="polite"
+                style={{ color: colors.muted, ...type.footnote, paddingHorizontal: space.lg, paddingTop: space.lg, paddingBottom: space.sm }}>
+                {searching
+                  ? (searchPhase === 'downloading-arabic'
+                    ? 'Downloading the Arabic text (one time), then searching…'
+                    : 'Searching…')
+                  : 'Could not update just now — showing the previous results.'}
+              </Text>
+            )}
             {searchDegraded && (
               <Pressable onPress={() => enableOfflineArabic(true)} accessibilityRole="button"
                 accessibilityLabel="These are online exact matches and may be incomplete. Download the Arabic text and search again"
@@ -827,7 +863,7 @@ export default function Quran() {
       ) : visible.length === 0 ? (
         <View style={{ flex: 1 }} />
       ) : (
-        <View style={[s.listCard, { backgroundColor: colors.surface, borderColor: colors.border, opacity: juzLoading ? 0.45 : 1 }]}>
+        <View style={[s.listCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
           {/* FlashList recycles row views: 114 surahs scroll at a
               locked 60fps with a fraction of FlatList's memory. */}
           <FlashList drawDistance={700} data={visible} keyExtractor={x => String(x.number)}

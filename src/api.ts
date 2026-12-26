@@ -2,7 +2,7 @@ import { currentLanguage, localeTag } from './i18n';
 import AsyncStorage from './storage';
 import { Directory, File, Paths } from 'expo-file-system';
 import { readLocalSurah } from './downloads';
-import { fetchWithTimeout } from './net';
+import { fetchWithTimeout, isOnline } from './net';
 import { reciterAudioUrl } from './reciters';
 import { fuzzyRank, SURAH_ALIASES } from './fuzzy';
 import {
@@ -102,7 +102,23 @@ function joinJob<T>(job: InFlight, signal?: AbortSignal): Promise<T> {
  * never stored, a poisoned entry is evicted and refetched, and the
  * offline stale fallback is bounded in age and must also validate —
  * stale beats nothing, but not forever and not when corrupt.
+ *
+ * Stale-while-revalidate: every payload cached here is static per
+ * key (surah/ayah/tafsir text, a dated prayer day whose key carries
+ * the date and calc options), so a stale-but-valid entry is served
+ * IMMEDIATELY and refreshed in the background (deduped through the
+ * same in-flight map, throttled after a failed attempt) instead of
+ * making the screen wait on the network to show what it already
+ * has. The next read gets the refreshed copy. With no usable cache
+ * and a definitively-offline device, fail fast rather than sitting
+ * out the fetch timeout — callers already have offline fallbacks
+ * (bundled surah metadata, partial Ask answers, retry states).
  */
+/** Last background-refresh attempt per key, so a failing upstream
+ *  is retried at most once a minute per key, not on every screen. */
+const bgRefreshAt = new Map<string, number>();
+const BG_REFRESH_MIN_INTERVAL_MS = 60 * 1000;
+
 async function cached<T>(
   key: string, url: string, ttlMs = 1000 * 60 * 60 * 24 * 7,
   valid?: (j: any) => boolean, signal?: AbortSignal,
@@ -125,42 +141,73 @@ async function cached<T>(
     else AsyncStorage.removeItem(key).catch(() => {}); // too old to serve
     return undefined;
   };
+
+  /** Start (or join) the one shared fetch for this key. A stale
+   *  fallback rides along for foreground callers; background
+   *  refreshes simply keep the stale copy on failure. */
+  const startFetch = (): InFlight => {
+    const existing = inFlight.get(key);
+    if (existing && !existing.controller.signal.aborted) return existing;
+    const controller = new AbortController();
+    const fallback = stale;
+    const job: InFlight = {
+      controller, subscribers: new Set(), unsignalled: false,
+      promise: (async (): Promise<T> => {
+        try {
+          const res = await fetchWithTimeout(url, { timeoutMs: 12000, signal: controller.signal });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const json = await res.json();
+          if (!safeValid(valid, json)) throw new Error('Response did not load in full');
+          if (memCache.size > 120) memCache.clear();
+          const t = Date.now();
+          memCache.set(key, { t, v: json });
+          AsyncStorage.setItem(key, JSON.stringify({ t, v: json })).catch(() => {});
+          return json as T;
+        } catch (e) {
+          // Cancelled by every subscriber: no stale consolation prize.
+          if (controller.signal.aborted) throw e;
+          if (fallback) return fallback.v;
+          throw e;
+        }
+      })().finally(() => { if (inFlight.get(key) === job) inFlight.delete(key); }),
+    };
+    inFlight.set(key, job);
+    return job;
+  };
+
+  /** Serve stale now; refresh behind the caller's back. The refresh
+   *  is unsignalled — the caller already has its answer, so its
+   *  cancel signal must not kill the refresh for everyone else. */
+  const serveStale = (): T => {
+    const value = (stale as { v: T }).v;
+    if (isOnline() && !inFlight.has(key)
+      && now - (bgRefreshAt.get(key) ?? 0) >= BG_REFRESH_MIN_INTERVAL_MS) {
+      if (bgRefreshAt.size > 120) bgRefreshAt.clear();
+      bgRefreshAt.set(key, now);
+      const job = startFetch();
+      job.unsignalled = true; // a later joiner cancelling must not kill it
+      job.promise.catch(() => { /* stale stays; retried later */ });
+    }
+    return value;
+  };
+
   const fromMem = consider(memCache.get(key) ?? null);
   if (fromMem !== undefined) return fromMem;
+  // Memory already holds a usable stale copy: no disk read, no wait.
+  if (stale) return serveStale();
   const hit = await readCache<T>(key);
   if (hit) memCache.set(key, hit);
   const fromDisk = consider(hit);
   if (fromDisk !== undefined) return fromDisk;
+  if (stale) return serveStale();
 
-  const existing = inFlight.get(key);
-  if (existing && !existing.controller.signal.aborted) {
-    return joinJob<T>(existing, signal);
-  }
-
-  const controller = new AbortController();
-  const job: InFlight = {
-    controller, subscribers: new Set(), unsignalled: false,
-    promise: (async (): Promise<T> => {
-      try {
-        const res = await fetchWithTimeout(url, { timeoutMs: 12000, signal: controller.signal });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const json = await res.json();
-        if (!safeValid(valid, json)) throw new Error('Response did not load in full');
-        if (memCache.size > 120) memCache.clear();
-        const t = Date.now();
-        memCache.set(key, { t, v: json });
-        AsyncStorage.setItem(key, JSON.stringify({ t, v: json })).catch(() => {});
-        return json as T;
-      } catch (e) {
-        // Cancelled by every subscriber: no stale consolation prize.
-        if (controller.signal.aborted) throw e;
-        if (stale) return (stale as { v: T }).v;
-        throw e;
-      }
-    })().finally(() => { if (inFlight.get(key) === job) inFlight.delete(key); }),
-  };
-  inFlight.set(key, job);
-  return joinJob<T>(job, signal);
+  // Nothing usable cached: offline means fail now, not in 12s.
+  // isOnline() is only false on a definitive NetInfo "no connection"
+  // (unknown-at-launch counts as online), so this cannot strand a
+  // connected user. An in-flight fetch started while online is
+  // still joined — it may yet land.
+  if (!isOnline() && !inFlight.has(key)) throw new Error('offline');
+  return joinJob<T>(startFetch(), signal);
 }
 
 /** cached() with a required shape validator (see cached). */
@@ -172,6 +219,7 @@ async function cachedValid<T>(
 
 export function clearApiCaches(){
   memCache.clear();
+  bgRefreshAt.clear();
   inFlight.forEach(job => job.controller.abort());
   inFlight.clear();
 }
@@ -747,6 +795,10 @@ async function readStoredArabicIndex(): Promise<IndexedAyah[] | null> {
 }
 
 async function downloadArabicIndex(): Promise<IndexedAyah[]> {
+  // No stored index (checked by the caller) and definitively
+  // offline: fail now so search falls back immediately instead of
+  // sitting out the long download timeout.
+  if (!isOnline()) throw new Error('offline');
   // One larger download: give slow connections a fair chance.
   const res = await fetchWithTimeout(
     'https://api.alquran.cloud/v1/quran/quran-uthmani', { timeoutMs: 45000 });
@@ -886,6 +938,13 @@ async function searchOnline(q: string, translation: string): Promise<SearchMatch
   if (hit && Date.now() - hit.t < SEARCH_CACHE_TTL_MS) return hit.v;
   const existing = searchInFlight.get(cacheKey);
   if (existing) return existing;
+  if (!isOnline()) {
+    // Offline: an expired-but-real result beats an error, and with
+    // nothing cached fail fast instead of timing out (Ask then
+    // answers from its local duas / offline index right away).
+    if (hit) return hit.v;
+    throw new Error('offline');
+  }
   const job = (async (): Promise<SearchMatch[]> => {
     const res = await fetchWithTimeout(
       `https://api.alquran.cloud/v1/search/${encodeURIComponent(q)}/all/${edition}`,

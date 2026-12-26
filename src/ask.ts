@@ -271,7 +271,10 @@ async function searchQuranSources(
 ): Promise<{ sources: AskSource[]; partial: boolean }> {
   throwIfAborted(signal);
   // A direct reference ("2:255", "Al-Kahf 10") is answered exactly.
-  try {
+  // parseReference can only match text ending in digits, so ordinary
+  // questions skip the surah-list load entirely — cold or offline
+  // that load used to sit serially in front of every search.
+  if (/\d$/.test(question.trim())) try {
     const surahs = await fetchSurahs();
     throwIfAborted(signal);
     const ref = parseReference(question, surahs);
@@ -302,12 +305,35 @@ async function searchQuranSources(
     : [...new Set(words.slice(0, 4))];
   const byRef = new Map<string, AskSource & { global: number }>();
   let partial = false;
-  for (const query of queries) {
-    throwIfAborted(signal);
-    if (Date.now() < rateLimitedUntil) { partial = true; break; }
-    try {
-      const { matches } = await cachedSearchQuran(query, translation);
-      throwIfAborted(signal);
+  // All keyword searches at once (at most 4 — the same requests the
+  // serial loop made, one round trip instead of up to four), then
+  // merged in query order below so scoring, dedupe and caps behave
+  // exactly as they did serially.
+  type QueryResult =
+    | { ok: true; matches: SearchMatches['matches'] }
+    | { ok: false; error: unknown };
+  let results: QueryResult[] = [];
+  if (Date.now() < rateLimitedUntil) {
+    partial = true;
+  } else {
+    results = await Promise.all(queries.map(async (query): Promise<QueryResult> => {
+      try {
+        const { matches } = await cachedSearchQuran(query, translation);
+        return { ok: true, matches };
+      } catch (error) {
+        return { ok: false, error };
+      }
+    }));
+  }
+  throwIfAborted(signal);
+  for (const result of results) {
+    if (!result.ok) {
+      partial = true;
+      noteRateLimit(result.error); // arm cooldown for fills/tafsir
+      continue;
+    }
+    {
+      const matches = result.matches;
       for (const m of matches.slice(0, 60)) {
         const key = `${m.surahNumber}:${m.numberInSurah}`;
         const score = 6 + hits(m.text, words) * 2 + phraseBonus(m.text, words) - Math.min(3, m.text.length / 220);
@@ -323,28 +349,26 @@ async function searchQuranSources(
           score, global: m.number,
         });
       }
-    } catch (e) {
-      if (signal?.aborted) throw abortError();
-      partial = true;
-      if (noteRateLimit(e)) break; // stop hammering a 429ing upstream
     }
     if (byRef.size >= 40) break;
   }
   const top = [...byRef.values()].sort((a, b) => b.score - a.score).slice(0, 3);
-  // Fill in the Arabic (or translation) for the winners.
-  for (const s of top) {
-    if (s.arabic && s.text) continue;
-    if (signal?.aborted) throw abortError();
-    if (Date.now() < rateLimitedUntil) { partial = true; break; }
-    try {
-      const ayah = await fetchAyah(s.global, translation);
-      s.arabic = s.arabic ?? ayah.arabic;
-      s.text = s.text || ayah.translation;
-    } catch (e) {
-      if (signal?.aborted) throw abortError();
-      partial = true;
-      if (noteRateLimit(e)) break;
-    }
+  // Fill in the Arabic (or translation) for the winners, all at
+  // once (at most 3, each cache-backed) instead of one by one.
+  const needsFill = top.filter(s => !(s.arabic && s.text));
+  if (needsFill.length && Date.now() < rateLimitedUntil) {
+    partial = true;
+  } else {
+    await Promise.all(needsFill.map(async s => {
+      try {
+        const ayah = await fetchAyah(s.global, translation);
+        s.arabic = s.arabic ?? ayah.arabic;
+        s.text = s.text || ayah.translation;
+      } catch (e) {
+        partial = true;
+        noteRateLimit(e);
+      }
+    }));
   }
   throwIfAborted(signal);
   return { sources: top.map(({ global: _g, ...s }) => s), partial };
@@ -362,21 +386,28 @@ async function searchHadithSources(words: string[], signal?: AbortSignal): Promi
     { collection: 'nawawi', section: 1 },
     { collection: 'qudsi', section: 1 },
   ];
-  for (const id of ['bukhari', 'muslim']) {
+  // Both big collections' section lists at once; jobs are still
+  // assembled in bukhari-then-muslim order.
+  if (Date.now() < rateLimitedUntil) {
+    partial = true;
+  } else {
+    const sectionLists = await Promise.all(['bukhari', 'muslim'].map(async id => {
+      try {
+        return { id, sections: await fetchSections(id) };
+      } catch (e) {
+        partial = true;
+        noteRateLimit(e);
+        return { id, sections: [] as { n: number; title: string }[] };
+      }
+    }));
     throwIfAborted(signal);
-    if (Date.now() < rateLimitedUntil) { partial = true; break; }
-    try {
-      const sections = await fetchSections(id);
+    for (const { id, sections } of sectionLists) {
       sections
         .map(sec => ({ sec, score: hits(sec.title, words) }))
         .filter(x => x.score > 0)
         .sort((a, b) => b.score - a.score)
         .slice(0, 2)
         .forEach(x => jobs.push({ collection: id, section: x.sec.n }));
-    } catch (e) {
-      if (signal?.aborted) throw abortError();
-      partial = true;
-      if (noteRateLimit(e)) break;
     }
   }
   throwIfAborted(signal);
@@ -424,20 +455,78 @@ const FOLLOW_UPS: [RegExp, string[]][] = [
   [/knowledge|intention/i, ['Dua for knowledge', 'Verses about knowledge', 'What is said about intentions?']],
 ];
 
+/** Resolve with `fallback` if `job` has not settled within `ms`.
+ *  The job keeps running (warming caches for the next question);
+ *  Promise.race keeps a handler on it, so a late rejection is never
+ *  unhandled. */
+function withDeadline<T>(job: Promise<T>, ms: number, fallback: T): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  return Promise.race([
+    job,
+    new Promise<T>(resolve => { timer = setTimeout(() => resolve(fallback), ms); }),
+  ]).finally(() => clearTimeout(timer));
+}
+
+type BranchResult = { sources: AskSource[]; partial: boolean };
+
 async function askAlqiraaInner(
   question: string, translation: string, tafsirId: number, signal: AbortSignal,
 ): Promise<AskAnswer> {
   const q = question.trim().slice(0, 300);
   const words = keywords(q);
+  // Local duas are known instantly. The answer shape is a single
+  // promise (no streaming/callback), so they cannot be delivered
+  // ahead of the network branches without changing that shape —
+  // instead, when duas exist the branches get a soft deadline:
+  // cached/offline sources still land in milliseconds, a normal
+  // online round trip is well inside it, but a hung connection can
+  // no longer withhold the duas behind a 12–20s fetch timeout.
+  // With no local dua there is nothing to withhold, so the branches
+  // are awaited in full as before. A branch cut off by the deadline
+  // reports partial, exactly like a failed one.
   const duas = searchAdhkar(q, words);
-  const [quran, hadith] = await Promise.all([
-    searchQuranSources(q, words, translation, signal),
-    searchHadithSources(words, signal),
-  ]);
-  throwIfAborted(signal);
-
   const wantsDua = /\b(dua|say|recite|before|when|wearing|sleep|wake|eat|travel|enter|leave)\b/i.test(q);
   const ruling = /\b(haram|halal|permissible|allowed|forbidden|sin|fatwa|ruling)\b/i.test(q);
+  const bound = (job: Promise<BranchResult>): Promise<BranchResult> =>
+    duas.length
+      ? withDeadline(job, 4000, { sources: [], partial: true })
+      : job;
+
+  const hadithJob = bound(searchHadithSources(words, signal));
+  hadithJob.catch(() => {}); // awaited below; guard if quran throws first
+  const quran = await bound(searchQuranSources(q, words, translation, signal));
+  throwIfAborted(signal);
+
+  // Tafsir for the leading verse starts now, in parallel with the
+  // hadith branch still running, instead of serially after it.
+  // quran.sources is score-ordered and the pool below can drop at
+  // most its lowest entry, so its first entry is the eventual lead;
+  // the citation is re-checked against the composed lead before
+  // the tafsir is attached, so a mismatch can only discard it.
+  const leadRef = !wantsDua ? quran.sources[0]?.citation.match(/(\d+):(\d+)/) : null;
+  const tafsirJob: Promise<AskSource | null> | null =
+    leadRef && !signal.aborted && Date.now() >= rateLimitedUntil
+      ? (async (): Promise<AskSource | null> => {
+          try {
+            const text = await fetchTafsir(Number(leadRef[1]), Number(leadRef[2]), tafsirId);
+            const label = TAFSIRS.find(t => t.id === tafsirId)?.label ?? 'Tafsir';
+            if (text.trim().length <= 40) return null;
+            return {
+              kind: 'tafsir',
+              title: label,
+              citation: `${label} on Quran ${leadRef[1]}:${leadRef[2]}`,
+              text: text.length > 650 ? `${text.slice(0, 650).trim()}…` : text,
+              route: quran.sources[0].route, score: 0,
+            };
+          } catch (e) {
+            noteRateLimit(e); // tafsir is a bonus, never a blocker
+            return null;
+          }
+        })()
+      : null;
+
+  const hadith = await hadithJob;
+  throwIfAborted(signal);
 
   const pool = wantsDua
     ? [...duas.map(d => ({ ...d, score: d.score + 6 })),
@@ -455,24 +544,19 @@ async function askAlqiraaInner(
     })
     .slice(0, 5);
 
-  // Tafsir for the leading verse, when we have one.
-  const lead = sources.find(s => s.kind === 'quran');
-  const refMatch = lead?.citation.match(/(\d+):(\d+)/);
-  if (lead && refMatch && !wantsDua && !signal.aborted && Date.now() >= rateLimitedUntil) {
-    try {
-      const text = await fetchTafsir(Number(refMatch[1]), Number(refMatch[2]), tafsirId);
-      const label = TAFSIRS.find(t => t.id === tafsirId)?.label ?? 'Tafsir';
-      if (text.trim().length > 40) {
-        sources = [...sources, {
-          kind: 'tafsir',
-          title: label,
-          citation: `${label} on Quran ${refMatch[1]}:${refMatch[2]}`,
-          text: text.length > 650 ? `${text.slice(0, 650).trim()}…` : text,
-          route: lead.route, score: 0,
-        }];
-      }
-    } catch (e) { noteRateLimit(e); /* tafsir is a bonus, never a blocker */ }
+  // Attach the tafsir if it landed (it has had the hadith branch's
+  // whole runtime plus a short grace period; a cached tafsir is
+  // instant). Past the grace period the answer goes out without it
+  // rather than waiting on a bonus — the fetch still completes in
+  // the background and warms the cache for the next question.
+  if (tafsirJob && sources.length) {
+    const tafsir = await withDeadline(tafsirJob, 800, null);
+    const lead = sources.find(s => s.kind === 'quran');
+    if (tafsir && lead && tafsir.citation.endsWith(`on Quran ${lead.citation.replace('Quran ', '')}`)) {
+      sources = [...sources, { ...tafsir, route: lead.route }];
+    }
   }
+  throwIfAborted(signal);
 
   const followUps = (FOLLOW_UPS.find(([re]) => re.test(q))?.[1]
     ?? ['What should I say before sleeping?', 'What does the Quran say about patience?', 'Verses about gratitude'])

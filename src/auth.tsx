@@ -1019,7 +1019,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     clearSync();
     configuredForRef.current = null;
     setPendingRecovery(false);
-    if (!supabase) { setSession(null); return { ok: true }; }
+    // Optimistic UI: signed out on screen immediately, before any
+    // network round-trip. The server revocation + local token
+    // cleanup below still run to completion either way — only the
+    // waiting moves after the UI update, nothing is skipped.
+    hasSessionRef.current = false;
+    autoRefreshOnRef.current = false;
+    setSession(null);
+    if (!supabase) return { ok: true };
+    try { supabase.auth.stopAutoRefresh(); } catch { /* best effort */ }
     const localCleanup = async () => {
       // Global sign-out can fail/timing-out without removing the
       // local session, and an in-flight refresh could then commit
@@ -1033,14 +1041,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
     try {
       const { error } = await withTimeout(supabase.auth.signOut(), 15000);
-      setSession(null);
       if (error) {
         await localCleanup();
         return { ok: false, error: friendlyError(error, 'Could not sign out.') };
       }
       return { ok: true };
     } catch (e) {
-      setSession(null);
       await localCleanup();
       return { ok: false, error: friendlyError(e, 'Could not sign out.') };
     }

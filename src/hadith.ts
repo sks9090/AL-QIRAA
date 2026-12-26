@@ -30,17 +30,53 @@ const MAX_CACHED_CHARS = 8_000_000;
 const isRecord = (v: unknown): v is Record<string, any> =>
   !!v && typeof v === 'object' && !Array.isArray(v);
 
-async function cachedJson(
+/** In-memory layer over the AsyncStorage cache: repeat reads in the
+ *  same launch skip storage + JSON.parse entirely, and concurrent
+ *  callers (e.g. the parallel collection warmup, which all need the
+ *  one shared info.json) share a single in-flight load instead of
+ *  stampeding storage/network. Same TTL + validation as disk —
+ *  a memory hit is re-validated per caller, since info.json is
+ *  validated per collection. Bounded: parsed sections are large. */
+const MEMORY_MAX_ENTRIES = 16;
+const memoryCache = new Map<string, { t: number; v: unknown }>();
+const inFlight = new Map<string, Promise<any>>();
+
+function remember(key: string, t: number, v: unknown): void {
+  memoryCache.delete(key); // refresh LRU position
+  memoryCache.set(key, { t, v });
+  while (memoryCache.size > MEMORY_MAX_ENTRIES) {
+    const oldest = memoryCache.keys().next().value;
+    if (oldest === undefined) break;
+    memoryCache.delete(oldest);
+  }
+}
+
+async function loadCachedJson(
   key: string, url: string, validate: (v: unknown) => boolean,
 ): Promise<any> {
   let stale: unknown;
-  const raw = await AsyncStorage.getItem(key).catch(() => null);
+  const mem = memoryCache.get(key);
+  if (mem && mem.t <= Date.now() && validate(mem.v)) {
+    if (Date.now() - mem.t < CACHE_TTL_MS) {
+      remember(key, mem.t, mem.v);
+      return mem.v;
+    }
+    stale = mem.v; // validated but expired: refetch, fall back offline
+  } else if (mem) {
+    memoryCache.delete(key);
+  }
+  const raw = stale === undefined
+    ? await AsyncStorage.getItem(key).catch(() => null)
+    : null;
   if (raw) {
     try {
       const entry: unknown = JSON.parse(raw);
       if (isRecord(entry) && typeof entry.t === 'number'
         && entry.t <= Date.now() && validate(entry.v)) {
-        if (Date.now() - entry.t < CACHE_TTL_MS) return entry.v;
+        if (Date.now() - entry.t < CACHE_TTL_MS) {
+          remember(key, entry.t, entry.v);
+          return entry.v;
+        }
         stale = entry.v; // validated but expired: refetch, fall back offline
       } else {
         await AsyncStorage.removeItem(key).catch(() => {});
@@ -66,13 +102,38 @@ async function cachedJson(
     if (stale !== undefined) return stale;
     throw new Error('Unexpected hadith data');
   }
+  const t = Date.now();
+  remember(key, t, json);
   // Very large sections can exceed AsyncStorage limits on Android;
   // a failed cache write just means refetching next time.
-  const packed = JSON.stringify({ t: Date.now(), v: json });
+  const packed = JSON.stringify({ t, v: json });
   if (packed.length <= MAX_CACHED_CHARS) {
     AsyncStorage.setItem(key, packed).catch(() => {});
   }
   return json;
+}
+
+async function cachedJson(
+  key: string, url: string, validate: (v: unknown) => boolean,
+): Promise<any> {
+  const pending = inFlight.get(key);
+  if (pending) {
+    // Shared load was validated for its first caller; info.json is
+    // validated per collection, so re-validate for this caller and
+    // fall through to an own load if it doesn't satisfy us (or if
+    // it failed for the first caller's validation, not ours).
+    try {
+      const shared = await pending;
+      if (validate(shared)) return shared;
+    } catch { /* own load below */ }
+  }
+  const load = loadCachedJson(key, url, validate);
+  inFlight.set(key, load);
+  try {
+    return await load;
+  } finally {
+    if (inFlight.get(key) === load) inFlight.delete(key);
+  }
 }
 
 const validInfo = (collection: string) => (v: unknown): boolean => {

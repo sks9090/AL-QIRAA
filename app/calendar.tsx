@@ -137,7 +137,14 @@ export default function Calendar() {
   // wrong month, then jump — and stay wrong forever if that first
   // city fetch failed offline.
   const [initialHijri] = useState(() => hijriFromDate(new Date(), resolveTimeZone(settings.timezone)));
-  const [days, setDays] = useState<HijriDay[]>([]);
+  // Optimistic local month: the grid is computable on-device, so
+  // first paint shows the real month instead of a skeleton while
+  // load() runs (and, without coords, while the fetch is in flight).
+  const [initialDays] = useState<HijriDay[]>(() => (
+    initialHijri?.yearNumber && initialHijri.monthNumber
+      ? buildLocalMonth(initialHijri.yearNumber, initialHijri.monthNumber, settings) ?? []
+      : []));
+  const [days, setDays] = useState<HijriDay[]>(initialDays);
   const [hYear, setHYear] = useState(initialHijri?.yearNumber ?? 1448);
   const [hMonth, setHMonth] = useState(initialHijri?.monthNumber ?? 7);
   const [todayHijri, setTodayHijri] = useState<{ y: number; m: number } | null>(
@@ -146,32 +153,51 @@ export default function Calendar() {
   const [selected, setSelected] = useState<HijriDay | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [localFallback, setLocalFallback] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(initialDays.length === 0);
   const loadGenRef = useRef(0);
-  const daysForRef = useRef('');
-
+  const daysForRef = useRef(initialDays.length && initialHijri?.yearNumber && initialHijri.monthNumber
+    ? `${initialHijri.yearNumber}-${initialHijri.monthNumber}` : '');
+  const daysRef = useRef(days);
+  daysRef.current = days;
+  // Revisited months render from cache instantly; the settings
+  // signature in the key keeps prayer times honest after a change.
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
+  const monthCacheRef = useRef(new Map<string, HijriDay[]>());
+  const localMonth = useCallback((y: number, m: number): HijriDay[] | null => {
+    const st = settingsRef.current;
+    const key = [y, m, st.latitude, st.longitude, st.timezone, st.method,
+      st.madhab, st.highLatitude, JSON.stringify(st.adjustments), st.uiLanguage].join('|');
+    const hit = monthCacheRef.current.get(key);
+    if (hit) return hit;
+    const built = buildLocalMonth(y, m, st);
+    if (built) monthCacheRef.current.set(key, built);
+    return built;
+  }, []);
+
   const load = useCallback(async () => {
     const gen = ++loadGenRef.current;
     const targetKey = `${hYear}-${hMonth}`;
-    setLoading(true); setError(null);
-    // Navigating months must never show the previous month's grid
-    // under the new month's title (or its Ramadan note).
-    if (daysForRef.current !== targetKey) { setDays([]); setSelected(null); }
+    setError(null);
+    // Optimistic local month, applied synchronously: month changes
+    // swap grid-for-grid with no skeleton and no cleared selection.
+    // Only a first load with nothing local to show may skeleton.
+    const optimistic = localMonth(hYear, hMonth);
+    if (optimistic) {
+      daysForRef.current = targetKey;
+      setDays(optimistic);
+      setLocalFallback(false);
+      setLoading(false);
+    } else if (daysRef.current.length === 0) {
+      setLoading(true);
+    }
     try {
-      // Saved place known (GPS or manual city): build on-device in its
-      // timezone — exact Fajr/Maghrib for that region, works offline.
+      // Saved place known (GPS or manual city): the local month is
+      // final — exact Fajr/Maghrib for that region, works offline.
       const hasCoords = settings.latitude !== null && settings.longitude !== null;
-      if (hasCoords) {
-        const local = buildLocalMonth(hYear, hMonth, settingsRef.current);
-        if (local) {
-          if (gen !== loadGenRef.current) return;
-          daysForRef.current = targetKey;
-          setLocalFallback(false);
-          setDays(local);
-          return;
-        }
+      if (hasCoords && optimistic) {
+        setLocalFallback(false);
+        return;
       }
       const fetched = await fetchHijriMonth(
         settings.city, settings.country, settings.method, hYear, hMonth);
@@ -182,7 +208,7 @@ export default function Calendar() {
       setDays(fetched);
     } catch {
       if (gen !== loadGenRef.current) return;
-      const local = buildLocalMonth(hYear, hMonth, settingsRef.current);
+      const local = localMonth(hYear, hMonth);
       if (local) {
         daysForRef.current = targetKey;
         setLocalFallback(true);
@@ -191,7 +217,7 @@ export default function Calendar() {
         setError('The Hijri calendar could not load just now. It will be here when you are back online.');
       }
     } finally { if (gen === loadGenRef.current) setLoading(false); }
-  }, [settings.city, settings.country, settings.method, settings.latitude, settings.longitude, settings.timezone, settings.madhab, settings.highLatitude, settings.adjustments, hYear, hMonth]);
+  }, [settings.city, settings.country, settings.method, settings.latitude, settings.longitude, settings.timezone, settings.madhab, settings.highLatitude, settings.adjustments, hYear, hMonth, localMonth]);
   useEffect(() => { load(); }, [load]);
 
   const [todayReadable, setTodayReadable] = useState(() => readableOf(civilDateToLocalDate(civilToday(resolveTimeZone(settings.timezone)))));
@@ -234,14 +260,20 @@ export default function Calendar() {
     let nextYear = hYear;
     if (nextMonth > 12) { nextMonth = 1; nextYear += 1; }
     if (nextMonth < 1) { nextMonth = 12; nextYear -= 1; }
+    // Grid and title change in one batch — never the old grid (or a
+    // skeleton) under the new month's title.
+    const local = localMonth(nextYear, nextMonth);
+    if (local) { daysForRef.current = `${nextYear}-${nextMonth}`; setDays(local); }
     setHMonth(nextMonth);
     setHYear(nextYear);
-  }, [hMonth, hYear]);
+  }, [hMonth, hYear, localMonth]);
 
   const goToday = useCallback(() => {
     if (!todayHijri) return;
+    const local = localMonth(todayHijri.y, todayHijri.m);
+    if (local) { daysForRef.current = `${todayHijri.y}-${todayHijri.m}`; setDays(local); }
     setHYear(todayHijri.y); setHMonth(todayHijri.m);
-  }, [todayHijri]);
+  }, [todayHijri, localMonth]);
 
   const pickDay = useCallback((d: HijriDay) => { haptic('selection'); setSelected(d); }, []);
 
@@ -324,9 +356,9 @@ export default function Calendar() {
           sighting may shift a month boundary by a day.
         </Text>
       )}
-      {error && days.length === 0 && <ErrorBox message={error} onRetry={load} />}
-      {loading ? <SkeletonRows /> : days.length > 0 && (
-        <FadeIn key={`${hYear}-${hMonth}`}>
+      {error && <ErrorBox message={error} onRetry={load} />}
+      {loading && days.length === 0 ? <SkeletonRows /> : days.length > 0 && (
+        <FadeIn>
           <View style={[s.gridCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
             <View style={s.weekRow}>
               {WEEKDAYS.map((w, i) => (

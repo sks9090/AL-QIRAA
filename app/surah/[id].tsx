@@ -3021,7 +3021,7 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
           onScroll={onReaderScroll} scrollEventThrottle={64}
           keyboardDismissMode="on-drag"
           onScrollToIndexFailed={onScrollToIndexFailed}
-          initialNumToRender={ayahs.length <= 40 ? Math.max(1, ayahs.length) : 12}
+          initialNumToRender={8}
           maxToRenderPerBatch={6}
           windowSize={7}
           removeClippedSubviews={Platform.OS === 'android'}

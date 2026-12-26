@@ -94,7 +94,10 @@ export default function Reciters() {
         return (
           <PressScale haptic="selection" selected={active} role="radio"
             accessibilityLabel={`Listen with ${r.label}${r.style ? `, ${r.style}` : ''}${active ? ', selected' : ''}`}
-            onPress={() => { update({ reciter: r.id }); router.push(`/now-playing?surah=${lastRead?.surah ?? 1}&ayah=${lastRead?.ayah ?? 1}`); }}
+            // Navigate first so the tap responds instantly; the
+            // store update follows in the same tick (now-playing's
+            // seamless reciter switch picks the new voice up).
+            onPress={() => { router.push(`/now-playing?surah=${lastRead?.surah ?? 1}&ayah=${lastRead?.ayah ?? 1}`); update({ reciter: r.id }); }}
             style={[s.cell, { width: cell, backgroundColor: colors.surface, borderColor: active ? colors.primary : colors.border }]}>
             <View>
               <ReciterAvatar id={r.id} label={r.label} arabic={r.arabic} photo={r.photo} focus={r.photoFocus} size={face} />

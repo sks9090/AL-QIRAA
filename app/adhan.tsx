@@ -56,40 +56,44 @@ export default function Adhan() {
   const params = useLocalSearchParams<{ voice?: string; prayer?: string; autoplay?: string }>();
   const [playingId, setPlayingId] = useState<AdhanVoiceId | null>(null);
   const [elapsed, setElapsed] = useState(0);
+  // Lazy: NO player exists until the user actually previews (or an
+  // alert autoplay lands here). Previously every voice was created
+  // on mount, decoding multi-MB files and janking screen entry for
+  // a preview most visits never play. One player at a time; it is
+  // kept after stop so replaying the same voice is instant, and
+  // replaced (old one killed) when a different voice is previewed.
   const playerRef = useRef<AudioPlayer | null>(null);
-  // Every voice preloaded on mount, so tapping preview plays
-  // instantly instead of decoding a multi-MB file first.
-  const poolRef = useRef<Map<AdhanVoiceId, AudioPlayer>>(new Map());
-  const listenedRef = useRef<Set<AudioPlayer>>(new Set());
+  const playerVoiceRef = useRef<AdhanVoiceId | null>(null);
   const ownerRef = useRef(nextAudioOwner('adhan'));
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
+  // Slider value lives locally while dragging: onValueChange used
+  // to write settings (persist + re-render every subscriber) on
+  // every step. Now dragging only moves local state + the live
+  // player's volume; settings commit once on sliding-complete.
+  const [volume, setVolume] = useState(() => clampAdhanVolume(settings.adhanVolume));
+  const volumeRef = useRef(volume);
+  volumeRef.current = volume;
+  const slidingRef = useRef(false);
+  useEffect(() => {
+    // Follow external changes (e.g. restored settings), never fight
+    // the user's thumb mid-drag.
+    if (!slidingRef.current) setVolume(clampAdhanVolume(settings.adhanVolume));
+  }, [settings.adhanVolume]);
 
   const stop = useCallback(() => {
-    // Pause and rewind, keep the preloaded player for instant replay.
+    // Pause and rewind, keep the created player for instant replay.
     deactivateLockScreen(playerRef.current);
     try { playerRef.current?.pause(); playerRef.current?.seekTo(0).catch(() => {}); } catch { /* noop */ }
-    playerRef.current = null;
     forgetAudioClaims({ owner: ownerRef.current });
     setPlayingId(null);
     setElapsed(0);
   }, []);
-  useEffect(() => {
-    // Preload all voices (bundled files; creation starts decoding).
-    for (const voice of ADHAN_VOICES) {
-      try {
-        if (!poolRef.current.has(voice.id)) {
-          poolRef.current.set(voice.id,
-            tunePlayer(createAudioPlayer(voice.full, RECITATION_PLAYER_OPTIONS)));
-        }
-      } catch { /* created on demand in play() */ }
-    }
-    const pool = poolRef.current;
-    return () => {
-      stop();
-      pool.forEach(pl => killPlayer(pl));
-      pool.clear();
-    };
+  useEffect(() => () => {
+    stop();
+    killPlayer(playerRef.current);
+    playerRef.current = null;
+    playerVoiceRef.current = null;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -97,29 +101,29 @@ export default function Adhan() {
     stop();
     try {
       ensurePlaybackAudioMode(true).catch(() => {});
-      let player = poolRef.current.get(voice.id);
-      if (!player) {
+      let player = playerRef.current;
+      if (!player || playerVoiceRef.current !== voice.id) {
+        // First preview of this voice: create its player now.
+        killPlayer(player);
         player = tunePlayer(createAudioPlayer(voice.full, RECITATION_PLAYER_OPTIONS));
-        poolRef.current.set(voice.id, player);
-      } else {
-        player.seekTo(0).catch(() => {});
-      }
-      player.volume = clampAdhanVolume(settingsRef.current.adhanVolume);
-      playerRef.current = player;
-      setPlayingId(voice.id);
-      if (!listenedRef.current.has(player)) {
-        listenedRef.current.add(player);
-        player.addListener('playbackStatusUpdate', (status: any) => {
-          if (playerRef.current !== player) return;
+        playerRef.current = player;
+        playerVoiceRef.current = voice.id;
+        const created = player;
+        created.addListener('playbackStatusUpdate', (status: any) => {
+          if (playerRef.current !== created) return;
           if (typeof status.currentTime === 'number') setElapsed(prev => (Math.floor(prev) === Math.floor(status.currentTime!) ? prev : status.currentTime!));
           if (status.didJustFinish || status.error) stop();
         });
+      } else {
+        player.seekTo(0).catch(() => {});
       }
+      player.volume = clampAdhanVolume(volumeRef.current);
+      setPlayingId(voice.id);
       claimAudio(() => {
         deactivateLockScreen(player); killPlayer(player);
-        poolRef.current.delete(voice.id);
         if (playerRef.current === player) {
           playerRef.current = null;
+          playerVoiceRef.current = null;
           setPlayingId(null);
           setElapsed(0);
         }
@@ -217,20 +221,30 @@ export default function Adhan() {
               Adhan volume
             </Text>
             <Text maxFontSizeMultiplier={1.6} style={[s.rowSub, { color: colors.muted }]}>
-              {Math.round(settings.adhanVolume * 100)}%
+              {Math.round(volume * 100)}%
             </Text>
           </View>
           <Slider
-            value={settings.adhanVolume}
+            value={volume}
             minimumValue={0} maximumValue={1} step={0.05}
             minimumTrackTintColor={colors.primary}
             maximumTrackTintColor={colors.surface2}
             thumbTintColor={colors.primary}
             accessibilityLabel="Adhan volume"
+            onSlidingStart={() => { slidingRef.current = true; }}
             onValueChange={v => {
-              const volume = clampAdhanVolume(v);
-              if (playerRef.current) playerRef.current.volume = volume;
-              update({ adhanVolume: volume });
+              const next = clampAdhanVolume(v);
+              volumeRef.current = next;
+              setVolume(next);
+              if (playerRef.current) playerRef.current.volume = next;
+            }}
+            onSlidingComplete={v => {
+              slidingRef.current = false;
+              const next = clampAdhanVolume(v);
+              volumeRef.current = next;
+              setVolume(next);
+              if (playerRef.current) playerRef.current.volume = next;
+              update({ adhanVolume: next });
             }} />
         </View>
       </Group>

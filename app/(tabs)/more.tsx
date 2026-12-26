@@ -83,10 +83,31 @@ function Picker<T extends string | number>({ icon, title, options, value, open, 
 }) {
   const colors = useColors();
   const [query, setQuery] = useState('');
+  // Opening the reciter picker used to mount every reciter row (with
+  // avatar) in one frame. Cap the initial render; search still runs
+  // over the full list, and "Show all" mounts the rest on demand.
+  // Expansion is keyed to the open-session + query, so reopening or
+  // typing re-caps without an effect resetting state after paint.
+  const [session, setSession] = useState(0);
+  const [prevOpen, setPrevOpen] = useState(open);
+  if (prevOpen !== open) {
+    setPrevOpen(open);
+    if (open) setSession(n => n + 1);
+  }
+  const [expandedKey, setExpandedKey] = useState<string | null>(null);
+  const expandKey = `${session}:${query}`;
+  const expanded = expandedKey === expandKey;
   const current = options.find(o => o.id === value);
   const shown = query.trim()
     ? options.filter(o => `${o.label} ${o.arabic ?? ''}`.toLowerCase().includes(query.trim().toLowerCase()))
     : options;
+  const CAP = 24;
+  const capped = !expanded && shown.length > CAP
+    ? (current && shown.includes(current) && !shown.slice(0, CAP).includes(current)
+      // Keep the selected reciter visible in the capped list.
+      ? [...shown.slice(0, CAP - 1), current]
+      : shown.slice(0, CAP))
+    : shown;
   return (
     <>
       {/* Current choice as subtitle: long labels (calculation methods)
@@ -116,13 +137,13 @@ function Picker<T extends string | number>({ icon, title, options, value, open, 
               )}
             </View>
           )}
-          {shown.map((o, i) => (
+          {capped.map((o, i) => (
         <Pressable key={String(o.id)} accessibilityRole="radio"
           accessibilityLabel={o.label}
           accessibilityState={{ selected: o.id === value, checked: o.id === value }}
           onPress={() => { haptic('selection'); onSelect(o.id); }}
           style={({ pressed }) => pressed && { backgroundColor: colors.pressed }}>
-          <View style={[s.optionRow, !(last && i === shown.length - 1) && {
+          <View style={[s.optionRow, !(last && i === capped.length - 1 && capped.length === shown.length) && {
             borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.separator,
           }]}>
             {!!avatars && <ReciterAvatar id={String(o.id)} label={o.label} arabic={o.arabic} photo={(o as any).photo} focus={(o as any).photoFocus} size={38} />}
@@ -149,6 +170,22 @@ function Picker<T extends string | number>({ icon, title, options, value, open, 
           </View>
         </Pressable>
           ))}
+          {shown.length > CAP && (
+            <Pressable accessibilityRole="button"
+              accessibilityLabel={expanded ? `Show fewer ${title} options` : `Show all ${shown.length} ${title} options`}
+              onPress={() => { haptic('selection'); setExpandedKey(expanded ? null : expandKey); }}
+              style={({ pressed }) => pressed && { backgroundColor: colors.pressed }}>
+              <View style={[s.optionRow, !last && {
+                borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.separator,
+              }]}>
+                <Text maxFontSizeMultiplier={1.6} style={[s.optionTitle, { color: colors.primary, fontWeight: '600' }]}>
+                  {expanded ? 'Show fewer' : `Show all ${shown.length}`}
+                </Text>
+                <Icon name={expanded ? 'chevron.up' : 'chevron.down'} size={12}
+                  color={colors.primary} weight="semibold" />
+              </View>
+            </Pressable>
+          )}
         </View>
       )}
     </>

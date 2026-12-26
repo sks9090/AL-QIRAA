@@ -281,6 +281,15 @@ export type WhatsNewRelease = {
  */
 export const WHATS_NEW_RELEASES: WhatsNewRelease[] = [
   {
+    version: '2.35.0',
+    title: "What's New",
+    intro: 'Everything opens instantly.',
+    items: [
+      { icon: 'bolt.fill', title: 'Instant everywhere', body: 'Tabs, lists and screens now open the moment you tap — no waiting, no blank flashes, no lag.' },
+      { icon: 'checkmark.seal.fill', title: 'Changes land instantly', body: 'Counters, reminders and settings change the instant you touch them, and saved content shows immediately while it refreshes quietly.' },
+    ],
+  },
+  {
     version: '2.34.0',
     title: "What's New",
     intro: 'Same icons everywhere, smoother tabs.',

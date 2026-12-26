@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Text, TextInput } from '../src/TText';
 import { Alert } from '../src/alert';
 import {
@@ -68,21 +68,45 @@ export default function Reminders() {
   const [showTimePicker, setShowTimePicker] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
+  // Latest list, synchronously: rapid toggles/deletes compute from
+  // this, not a render closure that may not have caught up.
+  const remindersRef = useRef<Reminder[]>([]);
+  const persistSeqRef = useRef(0);
+
   useEffect(() => {
-    loadReminders().then(r => { setReminders(r); setLoaded(true); }).catch(() => setLoaded(true));
+    loadReminders().then(r => {
+      remindersRef.current = r;
+      setReminders(r);
+      setLoaded(true);
+    }).catch(() => setLoaded(true));
   }, []);
 
+  // Optimistic: paint `next` NOW (switch flips, row appears/vanishes
+  // in the same frame as the tap), then persist + reschedule in the
+  // background. Previously the UI waited on saveReminders — and
+  // saveDraft on the full notification reschedule — before moving.
   const persist = useCallback(async (next: Reminder[], askPermission = false) => {
+    const seq = ++persistSeqRef.current;
+    remindersRef.current = next;
+    setReminders(next);
     const clean = await saveReminders(next);
-    setReminders(clean);
+    // Reconcile with the sanitised list only if nothing newer has
+    // painted since — a stale save resolving late must not revert
+    // a toggle/delete the user already sees.
+    if (seq === persistSeqRef.current) {
+      remindersRef.current = clean;
+      setReminders(clean);
+    }
     if (askPermission && clean.some(r => r.enabled)) {
       const granted = await requestNotificationPermission();
       if (!granted) {
-        setNotice('Reminders are saved, but notifications are off for ALQIRAA — allow them in your phone settings to hear them.');
+        if (seq === persistSeqRef.current) {
+          setNotice('Reminders are saved, but notifications are off for ALQIRAA — allow them in your phone settings to hear them.');
+        }
         return clean;
       }
     }
-    setNotice(null);
+    if (seq === persistSeqRef.current) setNotice(null);
     await syncPrayerNotifications(settings, placeFromSettings(settings), true).catch(() => {});
     return clean;
   }, [settings]);
@@ -93,7 +117,7 @@ export default function Reminders() {
     haptic('selection');
   };
 
-  const saveDraft = async () => {
+  const saveDraft = () => {
     if (!draft) return;
     const title = draft.title.trim();
     if (!title) {
@@ -107,22 +131,25 @@ export default function Reminders() {
       return;
     }
     const saved = { ...draft, title, hour, minute };
-    const exists = reminders.some(r => r.id === saved.id);
-    if (!exists && reminders.length >= MAX_REMINDERS) {
+    const current = remindersRef.current;
+    const exists = current.some(r => r.id === saved.id);
+    if (!exists && current.length >= MAX_REMINDERS) {
       Alert.alert('Reminder limit', `You can keep up to ${MAX_REMINDERS} reminders. Delete one to add another.`);
       return;
     }
-    await persist(
-      exists ? reminders.map(r => (r.id === saved.id ? saved : r)) : [...reminders, saved],
-      saved.enabled,
-    );
+    // Close the editor and show the saved row immediately; storage
+    // + rescheduling finish behind it (persist paints first).
     setDraft(null);
     haptic('success');
+    void persist(
+      exists ? current.map(r => (r.id === saved.id ? saved : r)) : [...current, saved],
+      saved.enabled,
+    );
   };
 
   const toggle = (r: Reminder, on: boolean) => {
     haptic('selection');
-    void persist(reminders.map(x => (x.id === r.id ? { ...x, enabled: on } : x)), on);
+    void persist(remindersRef.current.map(x => (x.id === r.id ? { ...x, enabled: on } : x)), on);
   };
 
   const remove = (r: Reminder) => {
@@ -130,7 +157,7 @@ export default function Reminders() {
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Delete', style: 'destructive',
-        onPress: () => { void persist(reminders.filter(x => x.id !== r.id)); },
+        onPress: () => { void persist(remindersRef.current.filter(x => x.id !== r.id)); },
       },
     ]);
   };

@@ -31,6 +31,6 @@ for (const id of ['madinah', 'makkah', 'beautiful', 'azeez', 'fajr']) {
   if (wav.readUInt32LE(24) !== 32000) errors.push(`adhan_${id}.wav must be 32kHz`);
 }
 const adhan = readFileSync(join(root, 'app/adhan.tsx'), 'utf8');
-if (!adhan.includes('poolRef')) errors.push('adhan previews must be preloaded');
+if (adhan.includes('poolRef')) errors.push('adhan previews must be lazy, not preloaded on mount');
 if (errors.length) { console.error('check-player-loading FAILED:\n' + errors.map(e => '  - ' + e).join('\n')); process.exit(1); }
 console.log('check-player-loading ok (no spinner, stall watchdog, equal backup buttons, adhan quality)');
