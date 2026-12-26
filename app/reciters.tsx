@@ -7,7 +7,9 @@ import { useRouter } from 'expo-router';
 import { useStore } from '../src/store';
 import { findReciter, RECITERS } from '../src/reciters';
 import { Chip, Icon, PressScale, ReciterAvatar, ScreenSub } from '../src/ui';
-import { radius, space } from '../src/theme';
+import { Platform } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { androidBottomReserve, radius, space } from '../src/theme';
 import { didYouMean, fuzzyRank } from '../src/fuzzy';
 
 /** Every reciter, one entry per person — tap a face, listen. */
@@ -15,6 +17,7 @@ export default function Reciters() {
   const { colors, settings, update, lastRead } = useStore();
   const router = useRouter();
   const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const [query, setQuery] = useState('');
   const reciterNames = (r: (typeof RECITERS)[number]) =>
     [r.label, r.arabic, r.style ?? '', ...(r.styles?.map(st => st.label) ?? [])];
@@ -83,7 +86,7 @@ export default function Reciters() {
       maxToRenderPerBatch={18}
       windowSize={7}
       removeClippedSubviews
-      contentContainerStyle={{ paddingBottom: 148 }}
+      contentContainerStyle={{ paddingBottom: 148 + (Platform.OS === 'android' ? androidBottomReserve(insets.bottom) : insets.bottom) }}
       columnWrapperStyle={{ gap: space.md, paddingHorizontal: space.gutter }}
       ItemSeparatorComponent={() => <View style={{ height: space.md }} />}
       renderItem={({ item: r }) => {
@@ -111,7 +114,7 @@ export default function Reciters() {
 }
 
 const s = StyleSheet.create({
-  search: { flexDirection: 'row', alignItems: 'center', gap: 9, marginHorizontal: space.gutter, marginTop: space.md, borderRadius: radius.pill, paddingHorizontal: 16, minHeight: 48 },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 9, marginHorizontal: space.gutter, marginTop: space.md, marginBottom: space.lg, borderRadius: radius.pill, paddingHorizontal: 16, minHeight: 48 },
   searchInput: { flex: 1, fontSize: 16, paddingVertical: 12 },
   clear: { padding: 4 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md, paddingHorizontal: space.gutter, marginTop: space.lg },
@@ -125,7 +128,7 @@ const s = StyleSheet.create({
   },
   name: { fontSize: 14, fontWeight: '600', letterSpacing: -0.2, textAlign: 'center', marginTop: 6 },
   sub: { fontSize: 12, textAlign: 'center' },
-  styleBox: { marginHorizontal: space.gutter, marginTop: space.lg, gap: 8 },
+  styleBox: { marginHorizontal: space.gutter, marginBottom: space.lg, gap: 8 },
   styleTitle: { fontSize: 15, fontWeight: '700' },
   styleRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   empty: { fontSize: 15, padding: 20, textAlign: 'center' },

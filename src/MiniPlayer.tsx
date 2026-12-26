@@ -9,7 +9,7 @@ import { getMiniPlayer, subscribeMiniPlayer } from './playback';
 import { shouldShowMiniPlayer } from './playerBar';
 import { useColors } from './store';
 import { Icon, PressScale, ReciterAvatar } from './ui';
-import { androidTabClearance, radius, space } from './theme';
+import { androidBottomReserve, androidTabClearance, radius, space } from './theme';
 
 /** Apple Music-style mini-player floating above the tab bar. */
 export function MiniPlayer() {
@@ -26,8 +26,11 @@ export function MiniPlayer() {
   // (a Now Playing session minimised into the reader stacked two
   // bars before; the reader bar now controls that session itself).
   if (!shouldShowMiniPlayer(pathname, mini) || !mini) return null;
+  const onTab = ['/', '/quran', '/ask', '/prayer', '/more'].includes(pathname);
   return (
-    <View style={[styles.wrap, { bottom: Platform.OS === 'android' ? androidTabClearance(insets.bottom) + 8 : insets.bottom + 58 }]}>
+    <View style={[styles.wrap, { bottom: Platform.OS === 'android'
+      ? (onTab ? androidTabClearance(insets.bottom) : androidBottomReserve(insets.bottom)) + 8
+      : insets.bottom + 58 }]}>
       <PressScale haptic="selection"
         accessibilityLabel={`Now playing ${mini.title}, ${mini.subtitle}. Tap to open the player.`}
         onPress={() => { const now=Date.now(); if (now-lastTap.current<900) return; lastTap.current=now; router.push(mini.expandRoute as never); }}

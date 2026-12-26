@@ -33,3 +33,14 @@ if (fail) process.exit(1);
 console.log('check-tabs: Android pill in-flow + route-based navigation (tappable) ✓');
 if (/navigation\.(navigate|emit)\(/.test(src)) { console.error('expo-router custom tabBar has no navigation prop — use navigateToTab/emitter'); fail++; }
 if (fail) process.exit(1);
+
+// v46.2: Android 3-button system nav must never overlay the pill/grid.
+const theme = readFileSync(new URL('../src/theme.ts', import.meta.url), 'utf8');
+if (!theme.includes('androidBottomReserve') || !theme.includes(': 48')) { console.error('android system-nav reserve missing'); fail++; }
+if (!src.includes('androidBottomReserve(insets.bottom)')) { console.error('tab pill must reserve system nav'); fail++; }
+const rec = readFileSync(new URL('../app/reciters.tsx', import.meta.url), 'utf8');
+if (!rec.includes('androidBottomReserve(insets.bottom)') || !rec.includes('marginBottom: space.lg')) { console.error('reciters clearance/search spacing missing'); fail++; }
+const qib = readFileSync(new URL('../src/qibla.tsx', import.meta.url), 'utf8');
+if (!qib.includes('useSharedValue') || !qib.includes('withTiming(currentAngle.current')) { console.error('qibla must glide on Reanimated UI thread'); fail++; }
+if (fail) process.exit(1);
+console.log('check-tabs: Android system-nav reserve + reciters spacing + qibla glide ✓');

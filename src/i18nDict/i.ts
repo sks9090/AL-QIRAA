@@ -35,7 +35,12 @@ export const I = {
     "Seven more reciters now show their real face, found with a free licence and credited. Where no freely-shareable portrait exists, we keep unique artwork rather than use a photo we have no right to share.": "سبعة قرّاء آخرون يظهرون وجههم الحقيقي، بترخيص حر مع ذكر المصدر. وحيث لا توجد صورة حرة، نبقي عملًا فنيًا فريدًا بدل صورة لا حق لنا في مشاركتها.",
     "Android tabs fixed.": "تم إصلاح تبويبات أندرويد.",
     "Tabs tap again": "التبويبات تعمل باللمس مجددًا",
-    "On Android the floating tab pill now responds to every tap — Home, Quran, Ask, Prayer and More all navigate as they should.": "على أندرويد تستجيب حبة التبويبات العائمة الآن لكل لمسة — الرئيسية والقرآن واسأل والصلاة والمزيد كلها تنتقل كما يجب."
+    "On Android the floating tab pill now responds to every tap — Home, Quran, Ask, Prayer and More all navigate as they should.": "على أندرويد تستجيب حبة التبويبات العائمة الآن لكل لمسة — الرئيسية والقرآن واسأل والصلاة والمزيد كلها تنتقل كما يجب.",
+    "Clear of the Android buttons, smoother Qibla.": "بعيد عن أزرار أندرويد، قبلة أنعم.",
+    "Nothing hides under Android buttons": "لا شيء يختبئ تحت أزرار أندرويد",
+    "On Android phones with the three system buttons, the tab pill, mini-player and reciter grid now sit clear above them instead of sliding underneath. The reciter search bar also stands apart from the grid.": "على هواتف أندرويد ذات الأزرار الثلاثة، تجلس حبة التبويبات والمشغّل المصغّر وشبكة القرّاء الآن بوضوح فوقها بدل الانزلاق تحتها. وشريط بحث القرّاء منفصل أيضًا عن الشبكة.",
+    "Qibla glides": "القبلة تنساب",
+    "The compass dial now turns on the display thread and glides between readings on Android and iPhone — no stepping, no lag, calmer numbers.": "قرص البوصلة يدور الآن على خيط العرض وينساب بين القراءات على أندرويد وآيفون — بدون خطوات، بدون تأخير، أرقام أهدأ."
   },
   "ur": {
     "See all": "سب دیکھیں",
@@ -73,7 +78,12 @@ export const I = {
     "Seven more reciters now show their real face, found with a free licence and credited. Where no freely-shareable portrait exists, we keep unique artwork rather than use a photo we have no right to share.": "سات مزید قاری اصل چہرہ دکھاتے ہیں، مفت لائسنس اور حوالے کے ساتھ۔ جہاں آزاد تصویر نہیں، وہاں منفرد آرٹ ورک رکھتے ہیں۔",
     "Android tabs fixed.": "Android ٹیبز ٹھیک ہو گئے۔",
     "Tabs tap again": "ٹیبز پھر ٹیپ ہوتے ہیں",
-    "On Android the floating tab pill now responds to every tap — Home, Quran, Ask, Prayer and More all navigate as they should.": "Android پر تیرتی ٹیب گولی اب ہر ٹیپ پر جواب دیتی ہے — ہوم، قرآن، پوچھیں، نماز اور مزید سب درست منتقل ہوتے ہیں۔"
+    "On Android the floating tab pill now responds to every tap — Home, Quran, Ask, Prayer and More all navigate as they should.": "Android پر تیرتی ٹیب گولی اب ہر ٹیپ پر جواب دیتی ہے — ہوم، قرآن، پوچھیں، نماز اور مزید سب درست منتقل ہوتے ہیں۔",
+    "Clear of the Android buttons, smoother Qibla.": "Android بٹنوں سے صاف، ہموار قبلہ۔",
+    "Nothing hides under Android buttons": "Android بٹنوں کے نیچے کچھ نہیں چھپتا",
+    "On Android phones with the three system buttons, the tab pill, mini-player and reciter grid now sit clear above them instead of sliding underneath. The reciter search bar also stands apart from the grid.": "تین سسٹم بٹنوں والے Android فونز پر ٹیب گولی، منی پلیئر اور قاری گرڈ اب ان کے نیچے پھسلنے کے بجائے صاف اوپر رہتے ہیں۔ قاری تلاش بار بھی گرڈ سے الگ ہے۔",
+    "Qibla glides": "قبلہ سرکتا ہے",
+    "The compass dial now turns on the display thread and glides between readings on Android and iPhone — no stepping, no lag, calmer numbers.": "کمپاس ڈائل اب ڈسپلے تھریڈ پر گھومتا ہے اور Android اور iPhone پر ریڈنگز کے درمیان سرکتا ہے — کوئی قدم نہیں، کوئی وقفہ نہیں، پرسکون نمبر۔"
   },
   "fr": {
     "See all": "Tout voir",
@@ -111,7 +121,12 @@ export const I = {
     "Seven more reciters now show their real face, found with a free licence and credited. Where no freely-shareable portrait exists, we keep unique artwork rather than use a photo we have no right to share.": "Sept récitateurs de plus montrent leur vrai visage, sous licence libre et crédité. Sans portrait librement partageable, nous gardons une illustration unique.",
     "Android tabs fixed.": "Onglets Android réparés.",
     "Tabs tap again": "Les onglets répondent à nouveau",
-    "On Android the floating tab pill now responds to every tap — Home, Quran, Ask, Prayer and More all navigate as they should.": "Sur Android, la pilule d'onglets flottante répond désormais à chaque toucher — Accueil, Coran, Demander, Prière et Plus naviguent comme il faut."
+    "On Android the floating tab pill now responds to every tap — Home, Quran, Ask, Prayer and More all navigate as they should.": "Sur Android, la pilule d'onglets flottante répond désormais à chaque toucher — Accueil, Coran, Demander, Prière et Plus naviguent comme il faut.",
+    "Clear of the Android buttons, smoother Qibla.": "Dégagé des boutons Android, Qibla plus fluide.",
+    "Nothing hides under Android buttons": "Rien ne se cache sous les boutons Android",
+    "On Android phones with the three system buttons, the tab pill, mini-player and reciter grid now sit clear above them instead of sliding underneath. The reciter search bar also stands apart from the grid.": "Sur les téléphones Android avec les trois boutons système, la pilule d'onglets, le mini-lecteur et la grille des récitateurs se placent désormais clairement au-dessus au lieu de glisser dessous. La barre de recherche des récitateurs est aussi séparée de la grille.",
+    "Qibla glides": "La Qibla glisse",
+    "The compass dial now turns on the display thread and glides between readings on Android and iPhone — no stepping, no lag, calmer numbers.": "Le cadran de la boussole tourne désormais sur le fil d'affichage et glisse entre les relevés sur Android et iPhone — aucun pas, aucun retard, des chiffres plus calmes."
   },
   "es": {
     "See all": "Ver todo",
@@ -149,7 +164,12 @@ export const I = {
     "Seven more reciters now show their real face, found with a free licence and credited. Where no freely-shareable portrait exists, we keep unique artwork rather than use a photo we have no right to share.": "Siete recitadores más muestran su rostro real, con licencia libre y crédito. Sin retrato libremente compartible, mantenemos una ilustración única.",
     "Android tabs fixed.": "Pestañas de Android reparadas.",
     "Tabs tap again": "Las pestañas responden otra vez",
-    "On Android the floating tab pill now responds to every tap — Home, Quran, Ask, Prayer and More all navigate as they should.": "En Android la píldora flotante de pestañas ahora responde a cada toque: Inicio, Corán, Preguntar, Oración y Más navegan como deben."
+    "On Android the floating tab pill now responds to every tap — Home, Quran, Ask, Prayer and More all navigate as they should.": "En Android la píldora flotante de pestañas ahora responde a cada toque: Inicio, Corán, Preguntar, Oración y Más navegan como deben.",
+    "Clear of the Android buttons, smoother Qibla.": "Libre de los botones de Android, Qibla más suave.",
+    "Nothing hides under Android buttons": "Nada se esconde bajo los botones de Android",
+    "On Android phones with the three system buttons, the tab pill, mini-player and reciter grid now sit clear above them instead of sliding underneath. The reciter search bar also stands apart from the grid.": "En teléfonos Android con los tres botones del sistema, la píldora de pestañas, el minirreproductor y la cuadrícula de recitadores ahora quedan claros encima en vez de deslizarse debajo. La barra de búsqueda de recitadores también se separa de la cuadrícula.",
+    "Qibla glides": "La Qibla se desliza",
+    "The compass dial now turns on the display thread and glides between readings on Android and iPhone — no stepping, no lag, calmer numbers.": "El dial de la brújula ahora gira en el hilo de pantalla y se desliza entre lecturas en Android y iPhone: sin pasos, sin retraso, números más tranquilos."
   },
   "tr": {
     "See all": "Tümünü gör",
@@ -187,7 +207,12 @@ export const I = {
     "Seven more reciters now show their real face, found with a free licence and credited. Where no freely-shareable portrait exists, we keep unique artwork rather than use a photo we have no right to share.": "Yedi okuyucu daha gerçek yüzünü gösteriyor; ücretsiz lisans ve kaynak belirtildi. Özgürce paylaşılabilen portre yoksa benzersiz çizimi koruyoruz.",
     "Android tabs fixed.": "Android sekmeleri düzeltildi.",
     "Tabs tap again": "Sekmeler yine dokunulabilir",
-    "On Android the floating tab pill now responds to every tap — Home, Quran, Ask, Prayer and More all navigate as they should.": "Android'de yüzen sekme hapı artık her dokunuşa yanıt veriyor — Ana Sayfa, Kur'an, Sor, Namaz ve Daha Fazla gerektiği gibi gidiyor."
+    "On Android the floating tab pill now responds to every tap — Home, Quran, Ask, Prayer and More all navigate as they should.": "Android'de yüzen sekme hapı artık her dokunuşa yanıt veriyor — Ana Sayfa, Kur'an, Sor, Namaz ve Daha Fazla gerektiği gibi gidiyor.",
+    "Clear of the Android buttons, smoother Qibla.": "Android düğmelerinden uzak, daha akıcı Kıble.",
+    "Nothing hides under Android buttons": "Android düğmelerinin altında hiçbir şey gizlenmez",
+    "On Android phones with the three system buttons, the tab pill, mini-player and reciter grid now sit clear above them instead of sliding underneath. The reciter search bar also stands apart from the grid.": "Üç sistem düğmeli Android telefonlarda sekme hapı, mini oynatıcı ve okuyucu ızgarası artık altlarına kaymak yerine net biçimde üstlerinde duruyor. Okuyucu arama çubuğu da ızgaradan ayrı.",
+    "Qibla glides": "Kıble kayıyor",
+    "The compass dial now turns on the display thread and glides between readings on Android and iPhone — no stepping, no lag, calmer numbers.": "Pusula kadranı artık ekran iş parçacığında dönüyor ve Android ile iPhone'da okumalar arasında kayıyor — adım yok, gecikme yok, daha sakin sayılar."
   },
   "id": {
     "See all": "Lihat semua",
@@ -225,7 +250,12 @@ export const I = {
     "Seven more reciters now show their real face, found with a free licence and credited. Where no freely-shareable portrait exists, we keep unique artwork rather than use a photo we have no right to share.": "Tujuh qari lagi menampilkan wajah aslinya, lisensi bebas dan dicantumkan sumbernya. Tanpa potret bebas, kami mempertahankan karya unik.",
     "Android tabs fixed.": "Tab Android diperbaiki.",
     "Tabs tap again": "Tab bisa diketuk lagi",
-    "On Android the floating tab pill now responds to every tap — Home, Quran, Ask, Prayer and More all navigate as they should.": "Di Android pil tab melayang kini merespons setiap ketukan — Beranda, Quran, Tanya, Salat, dan Lainnya semua bernavigasi sebagaimana mestinya."
+    "On Android the floating tab pill now responds to every tap — Home, Quran, Ask, Prayer and More all navigate as they should.": "Di Android pil tab melayang kini merespons setiap ketukan — Beranda, Quran, Tanya, Salat, dan Lainnya semua bernavigasi sebagaimana mestinya.",
+    "Clear of the Android buttons, smoother Qibla.": "Bebas dari tombol Android, Kiblat lebih mulus.",
+    "Nothing hides under Android buttons": "Tidak ada yang tersembunyi di bawah tombol Android",
+    "On Android phones with the three system buttons, the tab pill, mini-player and reciter grid now sit clear above them instead of sliding underneath. The reciter search bar also stands apart from the grid.": "Di ponsel Android dengan tiga tombol sistem, pil tab, mini-player, dan kisi qari kini berada jelas di atasnya, bukan meluncur ke bawah. Bilah pencarian qari juga terpisah dari kisi.",
+    "Qibla glides": "Kiblat meluncur mulus",
+    "The compass dial now turns on the display thread and glides between readings on Android and iPhone — no stepping, no lag, calmer numbers.": "Dial kompas kini berputar di utas tampilan dan meluncur antar pembacaan di Android dan iPhone — tanpa langkah, tanpa jeda, angka lebih tenang."
   },
   "ms": {
     "See all": "Lihat semua",
@@ -263,7 +293,12 @@ export const I = {
     "Seven more reciters now show their real face, found with a free licence and credited. Where no freely-shareable portrait exists, we keep unique artwork rather than use a photo we have no right to share.": "Tujuh qari lagi menunjukkan wajah sebenar, lesen bebas dan dikreditkan. Tanpa potret bebas dikongsi, kami kekalkan karya unik.",
     "Android tabs fixed.": "Tab Android dibaiki.",
     "Tabs tap again": "Tab boleh diketuk semula",
-    "On Android the floating tab pill now responds to every tap — Home, Quran, Ask, Prayer and More all navigate as they should.": "Di Android pil tab terapung kini bertindak balas pada setiap ketukan — Laman Utama, Quran, Tanya, Solat dan Lagi semuanya bernavigasi sebagaimana sepatutnya."
+    "On Android the floating tab pill now responds to every tap — Home, Quran, Ask, Prayer and More all navigate as they should.": "Di Android pil tab terapung kini bertindak balas pada setiap ketukan — Laman Utama, Quran, Tanya, Solat dan Lagi semuanya bernavigasi sebagaimana sepatutnya.",
+    "Clear of the Android buttons, smoother Qibla.": "Jelas daripada butang Android, Qiblat lebih lancar.",
+    "Nothing hides under Android buttons": "Tiada apa tersembunyi di bawah butang Android",
+    "On Android phones with the three system buttons, the tab pill, mini-player and reciter grid now sit clear above them instead of sliding underneath. The reciter search bar also stands apart from the grid.": "Pada telefon Android dengan tiga butang sistem, pil tab, pemain mini dan grid qari kini duduk jelas di atasnya, bukan meluncur ke bawah. Bar carian qari juga berasingan daripada grid.",
+    "Qibla glides": "Qiblat meluncur lancar",
+    "The compass dial now turns on the display thread and glides between readings on Android and iPhone — no stepping, no lag, calmer numbers.": "Dail kompas kini berpusing pada utas paparan dan meluncur antara bacaan pada Android dan iPhone — tiada langkah, tiada lengah, nombor lebih tenang."
   },
   "so": {
     "See all": "Dhammaan arag",
@@ -301,6 +336,11 @@ export const I = {
     "Seven more reciters now show their real face, found with a free licence and credited. Where no freely-shareable portrait exists, we keep unique artwork rather than use a photo we have no right to share.": "Toddoba qari oo kale ayaa muujinaya wajigooda dhabta ah, ruqsad xor ah lana sheegay isha. Sawir xor ah la'aan, farshaxan gaar ah ayaan haynaa.",
     "Android tabs fixed.": "Tab-yada Android waa la hagaajiyay.",
     "Tabs tap again": "Tab-yadu mar kale waa la taaban karaa",
-    "On Android the floating tab pill now responds to every tap — Home, Quran, Ask, Prayer and More all navigate as they should.": "Android, kiniinka tab-yada sabbaynaya hadda wuu ka jawaabaa taabasho kasta — Hoyga, Qur'aanka, Weydii, Salaadda iyo Wax kale dhammaan si sax ah ayay u socdaan."
+    "On Android the floating tab pill now responds to every tap — Home, Quran, Ask, Prayer and More all navigate as they should.": "Android, kiniinka tab-yada sabbaynaya hadda wuu ka jawaabaa taabasho kasta — Hoyga, Qur'aanka, Weydii, Salaadda iyo Wax kale dhammaan si sax ah ayay u socdaan.",
+    "Clear of the Android buttons, smoother Qibla.": "Ka fog badhamada Android, Qiblo siman.",
+    "Nothing hides under Android buttons": "Waxba kuma dhuumanayaan badhamada Android hoostooda",
+    "On Android phones with the three system buttons, the tab pill, mini-player and reciter grid now sit clear above them instead of sliding underneath. The reciter search bar also stands apart from the grid.": "Telefoonada Android ee leh saddexda badhan ee nidaamka, kiniinka tab-ka, ciyaaryahanka yar iyo shabakadda quraada waxay hadda si cad u fadhiyaan korkooda halkii ay hoos u siiban lahaayeen. Baarka raadinta quraaduna wuu ka go'an yahay shabakadda.",
+    "Qibla glides": "Qiblada si siman ayay u socotaa",
+    "The compass dial now turns on the display thread and glides between readings on Android and iPhone — no stepping, no lag, calmer numbers.": "Saacadda kombuyuutarku hadda waxay ku wareegtaa dunka muuqaalka oo si siman u socotaa akhrisyada dhexdooda Android iyo iPhone — tallaabo ma jirto, dib u dhac ma jiro, tirooyin deggan."
   }
 };

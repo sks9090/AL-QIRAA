@@ -281,6 +281,15 @@ export type WhatsNewRelease = {
  */
 export const WHATS_NEW_RELEASES: WhatsNewRelease[] = [
   {
+    version: '2.32.2',
+    title: "What's New",
+    intro: 'Clear of the Android buttons, smoother Qibla.',
+    items: [
+      { icon: 'checkmark.circle.fill', title: 'Nothing hides under Android buttons', body: 'On Android phones with the three system buttons, the tab pill, mini-player and reciter grid now sit clear above them instead of sliding underneath. The reciter search bar also stands apart from the grid.' },
+      { icon: 'location.north.line.fill', title: 'Qibla glides', body: 'The compass dial now turns on the display thread and glides between readings on Android and iPhone — no stepping, no lag, calmer numbers.' },
+    ],
+  },
+  {
     version: '2.32.1',
     title: "What's New",
     intro: 'Android tabs fixed.',

@@ -43,7 +43,16 @@ export const radius = { sm: 10, md: 14, lg: 20, card: 20, xl: 24, pill: 999 };
 
 /** v46 Android-only iPhone-style chrome geometry. iOS keeps native. */
 export const ANDROID_TAB_BAR_HEIGHT = 64;
-export const androidTabClearance = (bottomInset: number) => ANDROID_TAB_BAR_HEIGHT + Math.max(bottomInset, 12);
+/** Android system-nav reserve. Expo Go on 3-button-nav phones reports
+ *  insets.bottom = 0 while the translucent system bar (||| O <, ~48dp)
+ *  still overlays the app — the tab pill and Reciters grid slid under
+ *  it (Zakaria's screenshot). A reported inset is trusted (gesture nav
+ *  reports ~16-24); zero means unreported, so reserve the full
+ *  3-button bar. Nothing tappable may sit inside this reserve. */
+export const androidBottomReserve = (bottomInset: number) =>
+  bottomInset > 0 ? Math.max(bottomInset, 12) : 48;
+export const androidTabClearance = (bottomInset: number) =>
+  ANDROID_TAB_BAR_HEIGHT + androidBottomReserve(bottomInset);
 
 /**
  * iOS type scale. Weights stay at 400/500/600/700 — anything heavier

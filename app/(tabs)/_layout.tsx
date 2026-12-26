@@ -5,7 +5,7 @@ import { Tabs } from 'expo-router';
 import { NativeTabs } from 'expo-router/native-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon, haptic } from '../../src/ui';
-import { ANDROID_TAB_BAR_HEIGHT } from '../../src/theme';
+import { ANDROID_TAB_BAR_HEIGHT, androidBottomReserve } from '../../src/theme';
 import { useTheme, useSettings } from '../../src/store';
 import { t } from '../../src/i18n';
 
@@ -60,7 +60,7 @@ function AndroidTabBar({ state, emitter, navigateToTab }: any) {
   // here creates the floating look inside real, tappable bounds.
   return (
     <View style={[styles.androidWrap, {
-      paddingBottom: Math.max(insets.bottom, 12), backgroundColor: colors.bg,
+      paddingBottom: androidBottomReserve(insets.bottom), backgroundColor: colors.bg,
     }]}>
       <View style={[styles.androidBar, {
         backgroundColor: dark ? 'rgba(28,36,31,0.94)' : 'rgba(255,255,255,0.94)',

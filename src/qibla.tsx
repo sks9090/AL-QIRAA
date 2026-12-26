@@ -2,8 +2,12 @@ import { currentLanguage, localeTag } from './i18n';
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Text } from './TText';
 import {
-  Animated, Platform, Pressable, StyleSheet, useWindowDimensions, View,
+  Platform, Pressable, StyleSheet, useWindowDimensions, View,
 } from 'react-native';
+import Reanimated, {
+  cancelAnimation, Easing as REasing, useAnimatedStyle, useSharedValue,
+  withRepeat, withSequence, withTiming,
+} from 'react-native-reanimated';
 import AsyncStorage from './storage';
 import { Accelerometer, Magnetometer } from 'expo-sensors';
 import * as Location from 'expo-location';
@@ -526,8 +530,8 @@ export const QiblaCompass = memo(function QiblaCompass({ qibla, city, active, co
   const qiblaDeg = qibla !== null && Number.isFinite(qibla) ? norm360(qibla) : null;
   const [themeId, setThemeId] = useState<CompassThemeId>('emerald');
   const [headingLabel, setHeadingLabel] = useState<number | null>(null);
-  const dialSpin = useRef(new Animated.Value(0)).current;
-  const glow = useRef(new Animated.Value(0)).current;
+  const dialSpin = useSharedValue(0);
+  const glow = useSharedValue(0);
   const currentAngle = useRef(0);
   const headingRef = useRef<number | null>(null);
   const smoothRef = useRef<{ x: number; y: number } | null>(null);
@@ -571,23 +575,26 @@ export const QiblaCompass = memo(function QiblaCompass({ qibla, city, active, co
 
   const theme = COMPASS_THEMES.find(x => x.id === themeId) ?? COMPASS_THEMES[0];
 
-  const rotate = useMemo(
-    () => dialSpin.interpolate({ inputRange: [-360, 360], outputRange: ['-360deg', '360deg'] }),
-    [dialSpin]);
+  // Reanimated: rotation interpolates on the UI thread between sensor
+  // ticks, so the dial glides at display rate (60/120Hz) instead of
+  // stepping at sensor rate — no React re-render per reading.
+  const dialStyle = useAnimatedStyle(() => ({
+    transform: [{ rotate: `${dialSpin.value}deg` }],
+  }));
+  const glowStyle = useAnimatedStyle(() => ({ opacity: glow.value }));
 
   // Alignment glow breathes gently while locked on (native driver).
   // It must not keep looping while the compass is off-screen.
   useEffect(() => {
-    if (!aligned || !active) { glow.setValue(0); return; }
+    if (!aligned || !active) { cancelAnimation(glow); glow.value = withTiming(0, { duration: 200 }); return; }
     // Android: a breathing full-dial ring is a large-area opacity
     // animation over the rotating dial — static glow, same signal.
-    if (reducedMotion || IS_ANDROID) { glow.setValue(0.7); return; }
-    const loop = Animated.loop(Animated.sequence([
-      Animated.timing(glow, { toValue: 1, duration: 800, useNativeDriver: true }),
-      Animated.timing(glow, { toValue: 0.35, duration: 800, useNativeDriver: true }),
-    ]));
-    loop.start();
-    return () => loop.stop();
+    if (reducedMotion || IS_ANDROID) { glow.value = withTiming(0.7, { duration: 200 }); return; }
+    glow.value = withRepeat(withSequence(
+      withTiming(1, { duration: 800, easing: REasing.inOut(REasing.ease) }),
+      withTiming(0.35, { duration: 800, easing: REasing.inOut(REasing.ease) }),
+    ), -1, false);
+    return () => cancelAnimation(glow);
   }, [aligned, active, glow, reducedMotion]);
 
   /** Aim the dial. Butter-smooth = three things together:
@@ -604,9 +611,13 @@ export const QiblaCompass = memo(function QiblaCompass({ qibla, city, active, co
     const q = qiblaRef.current;
     const target = -deg;
     const delta = ((target - currentAngle.current + 540) % 360) - 180;
-    if (Math.abs(delta) > (IS_ANDROID ? 0.2 : 0.05)) {
+    if (Math.abs(delta) > 0.05) {
       currentAngle.current += delta;
-      dialSpin.setValue(currentAngle.current);
+      // UI-thread glide to the new heading over ~90ms: sensor ticks
+      // (~60Hz) never show as steps, and a still phone stays still.
+      dialSpin.value = withTiming(currentAngle.current, {
+        duration: 90, easing: REasing.out(REasing.quad),
+      });
     }
     const diff = q === null ? 180 : Math.abs((((q - deg) + 540) % 360) - 180);
     const isAligned = q !== null && headingRef.current !== null
@@ -618,10 +629,12 @@ export const QiblaCompass = memo(function QiblaCompass({ qibla, city, active, co
     }
     // Heading readout at 4Hz — lively, but not a re-render storm.
     const now = Date.now();
-    if (now - labelAtRef.current > (IS_ANDROID ? 500 : 250)) {
-      labelAtRef.current = now;
+    if (now - labelAtRef.current > 250) {
       const rounded = roundDeg(deg);
-      if (rounded !== labelValueRef.current) {
+      const jump = labelValueRef.current === null ? 999
+        : Math.abs(((rounded - labelValueRef.current + 540) % 360) - 180);
+      if (jump >= 2 || now - labelAtRef.current > 1000) {
+        labelAtRef.current = now;
         labelValueRef.current = rounded;
         setHeadingLabel(rounded);
       }
@@ -679,7 +692,7 @@ export const QiblaCompass = memo(function QiblaCompass({ qibla, city, active, co
       if (!prev) {
         smoothRef.current = { x: ux, y: uy };
       } else {
-        const alpha = 1 - Math.exp(-dt / (IS_ANDROID ? 110 : 140));
+        const alpha = 1 - Math.exp(-dt / 100);
         const sx = prev.x + (ux - prev.x) * alpha;
         const sy = prev.y + (uy - prev.y) * alpha;
         const sm = Math.hypot(sx, sy) || 1;
@@ -711,7 +724,7 @@ export const QiblaCompass = memo(function QiblaCompass({ qibla, city, active, co
         if (!ok) { unavailableRef.current = true; setUnavailable(true); return; }
         // Gravity for tilt compensation; if it never arrives the
         // flat-only formula below still works with the phone flat.
-        Accelerometer.setUpdateInterval(IS_ANDROID ? 50 : 33);
+        Accelerometer.setUpdateInterval(16);
         accelSub = Accelerometer.addListener(a => {
           if (!Number.isFinite(a.x) || !Number.isFinite(a.y) || !Number.isFinite(a.z)) return;
           accel = accel === null ? { x: a.x, y: a.y, z: a.z } : {
@@ -720,7 +733,7 @@ export const QiblaCompass = memo(function QiblaCompass({ qibla, city, active, co
             z: accel.z + (a.z - accel.z) * 0.3,
           };
         });
-        Magnetometer.setUpdateInterval(IS_ANDROID ? 50 : 33);
+        Magnetometer.setUpdateInterval(16);
         magSub = Magnetometer.addListener(({ x, y, z }) => {
           if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) return;
           if (Math.hypot(x, y, z) < 1) return;
@@ -814,20 +827,20 @@ export const QiblaCompass = memo(function QiblaCompass({ qibla, city, active, co
         accessibilityLabel={qiblaDeg !== null
           ? `Qibla compass. Qibla is ${roundDeg(qiblaDeg)} degrees ${point16(qiblaDeg)} from north${aligned ? '. You are facing the Qibla' : ''}.`
           : 'Qibla compass, calculating direction'}>
-        <Animated.View pointerEvents="none"
-          style={[s.glowRing, {
+        <Reanimated.View pointerEvents="none"
+          style={[s.glowRing, glowStyle, {
             width: dialSize + 14, height: dialSize + 14,
             borderRadius: (dialSize + 14) / 2,
-            borderColor: colors.primary, shadowColor: colors.primary, opacity: glow,
+            borderColor: colors.primary, shadowColor: colors.primary,
             ...(IS_ANDROID ? { shadowOpacity: 0, elevation: 0 } : null),
           }]} />
         {/* Artwork stays 300pt; one native-driver scale fits it to the
             card. The needle scales with the dial so they never drift. */}
         <View style={{ width: SIZE, height: SIZE, transform: [{ scale: dialScale }] }}>
-          <Animated.View collapsable={false} renderToHardwareTextureAndroid
-            style={{ transform: [{ rotate }] }}>
+          <Reanimated.View collapsable={false} renderToHardwareTextureAndroid
+            style={dialStyle}>
             <CompassDial theme={theme} qibla={qiblaDeg} aligned={aligned} />
-          </Animated.View>
+          </Reanimated.View>
           <View collapsable={false} renderToHardwareTextureAndroid style={StyleSheet.absoluteFill}>
             <FixedNeedle theme={theme} aligned={aligned} alignedColor={colors.primary} />
           </View>
