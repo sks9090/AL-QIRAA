@@ -5,7 +5,10 @@
  * - PressScale has no scale/opacity press feedback (highlight only)
  * - AnimatedCount has no scale pop; adhkar counter stays sharp
  * - no pressed-opacity feedback anywhere in app/src */
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync, mkdtempSync } from 'node:fs';
+import { execSync } from 'node:child_process';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const root = new URL('..', import.meta.url).pathname;
@@ -99,6 +102,41 @@ for (const file of [...walk(join(root, 'app')), ...walk(join(root, 'src'))]) {
     fails.push(`${file.slice(root.length)}: android ripple over content`);
   }
 }
+
+/* Rename regression (v46.4): deleting "My Playlist" to type a new
+ * name snapped back within a fraction of a second because
+ * sanitizePlaylists refilled an empty title on every keystroke
+ * save. Simulate the exact keystroke sequence against the real
+ * compiled module: delete to empty, type a new name, merge with
+ * an older synced copy — the typed name must survive every step. */
+need(!playlists.includes("cleanStr(r.title, 80) || 'My Playlist'"),
+  'sanitize must never refill an empty playlist title');
+need(playlists.includes('playlistDisplayTitle'), 'display-title fallback missing');
+need(detail.includes('titleDraft') && detail.includes('titleFocused'),
+  'playlist title input must use an authoritative local draft');
+need(!detail.includes('value={playlist.title}'),
+  'title input must not be controlled by the store value');
+try {
+  const out = mkdtempSync(join(tmpdir(), 'alqiraa-playlists-'));
+  execSync(`./node_modules/.bin/tsc src/playlists.ts --ignoreConfig --module commonjs --target es2020 --skipLibCheck --outDir ${out}`,
+    { cwd: root, stdio: 'pipe' });
+  const req = createRequire(import.meta.url);
+  const m = req(join(out, 'playlists.js'));
+  let pl = m.createPlaylist();
+  const seq = ['My Playlis', 'My Playl', 'My ', '', 'F', 'Fa', 'Fajr mornings'];
+  for (const t of seq) {
+    pl = m.sanitizePlaylists([{ ...pl, title: t, updatedAt: Date.now() }])[0];
+    need(pl.title === t, `rename keystroke ${JSON.stringify(t)} became ${JSON.stringify(pl.title)}`);
+  }
+  need(m.playlistDisplayTitle({ title: '' }) === 'My Playlist',
+    'empty title must display as My Playlist without being stored');
+  const olderRemote = [{ ...pl, title: 'My Playlist', updatedAt: pl.updatedAt - 1000 }];
+  need(m.mergePlaylists([pl], olderRemote)[0].title === 'Fajr mornings',
+    'older synced copy must not overwrite the typed name');
+} catch (e) {
+  fails.push('playlist rename simulation failed: ' + (e.message || e));
+}
+
 
 if (fails.length) {
   console.error('check-playlists FAILED:\n- ' + fails.join('\n- '));

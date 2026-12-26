@@ -281,6 +281,14 @@ export type WhatsNewRelease = {
  */
 export const WHATS_NEW_RELEASES: WhatsNewRelease[] = [
   {
+    version: '2.32.4',
+    title: "What's New",
+    intro: 'Your playlist name sticks.',
+    items: [
+      { icon: 'music.note.list', title: 'Name it anything', body: 'Deleting My Playlist to type your own name no longer snaps back — clear it, type whatever you like, and it stays yours.' },
+    ],
+  },
+  {
     version: '2.32.3',
     title: "What's New",
     intro: 'Playlist names, no ghosting.',

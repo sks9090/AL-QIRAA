@@ -25,7 +25,7 @@ import {
   type QueueItem,
 } from '../src/queue';
 import {
-  PLAYLIST_PALETTES, playlistQueue, visiblePlaylists,
+  PLAYLIST_PALETTES, playlistDisplayTitle, playlistQueue, visiblePlaylists,
 } from '../src/playlists';
 import { PlaylistCover } from '../src/PlaylistCover';
 import { RECITERS, findReciter } from '../src/reciters';
@@ -226,7 +226,7 @@ function NowPlayingScreen({ params }: {
     return {
       title: target.name,
       artist: rec?.label ?? 'ALQIRAA',
-      albumTitle: `${playlist?.title ?? 'ALQIRAA'} · ${rec?.surahAudio ? 'Whole surah' : `Ayah ${ayahNo}`}`,
+      albumTitle: `${playlist ? playlistDisplayTitle(playlist) : 'ALQIRAA'} · ${rec?.surahAudio ? 'Whole surah' : `Ayah ${ayahNo}`}`,
       artworkUrl: rec?.photo,
     };
   }, [playlist?.title]);
@@ -1319,7 +1319,7 @@ function NowPlayingScreen({ params }: {
               {playlist ? 'Your Playlist' : 'Now Playing'}
             </Text>
             <Text maxFontSizeMultiplier={1.3} numberOfLines={1} style={s.topTitle}>
-              {playlist?.title ?? item.name}
+              {playlist ? playlistDisplayTitle(playlist) : item.name}
             </Text>
           </View>
           {!playlist && (

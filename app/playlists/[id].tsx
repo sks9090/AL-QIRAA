@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Text, TextInput } from '../../src/TText';
 import { Alert } from '../../src/alert';
 import {
@@ -12,7 +12,7 @@ import { Directory, File, Paths } from 'expo-file-system';
 import { useStore } from '../../src/store';
 import {
   itemTitle, moveItem, newId, PLAYLIST_ICONS, PLAYLIST_PALETTES,
-  playlistAyahCount, surahArabic, surahName, visiblePlaylists,
+  playlistAyahCount, playlistDisplayTitle, surahArabic, surahName, visiblePlaylists,
   type Playlist, type PlaylistItem,
 } from '../../src/playlists';
 import { AYAH_COUNTS, itemMeta } from '../../src/queue';
@@ -64,6 +64,21 @@ export default function PlaylistDetail() {
   // titles (ghosting), even a one-time freeze/unfreeze swap.
 
   const playlist = visiblePlaylists(playlists).find(p => p.id === id);
+  // Local draft is authoritative while typing. The inputs render
+  // the draft, never the store value, so no save/sync/hydration
+  // round-trip can overwrite a keystroke (the old controlled
+  // value + sanitize fallback reset the name to "My Playlist"
+  // the instant it was deleted). Draft re-syncs from the store
+  // only when switching playlist or when not focused.
+  const [titleDraft, setTitleDraft] = useState<string | null>(null);
+  const [descDraft, setDescDraft] = useState<string | null>(null);
+  const titleFocused = useRef(false);
+  const descFocused = useRef(false);
+  useEffect(() => { setTitleDraft(null); setDescDraft(null); }, [id]);
+  useEffect(() => {
+    if (!titleFocused.current) setTitleDraft(null);
+    if (!descFocused.current) setDescDraft(null);
+  }, [playlist?.id, editing]);
   const reciter = playlist?.reciterId
     ? findReciter(playlist.reciterId) : findReciter(settings.reciter);
 
@@ -123,14 +138,14 @@ export default function PlaylistDetail() {
   };
 
   const menu = () => {
-    Alert.alert(playlist.title, undefined, [
+    Alert.alert(playlistDisplayTitle(playlist), undefined, [
       { text: 'Edit Playlist', onPress: () => setEditing(true) },
       {
         text: 'Duplicate Playlist',
         onPress: () => {
           const copy: Playlist = {
             ...playlist, id: newId('playlist'),
-            title: `${playlist.title} Copy`.slice(0, 80),
+            title: `${playlistDisplayTitle(playlist)} Copy`.slice(0, 80),
             items: playlist.items.map(it => ({ ...it, id: newId('item') })),
             createdAt: Date.now(), updatedAt: Date.now(),
           };
@@ -144,7 +159,7 @@ export default function PlaylistDetail() {
           const lines = playlist.items.map((it, i) =>
             `${i + 1}. ${itemTitle(it)} (${it.surah}:${it.from}${it.to !== it.from ? `-${it.to}` : ''})`);
           void Share.share({
-            message: `${playlist.title} — ALQIRAA playlist\n${lines.join('\n')}`,
+            message: `${playlistDisplayTitle(playlist)} — ALQIRAA playlist\n${lines.join('\n')}`,
           }).catch(() => {});
         },
       },
@@ -232,15 +247,19 @@ setEditing(!editing);
 
         {editing ? (
           <View>
-            <TextInput value={playlist.title} maxLength={80}
-              onChangeText={t => save({ title: t })}
+            <TextInput value={titleDraft ?? playlist.title} maxLength={80}
+              onFocus={() => { titleFocused.current = true; setTitleDraft(playlist.title); }}
+              onBlur={() => { titleFocused.current = false; }}
+              onChangeText={t => { setTitleDraft(t); save({ title: t }); }}
               placeholder="Playlist title" placeholderTextColor={colors.muted}
               accessibilityLabel="Playlist title" returnKeyType="done"
               style={[s.titleInput, {
                 backgroundColor: colors.surface, borderColor: colors.border, color: colors.text,
               }]} />
-            <TextInput value={playlist.description} maxLength={300} multiline
-              onChangeText={t => save({ description: t })}
+            <TextInput value={descDraft ?? playlist.description} maxLength={300} multiline
+              onFocus={() => { descFocused.current = true; setDescDraft(playlist.description); }}
+              onBlur={() => { descFocused.current = false; }}
+              onChangeText={t => { setDescDraft(t); save({ description: t }); }}
               placeholder="Description (optional)" placeholderTextColor={colors.muted}
               accessibilityLabel="Playlist description"
               style={[s.descInput, {
@@ -281,7 +300,7 @@ setEditing(!editing);
         ) : (
           <View>
             <Text accessibilityRole="header" maxFontSizeMultiplier={1.35}
-              style={[s.title, { color: colors.text }]}>{playlist.title}</Text>
+              style={[s.title, { color: colors.text }]}>{playlistDisplayTitle(playlist)}</Text>
             {!!playlist.description && (
               <Text maxFontSizeMultiplier={1.5} style={[s.description, { color: colors.text }]}>
                 {playlist.description}
@@ -331,7 +350,7 @@ setEditing(!editing);
                   borderBottomColor: colors.separator,
                 }]}>
                 <Pressable onPress={() => play(i)} accessibilityRole="button"
-                  accessibilityLabel={`Play ${playlist.title} from ${itemTitle(item)}`}
+                  accessibilityLabel={`Play ${playlistDisplayTitle(playlist)} from ${itemTitle(item)}`}
                   style={({ pressed }) => [s.rowMain,
                     pressed && { backgroundColor: 'rgba(127,127,127,0.12)' }]}>
                   <Medallion n={item.surah} />

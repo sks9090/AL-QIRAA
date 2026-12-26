@@ -5,7 +5,7 @@ import { Stack, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '../../src/store';
 import {
-  createPlaylist, playlistAyahCount, visiblePlaylists,
+  createPlaylist, playlistAyahCount, playlistDisplayTitle, visiblePlaylists,
 } from '../../src/playlists';
 import { PlaylistCover } from '../../src/PlaylistCover';
 import {
@@ -54,11 +54,11 @@ export default function Playlists() {
         <View style={s.grid}>
           {mine.map(p => (
             <PressScale key={p.id} onPress={() => router.push(`/playlists/${p.id}`)}
-              accessibilityLabel={`${p.title}, ${p.items.length} surahs`}
+              accessibilityLabel={`${playlistDisplayTitle(p)}, ${p.items.length} surahs`}
               style={s.card}>
               <PlaylistCover playlist={p} height={150} radius={radius.card} />
               <Text maxFontSizeMultiplier={1.35} numberOfLines={1}
-                style={[s.cardTitle, { color: colors.text }]}>{p.title}</Text>
+                style={[s.cardTitle, { color: colors.text }]}>{playlistDisplayTitle(p)}</Text>
               <Text maxFontSizeMultiplier={1.4} numberOfLines={1}
                 style={[s.cardMeta, { color: colors.muted }]}>
                 {p.items.length} {p.items.length === 1 ? 'surah' : 'surahs'} ·{' '}

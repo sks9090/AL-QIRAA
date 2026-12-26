@@ -43,6 +43,8 @@ export const I = {
     "The compass dial now turns on the display thread and glides between readings on Android and iPhone — no stepping, no lag, calmer numbers.": "قرص البوصلة يدور الآن على خيط العرض وينساب بين القراءات على أندرويد وآيفون — بدون خطوات، بدون تأخير، أرقام أهدأ.",
     "Playlist names, no ghosting.": "أسماء قوائم التشغيل، بدون ازدواج.",
     "Name it anything": "سمِّها ما تشاء",
+    "Your playlist name sticks.": "اسم قائمة التشغيل يبقى كما كتبته.",
+    "Deleting My Playlist to type your own name no longer snaps back — clear it, type whatever you like, and it stays yours.": "حذف «My Playlist» لكتابة اسمك لم يعد يعود كما كان — امسحه واكتب ما تشاء وسيبقى اسمك.",
     "Type any playlist name you like — it starts as My Playlist and is fully yours to rename. The header stays still while you type, with no doubled or ghosting text.": "اكتب أي اسم لقائمة التشغيل — تبدأ باسم «قائمة التشغيل الخاصة بي» ويمكنك إعادة تسميتها بحرية. تبقى الترويسة ثابتة أثناء الكتابة، بدون نص مزدوج أو شبحي."
   },
   "ur": {
@@ -89,6 +91,8 @@ export const I = {
     "The compass dial now turns on the display thread and glides between readings on Android and iPhone — no stepping, no lag, calmer numbers.": "کمپاس ڈائل اب ڈسپلے تھریڈ پر گھومتا ہے اور Android اور iPhone پر ریڈنگز کے درمیان سرکتا ہے — کوئی قدم نہیں، کوئی وقفہ نہیں، پرسکون نمبر۔",
     "Playlist names, no ghosting.": "پلے لسٹ کے نام، کوئی بھوت متن نہیں۔",
     "Name it anything": "جو چاہیں نام رکھیں",
+    "Your playlist name sticks.": "آپ کی پلے لسٹ کا نام برقرار رہتا ہے۔",
+    "Deleting My Playlist to type your own name no longer snaps back — clear it, type whatever you like, and it stays yours.": "اپنا نام لکھنے کے لیے My Playlist حذف کرنا اب واپس نہیں پلٹتا — اسے مٹائیں، جو چاہیں لکھیں، اور وہ آپ کا ہی رہے گا۔",
     "Type any playlist name you like — it starts as My Playlist and is fully yours to rename. The header stays still while you type, with no doubled or ghosting text.": "پلے لسٹ کا کوئی بھی نام لکھیں — یہ My Playlist سے شروع ہوتی ہے اور نام بدلنا مکمل آپ کے اختیار میں ہے۔ لکھتے وقت ہیڈر ساکت رہتا ہے، کوئی دوہرا یا بھوت متن نہیں۔"
   },
   "fr": {
@@ -135,6 +139,8 @@ export const I = {
     "The compass dial now turns on the display thread and glides between readings on Android and iPhone — no stepping, no lag, calmer numbers.": "Le cadran de la boussole tourne désormais sur le fil d'affichage et glisse entre les relevés sur Android et iPhone — aucun pas, aucun retard, des chiffres plus calmes.",
     "Playlist names, no ghosting.": "Noms de playlists, sans texte fantôme.",
     "Name it anything": "Nommez-la comme vous voulez",
+    "Your playlist name sticks.": "Le nom de votre playlist reste.",
+    "Deleting My Playlist to type your own name no longer snaps back — clear it, type whatever you like, and it stays yours.": "Supprimer My Playlist pour taper votre propre nom ne revient plus en arrière — effacez-le, tapez ce que vous voulez, il reste le vôtre.",
     "Type any playlist name you like — it starts as My Playlist and is fully yours to rename. The header stays still while you type, with no doubled or ghosting text.": "Tapez le nom de playlist que vous voulez — elle commence comme My Playlist et vous pouvez la renommer librement. L'en-tête reste fixe pendant la saisie, sans texte doublé ni fantôme."
   },
   "es": {
@@ -181,6 +187,8 @@ export const I = {
     "The compass dial now turns on the display thread and glides between readings on Android and iPhone — no stepping, no lag, calmer numbers.": "El dial de la brújula ahora gira en el hilo de pantalla y se desliza entre lecturas en Android y iPhone: sin pasos, sin retraso, números más tranquilos.",
     "Playlist names, no ghosting.": "Nombres de listas, sin texto fantasma.",
     "Name it anything": "Ponle el nombre que quieras",
+    "Your playlist name sticks.": "El nombre de tu lista se queda.",
+    "Deleting My Playlist to type your own name no longer snaps back — clear it, type whatever you like, and it stays yours.": "Borrar My Playlist para escribir tu propio nombre ya no vuelve atrás: bórralo, escribe lo que quieras y seguirá siendo tuyo.",
     "Type any playlist name you like — it starts as My Playlist and is fully yours to rename. The header stays still while you type, with no doubled or ghosting text.": "Escribe el nombre de lista que quieras: empieza como My Playlist y puedes renombrarla libremente. El encabezado se queda quieto mientras escribes, sin texto duplicado ni fantasma."
   },
   "tr": {
@@ -227,6 +235,8 @@ export const I = {
     "The compass dial now turns on the display thread and glides between readings on Android and iPhone — no stepping, no lag, calmer numbers.": "Pusula kadranı artık ekran iş parçacığında dönüyor ve Android ile iPhone'da okumalar arasında kayıyor — adım yok, gecikme yok, daha sakin sayılar.",
     "Playlist names, no ghosting.": "Çalma listesi adları, hayalet yazı yok.",
     "Name it anything": "İstediğin adı ver",
+    "Your playlist name sticks.": "Çalma listesi adın kalıcı.",
+    "Deleting My Playlist to type your own name no longer snaps back — clear it, type whatever you like, and it stays yours.": "Kendi adını yazmak için My Playlist'i silmek artık geri dönmüyor — sil, istediğini yaz, senin olarak kalsın.",
     "Type any playlist name you like — it starts as My Playlist and is fully yours to rename. The header stays still while you type, with no doubled or ghosting text.": "İstediğin çalma listesi adını yaz — My Playlist olarak başlar ve adını özgürce değiştirebilirsin. Yazarken başlık sabit kalır, çift veya hayalet yazı olmaz."
   },
   "id": {
@@ -273,6 +283,8 @@ export const I = {
     "The compass dial now turns on the display thread and glides between readings on Android and iPhone — no stepping, no lag, calmer numbers.": "Dial kompas kini berputar di utas tampilan dan meluncur antar pembacaan di Android dan iPhone — tanpa langkah, tanpa jeda, angka lebih tenang.",
     "Playlist names, no ghosting.": "Nama playlist, tanpa teks berbayang.",
     "Name it anything": "Beri nama apa saja",
+    "Your playlist name sticks.": "Nama playlist kamu tetap.",
+    "Deleting My Playlist to type your own name no longer snaps back — clear it, type whatever you like, and it stays yours.": "Menghapus My Playlist untuk mengetik namamu sendiri tidak lagi kembali — hapus, ketik apa pun yang kamu suka, dan itu tetap milikmu.",
     "Type any playlist name you like — it starts as My Playlist and is fully yours to rename. The header stays still while you type, with no doubled or ghosting text.": "Ketik nama playlist apa pun — dimulai sebagai My Playlist dan bebas kamu ganti namanya. Header tetap diam saat mengetik, tanpa teks ganda atau berbayang."
   },
   "ms": {
@@ -319,6 +331,8 @@ export const I = {
     "The compass dial now turns on the display thread and glides between readings on Android and iPhone — no stepping, no lag, calmer numbers.": "Dail kompas kini berpusing pada utas paparan dan meluncur antara bacaan pada Android dan iPhone — tiada langkah, tiada lengah, nombor lebih tenang.",
     "Playlist names, no ghosting.": "Nama senarai main, tanpa teks berbayang.",
     "Name it anything": "Namakan apa sahaja",
+    "Your playlist name sticks.": "Nama senarai main anda kekal.",
+    "Deleting My Playlist to type your own name no longer snaps back — clear it, type whatever you like, and it stays yours.": "Memadam My Playlist untuk menaip nama anda sendiri tidak lagi kembali — padamkannya, taip apa sahaja yang anda suka, dan ia kekal milik anda.",
     "Type any playlist name you like — it starts as My Playlist and is fully yours to rename. The header stays still while you type, with no doubled or ghosting text.": "Taip nama senarai main apa sahaja — ia bermula sebagai My Playlist dan bebas anda namakan semula. Pengepala kekal diam semasa menaip, tanpa teks berganda atau berbayang."
   },
   "so": {
@@ -365,6 +379,8 @@ export const I = {
     "The compass dial now turns on the display thread and glides between readings on Android and iPhone — no stepping, no lag, calmer numbers.": "Saacadda kombuyuutarku hadda waxay ku wareegtaa dunka muuqaalka oo si siman u socotaa akhrisyada dhexdooda Android iyo iPhone — tallaabo ma jirto, dib u dhac ma jiro, tirooyin deggan.",
     "Playlist names, no ghosting.": "Magacyada playlist-ka, qoraal is-dul-saaran ma jiro.",
     "Name it anything": "Magac kasta u bixi",
+    "Your playlist name sticks.": "Magaca playlist-kaagu wuu sii jiraa.",
+    "Deleting My Playlist to type your own name no longer snaps back — clear it, type whatever you like, and it stays yours.": "Tirtiridda My Playlist si aad u qorto magacaaga mar dambe dib uma soo noqoto — tirtir, qor waxaad rabto, wuuna kuu sii jirayaa.",
     "Type any playlist name you like — it starts as My Playlist and is fully yours to rename. The header stays still while you type, with no doubled or ghosting text.": "Qor magac playlist kasta — waxay ku bilaabataa My Playlist waadna beddeli kartaa. Madaxu wuu taagan yahay markaad qorayso, qoraal labanlaab ah ma jiro."
   }
 };

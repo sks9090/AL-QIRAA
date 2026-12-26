@@ -13,7 +13,7 @@ import { useAuth } from '../../src/auth';
 import { AnimatedProgress, arabicText, Card, ErrorBox, FadeIn, Icon, PatternWatermark, PressScale, ReciterAvatar, Group, Row, SectionHeader, SkeletonRows, SkyHero } from '../../src/ui';
 import { LinearGradient } from 'expo-linear-gradient';
 import {
-  createPlaylist, playlistAyahCount, visiblePlaylists, type Playlist,
+  createPlaylist, playlistAyahCount, playlistDisplayTitle, visiblePlaylists, type Playlist,
 } from '../../src/playlists';
 import { PlaylistCover } from '../../src/PlaylistCover';
 import { RECITERS } from '../../src/reciters';
@@ -89,12 +89,12 @@ const PlaylistCard = memo(function PlaylistCard({ playlist, onOpen, onPlay }: {
   const colors = useColors();
   return (
     <PressScale onPress={() => onOpen(playlist)} haptic="light"
-      accessibilityLabel={`${playlist.title} playlist. ${playlist.items.length} surahs, ${playlistAyahCount(playlist)} ayahs.`}
+      accessibilityLabel={`${playlistDisplayTitle(playlist)} playlist. ${playlist.items.length} surahs, ${playlistAyahCount(playlist)} ayahs.`}
       style={s.playlistCard}>
       <View>
         <PlaylistCover playlist={playlist} height={104} radius={radius.card} />
         <PressScale onPress={() => onPlay(playlist)} haptic="light" hitSlop={6}
-          accessibilityLabel={`Play ${playlist.title} playlist now`}
+          accessibilityLabel={`Play ${playlistDisplayTitle(playlist)} playlist now`}
           style={[s.playlistPlay, { backgroundColor: '#E3C878' }]}>
           <Icon name="play.fill" size={15} color="#052E20" weight="bold" solid />
         </PressScale>
@@ -103,7 +103,7 @@ const PlaylistCard = memo(function PlaylistCard({ playlist, onOpen, onPlay }: {
         <View style={s.playlistTitleRow}>
           <Icon name={playlist.icon} size={14} color="#9A7B2D" weight="semibold" solid />
           <Text maxFontSizeMultiplier={1.35} numberOfLines={1}
-            style={[s.playlistTitle, { color: colors.text }]}>{playlist.title}</Text>
+            style={[s.playlistTitle, { color: colors.text }]}>{playlistDisplayTitle(playlist)}</Text>
         </View>
         <Text maxFontSizeMultiplier={1.4} numberOfLines={2}
           style={[s.playlistMeta, { color: colors.muted }]}>

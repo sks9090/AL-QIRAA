@@ -100,7 +100,13 @@ export function sanitizePlaylists(raw: unknown): Playlist[] {
     }
     out.push({
       id,
-      title: cleanStr(r.title, 80) || 'My Playlist',
+      // Empty title is a real state: the user deleted the name to
+      // type their own. Never refill it here — sanitize runs on
+      // every keystroke save, so a fallback here snapped the
+      // field back to "My Playlist" a fraction of a second after
+      // deleting, making renaming impossible. Display code uses
+      // playlistDisplayTitle() for the fallback instead.
+      title: cleanStr(r.title, 80),
       description: cleanStr(r.description, 300),
       ...(typeof r.coverUri === 'string' && r.coverUri ? { coverUri: r.coverUri.slice(0, 2000) } : {}),
       palette: clampInt(r.palette, 0, PLAYLIST_PALETTES.length - 1, 0),
@@ -120,6 +126,11 @@ export function sanitizePlaylists(raw: unknown): Playlist[] {
 /** Visible playlists (tombstones hidden), newest first. */
 export const visiblePlaylists = (list: Playlist[]) =>
   list.filter(p => !p.deletedAt);
+
+/** Name shown in lists/headers; the stored title may be '' while
+ *  the user is mid-rename, and that must never be overwritten. */
+export const playlistDisplayTitle = (p: Pick<Playlist, 'title'>) =>
+  p.title.trim() || 'My Playlist';
 
 export function createPlaylist(title = 'My Playlist'): Playlist {
   const now = Date.now();
