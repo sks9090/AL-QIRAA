@@ -281,6 +281,16 @@ export type WhatsNewRelease = {
  */
 export const WHATS_NEW_RELEASES: WhatsNewRelease[] = [
   {
+    version: '2.33.0',
+    title: "What's New",
+    intro: 'A thousand small things, made right.',
+    items: [
+      { icon: 'checkmark.seal.fill', title: 'Quoted words stay exact', body: 'Quran and hadith text is never rewritten by the app language, and Ask finds the famous answers it used to miss.' },
+      { icon: 'bell.fill', title: 'Alerts that behave', body: 'Silent prayers are truly silent on Android, your own reminders survive turning prayer alerts off, and whole-surah downloads now finish properly.' },
+      { icon: 'person.crop.circle.fill', title: 'Sign in again, instantly', body: 'Signing out and back in works without restarting, and every surah is reachable when adding to your playlist.' },
+    ],
+  },
+  {
     version: '2.32.6',
     title: "What's New",
     intro: 'Just faces, no artwork.',
@@ -310,7 +320,7 @@ export const WHATS_NEW_RELEASES: WhatsNewRelease[] = [
     intro: 'Clear of the Android buttons, smoother Qibla.',
     items: [
       { icon: 'checkmark.circle.fill', title: 'Nothing hides under Android buttons', body: 'On Android phones with the three system buttons, the tab pill, mini-player and reciter grid now sit clear above them instead of sliding underneath. The reciter search bar also stands apart from the grid.' },
-      { icon: 'location.north.line.fill', title: 'Qibla glides', body: 'The compass dial now turns on the display thread and glides between readings on Android and iPhone — no stepping, no lag, calmer numbers.' },
+      { icon: 'location.north.line.fill', title: 'Qibla glides', body: 'The Qibla compass now turns smoothly on Android and iPhone.' },
     ],
   },
   {

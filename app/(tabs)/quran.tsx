@@ -5,7 +5,7 @@ import {
 } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import AsyncStorage from '../../src/storage';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   downloadArabicSearchIndex, fetchJuzSurahs, fetchPageStart, fetchSurahs,
@@ -16,6 +16,7 @@ import { useStore, useColors } from '../../src/store';
 import { arabicText, EmptyState, ErrorBox, FadeIn, haptic, Header, Icon, Medallion, PressScale, SearchField, Segmented, SkeletonRows } from '../../src/ui';
 import { radius, space, type } from '../../src/theme';
 import { didYouMean, fuzzyRank, SURAH_ALIASES } from '../../src/fuzzy';
+import { markAutoplayIntent } from '../../src/autoplayIntent';
 
 const revelationLabel = (t: string) => (t === 'Meccan' ? 'Makki' : t === 'Medinan' ? 'Madani' : t);
 const ROW_H = 82;
@@ -230,19 +231,25 @@ export default function Quran() {
   }, []);
   useEffect(() => { load(); }, [load]);
 
-  useEffect(() => {
+  // Reload on every focus, not just mount: Clear All Data (More
+  // tab) deletes the stored list, and a stale in-memory copy
+  // would resurrect it on the next remembered search.
+  useFocusEffect(useCallback(() => {
+    let alive = true;
     AsyncStorage.getItem('alqiraa:recentSearches')
       .then(raw => {
-        if (!raw) return;
+        if (!alive) return;
+        if (!raw) { setRecentSearches([]); return; }
         const parsed = JSON.parse(raw);
         // Never trust storage shape: a corrupt/non-array value used
         // to crash the recent-searches row on .map.
-        if (Array.isArray(parsed)) {
-          setRecentSearches(parsed.filter((x): x is string => typeof x === 'string').slice(0, 8));
-        }
+        setRecentSearches(Array.isArray(parsed)
+          ? parsed.filter((x): x is string => typeof x === 'string').slice(0, 8)
+          : []);
       })
       .catch(() => {});
-  }, []);
+    return () => { alive = false; };
+  }, []));
 
   const rememberSearch = useCallback((q: string) => {
     const trimmed = q.trim();
@@ -416,6 +423,9 @@ export default function Quran() {
   }, [navOnce]);
   const playSurah = useCallback((n: number) => {
     haptic();
+    // In-app play tap: record intent so the reader honours
+    // autoplay. A bare deep link with autoplay=1 lands paused.
+    markAutoplayIntent(`surah:${n}`);
     navOnce(`/surah/${n}?autoplay=1`);
   }, [navOnce]);
   const [pageJumping, setPageJumping] = useState(false);

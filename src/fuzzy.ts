@@ -13,6 +13,9 @@
 /** Fold a name/query to a comparable form. Applied to BOTH sides,
  *  so aggressive folding is safe: "Al-Kahf", "kahf" and "kaf" all
  *  land on "kaf"; "Yaseen"/"Yasin"/"Ya-Seen" land on "yasin". */
+const MAX_QUERY = 100;
+const MAX_CANDIDATE = 200;
+
 export function foldSearch(input: string): string {
   let s = input
     .normalize('NFD')
@@ -81,6 +84,7 @@ export function editDistance(a: string, b: string, cap = 4): number {
  *  in the same order even with letters dropped or swapped. */
 function sequenceRatio(a: string, b: string): number {
   if (!a.length || !b.length) return 0;
+  if (a.length > MAX_QUERY || b.length > MAX_CANDIDATE) return 0;
   let prev = new Array(b.length + 1).fill(0);
   for (let i = 1; i <= a.length; i++) {
     const cur = new Array(b.length + 1).fill(0);
@@ -102,8 +106,10 @@ const isSubsequence = (needle: string, hay: string) => {
 
 /** 0..1 similarity between a typed query and one candidate name. */
 export function fuzzyScore(query: string, candidate: string): number {
-  const q = compact(foldSearch(query));
-  const c = compact(foldSearch(candidate));
+  // Cap before any quadratic work: a pasted 100k-char query must not
+  // freeze the JS thread scoring every candidate (self-DoS).
+  const q = compact(foldSearch(query.slice(0, MAX_QUERY)));
+  const c = compact(foldSearch(candidate.slice(0, MAX_CANDIDATE)));
   if (!q || !c) return 0;
   if (q === c) return 1;
   let best = 0;
@@ -112,7 +118,7 @@ export function fuzzyScore(query: string, candidate: string): number {
   else if (q.includes(c) && c.length >= 3) best = Math.max(best, 0.8);
   // Per-token: "rahman" should hit "Ar-Rahman", "dosari" hit
   // "Yasser Ad-Dosari" even though the full strings differ a lot.
-  for (const tok of foldSearch(candidate).split(' ')) {
+  for (const tok of foldSearch(candidate.slice(0, MAX_CANDIDATE)).split(' ')) {
     if (tok.length < 3) continue;
     if (tok === q) best = Math.max(best, 0.97);
     else if (tok.startsWith(q)) best = Math.max(best, 0.9);
@@ -169,7 +175,7 @@ export function fuzzyRank<T>(
   items: readonly T[],
   namesOf: (item: T) => readonly string[],
 ): FuzzyHit<T>[] {
-  const q = query.trim();
+  const q = query.trim().slice(0, MAX_QUERY);
   if (!q) return items.map(item => ({ item, score: 1, exact: true }));
   const floor = compact(foldSearch(q)).length <= 3 ? 0.55 : 0.52;
   const scored: (FuzzyHit<T> & { i: number })[] = items.map((item, i) => {
@@ -179,9 +185,11 @@ export function fuzzyRank<T>(
     }
     return { item, score, exact: score >= 0.88, i };
   });
+  // Score first, natural order only as tie-break: an exact name
+  // (Qaaf for "qaf", An-Naas for "nas") must rank first, not behind
+  // earlier near matches.
   const byRank = (a: FuzzyHit<T> & { i: number }, b: FuzzyHit<T> & { i: number }) =>
-    Number(b.exact) - Number(a.exact)
-    || (b.exact ? a.i - b.i : b.score - a.score || a.i - b.i);
+    b.score - a.score || a.i - b.i;
   const hits = scored.filter(h => h.score >= floor).sort(byRank);
   const closest = [...scored].sort(byRank);
   const result = hits.length
@@ -295,9 +303,13 @@ export const SURAH_ALIASES: Record<number, string[]> = {
 /** Does a block of text contain the query, allowing typos in each
  *  word? "intentons" still finds the hadith about intentions. */
 export function fuzzyTextMatch(query: string, text: string): boolean {
-  const qTokens = foldSearch(query).split(' ').filter(t => t.length >= 3);
+  const qTokens = foldSearch(query.slice(0, MAX_QUERY)).split(' ')
+    .filter(t => t.length >= 3).slice(0, 12);
   if (!qTokens.length) return false;
-  const words = [...new Set(foldSearch(text).split(' ').filter(w => w.length >= 3))];
+  // Bound the haystack too: an oversized text must not make every
+  // keystroke fold/score an unbounded string.
+  const words = [...new Set(foldSearch(text.slice(0, 20000)).split(' ').filter(w => w.length >= 3))];
   return qTokens.every(qt =>
-    words.some(w => w.includes(qt) || fuzzyScore(qt, w) >= 0.68));
+    words.some(w => w.includes(qt)
+      || (Math.abs(w.length - qt.length) <= 3 && fuzzyScore(qt, w) >= 0.68)));
 }

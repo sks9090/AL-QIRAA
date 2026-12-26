@@ -54,7 +54,6 @@ ok(read('app/_layout.tsx').includes('installExpoGoGuards();'), 'layout: guards n
 
 /* Similar Expo Go surfaces stay lazy/gated */
 ok(read('src/storage.ts').includes("from './buildEnv'"), 'storage: MMKV gate not unified');
-ok(read('src/voice.ts').includes("from './buildEnv'"), 'voice: speech gate not unified');
 ok(read('src/notifications.ts').includes("from './buildEnv'"), 'notifications: adhan-sound gate not unified');
 ok(read('widgets/syncPrayerWidget.ts').includes('if (!IS_REAL_BUILD) return false'),
   'widgets: gate not unified');

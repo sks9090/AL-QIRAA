@@ -68,8 +68,21 @@ function phrases(lang: UiLanguage): [string, string][] {
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
+const translateCache = new Map<string, string>();
 export function translate(lang: UiLanguage | undefined, text: string): string {
   if (!lang || lang === 'en' || !text || !/[A-Za-z]/.test(text)) return text;
+  // Quoted source text (Quran/hadith translations) is long; UI strings
+  // are short. Never phrase-substitute inside a quotation.
+  if (text.length > 160) return text;
+  const cacheKey = lang + '\u0000' + text;
+  const cached = translateCache.get(cacheKey);
+  if (cached !== undefined) return cached;
+  const result = translateUncached(lang, text);
+  if (translateCache.size > 4000) translateCache.clear();
+  translateCache.set(cacheKey, result);
+  return result;
+}
+function translateUncached(lang: UiLanguage, text: string): string {
   const dict = DICT[lang];
   if (!dict) return text;
   const lead = text.match(/^\s*/)?.[0] ?? '';

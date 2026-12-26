@@ -36,7 +36,7 @@ if (fail) process.exit(1);
 
 // v46.2: Android 3-button system nav must never overlay the pill/grid.
 const theme = readFileSync(new URL('../src/theme.ts', import.meta.url), 'utf8');
-if (!theme.includes('androidBottomReserve') || !theme.includes(': 48')) { console.error('android system-nav reserve missing'); fail++; }
+if (!theme.includes('androidBottomReserve') || !theme.includes('IS_EXPO_GO ? 48')) { console.error('android system-nav reserve missing'); fail++; }
 if (!src.includes('androidBottomReserve(insets.bottom)')) { console.error('tab pill must reserve system nav'); fail++; }
 const rec = readFileSync(new URL('../app/reciters.tsx', import.meta.url), 'utf8');
 if (!rec.includes('androidBottomReserve(insets.bottom)') || !rec.includes('marginBottom: space.lg')) { console.error('reciters clearance/search spacing missing'); fail++; }

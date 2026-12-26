@@ -9,9 +9,13 @@ import {
 } from '../../src/playlists';
 import { PlaylistCover } from '../../src/PlaylistCover';
 import {
-  EmptyState, Icon, IconTile, PressScale,
+  EmptyState, Icon, IconTile, PressScale, RiseIn,
 } from '../../src/ui';
 import { radius, space, type } from '../../src/theme';
+import Reanimated, { LinearTransition, ReduceMotion } from 'react-native-reanimated';
+
+const cardLayout = LinearTransition.springify()
+  .damping(26).stiffness(320).mass(0.9).reduceMotion(ReduceMotion.System);
 
 /** Your playlists — fully yours to create and adjust, Apple Music
  *  style. Only playlists the user creates — nothing premade. */
@@ -52,8 +56,10 @@ export default function Playlists() {
           actionLabel="New Playlist" onAction={create} />
       ) : (
         <View style={s.grid}>
-          {mine.map(p => (
-            <PressScale key={p.id} onPress={() => router.push(`/playlists/${p.id}`)}
+          {mine.map((p, i) => (
+            <Reanimated.View key={p.id} layout={cardLayout} style={s.cardWrap}>
+            <RiseIn delay={Math.min(i, 8) * 50}>
+            <PressScale onPress={() => router.push(`/playlists/${p.id}`)}
               accessibilityLabel={`${playlistDisplayTitle(p)}, ${p.items.length} surahs`}
               style={s.card}>
               <PlaylistCover playlist={p} height={150} radius={radius.card} />
@@ -65,7 +71,10 @@ export default function Playlists() {
                 {playlistAyahCount(p).toLocaleString()} ayahs
               </Text>
             </PressScale>
+            </RiseIn>
+            </Reanimated.View>
           ))}
+          <Reanimated.View layout={cardLayout} style={s.cardWrap}>
           <PressScale onPress={create} accessibilityLabel="New playlist" style={s.card}>
             <View style={[s.newCover, {
               backgroundColor: colors.primarySoft, borderColor: colors.border,
@@ -79,6 +88,7 @@ export default function Playlists() {
               Start from scratch
             </Text>
           </PressScale>
+          </Reanimated.View>
         </View>
       )}
 
@@ -99,7 +109,8 @@ const s = StyleSheet.create({
     flexDirection: 'row', flexWrap: 'wrap', gap: space.lg,
     paddingHorizontal: space.gutter, marginTop: space.xl,
   },
-  card: { width: '47%', flexGrow: 1, maxWidth: '49%' },
+  card: { width: '100%' },
+  cardWrap: { width: '47%', flexGrow: 1, maxWidth: '49%' },
   cardTitle: { fontSize: 16, fontWeight: '700', marginTop: space.sm },
   cardMeta: { ...type.footnote, marginTop: 2, fontVariant: ['tabular-nums'] },
   newCover: {

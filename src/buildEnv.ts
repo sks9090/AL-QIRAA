@@ -5,7 +5,7 @@ import { Platform } from 'react-native';
  * The ONE build-environment decision for the whole app.
  *
  * Native surfaces that only exist in a real (dev/store) build —
- * lock-screen/background audio, MMKV, speech recognition, widgets,
+ * lock-screen/background audio, MMKV, widgets,
  * bundled notification sounds — must never be touched in Expo Go:
  * the native side logs a console error / toast that JS cannot catch
  * ("Failed to activate lock screen controls - service binding
@@ -50,8 +50,6 @@ const EXPO_GO_NOISE: readonly string[] = [
   'setActiveForLockScreen',
   'ExpoWidgets',
   'expo-widgets',
-  'expo-speech-recognition',
-  'ExpoSpeechRecognition',
   'react-native-mmkv',
   'MMKV',
   'getExpoPushTokenAsync',

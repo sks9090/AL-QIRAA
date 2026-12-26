@@ -37,12 +37,13 @@ import React, {
 import { AppState, Platform } from 'react-native';
 import AsyncStorage from './storage';
 import { secureStorage } from './secureStorage';
+import { sanitizeAvatarUri } from './profilePhoto';
 import Constants from 'expo-constants';
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 import { createClient, type Session, type SupabaseClient, type User } from '@supabase/supabase-js';
 import { sanitizeHistory, useStore } from './store';
-import { fetchWithTimeout, friendlyMessage, withTimeout } from './net';
+import { fetchWithTimeout, friendlyMessage, isTimeout, withTimeout } from './net';
 import {
   clearSync, configureSync, getSyncState, scheduleSync, subscribeSync,
   syncNow as runSyncNow, toSyncedSettings,
@@ -59,6 +60,9 @@ export type AuthCtx = {
    *  (null = not checked yet / unreachable). Buttons for disabled
    *  providers are never shown as if they work. */
   providers: { email: boolean; apple: boolean; google: boolean; facebook: boolean } | null;
+  /** Probe the backend for enabled providers. Called by the auth
+   *  screen only — never on launch for users who never sign in. */
+  loadProviders: () => void;
   /** True while the persisted session is being restored. */
   loading: boolean;
   user: User | null;
@@ -137,15 +141,46 @@ function readEnv(): { url: string; anonKey: string } {
 }
 
 const ENV = readEnv();
+
+/** Fail closed if a privileged key was pasted into the public anon
+ *  slot: EXPO_PUBLIC_* is inlined into the shipped bundle, so a
+ *  service_role/secret key there would bypass RLS for everyone. */
+function anonKeyOk(key: string, hostRef: string): boolean {
+  if (key.startsWith('sb_secret_')) return false;
+  if (key.startsWith('sb_publishable_')) return key.length > 20;
+  const parts = key.split('.');
+  if (parts.length !== 3) return false;
+  try {
+    const b64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const payload = JSON.parse(atob(b64 + '='.repeat((4 - (b64.length % 4)) % 4))) as
+      { role?: unknown; ref?: unknown };
+    if (payload.role !== 'anon') return false;
+    // A key minted for a different project must not pair with this host.
+    return typeof payload.ref !== 'string' || payload.ref === hostRef;
+  } catch {
+    return false;
+  }
+}
+
 export const SUPABASE_CONFIGURED = (() => {
   if (ENV.anonKey.length <= 20 || /your-|placeholder/i.test(ENV.anonKey)) return false;
   try {
     const u = new URL(ENV.url);
-    return u.protocol === 'https:' && !/abcdefghijkl|your-/i.test(u.hostname);
+    // Pin the backend host: only a real Supabase project host may
+    // receive the anon key and all auth/session traffic.
+    const m = /^([a-z0-9-]+)\.supabase\.co$/.exec(u.hostname);
+    if (u.protocol !== 'https:' || u.port !== '' || !m || /abcdefghijkl|your-/i.test(u.hostname)) return false;
+    return anonKeyOk(ENV.anonKey, m[1]);
   } catch {
     return false;
   }
 })();
+
+/** bcrypt truncates past 72 BYTES (not characters): a longer new
+ *  password would silently differ from what was typed. */
+const passwordBytesOk = (pw: string): boolean =>
+  pw.length >= 8 && new TextEncoder().encode(pw).length <= 72;
+const PENDING_RECOVERY_KEY = 'alqiraa:pendingRecovery';
 
 let clientSingleton: SupabaseClient | null = null;
 
@@ -176,6 +211,7 @@ const NOT_CONFIGURED: AuthResult = {
 const FALLBACK: AuthCtx = {
   configured: SUPABASE_CONFIGURED,
   providers: null,
+  loadProviders: () => {},
   loading: false,
   user: null,
   session: null,
@@ -232,7 +268,7 @@ function sanitizeProfile(raw: unknown): ProfileState {
     bio: typeof r.bio === 'string' ? r.bio.slice(0, 160) : '',
     avatarColor: cleanAvatarColor(r.avatarColor),
     goal: typeof r.goal === 'string' ? r.goal.slice(0, 80) : '',
-    avatarUri: typeof r.avatarUri === 'string' ? r.avatarUri : '',
+    avatarUri: sanitizeAvatarUri(r.avatarUri),
   };
 }
 
@@ -261,31 +297,43 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const profileRef = useRef(profile);
   const [sync, setSync] = useState<SyncState>(getSyncState);
   const [providers, setProviders] = useState<AuthCtx['providers']>(null);
+  const providersRef = useRef<AuthCtx['providers']>(null);
 
   /* Ask the live backend which providers are really enabled, so the
-   * sign-in screen never offers a button that only errors. */
-  useEffect(() => {
-    if (!SUPABASE_CONFIGURED) return;
-    let live = true;
+   * sign-in screen never offers a button that only errors. Only
+   * when an auth screen is actually shown (loadProviders): probing
+   * on every launch beaconed IP + launch timing for users who
+   * never sign in. */
+  const providersProbeRef = useRef(false);
+  const loadProviders = useCallback(() => {
+    if (!SUPABASE_CONFIGURED || providersProbeRef.current) return;
+    providersProbeRef.current = true;
     (async () => {
       try {
         const res = await fetchWithTimeout(`${ENV.url}/auth/v1/settings`, {
           timeoutMs: 8000,
           init: { headers: { apikey: ENV.anonKey } },
         });
-        if (!res.ok) return;
+        if (!res.ok) { providersProbeRef.current = false; return; }
         const j = await res.json() as { external?: Record<string, boolean> };
-        if (live && j.external) {
+        if (j.external) {
+          providersRef.current = {
+            email: !!j.external.email,
+            apple: !!j.external.apple,
+            google: !!j.external.google,
+            facebook: !!j.external.facebook,
+          };
           setProviders({
             email: !!j.external.email,
             apple: !!j.external.apple,
             google: !!j.external.google,
             facebook: !!j.external.facebook,
           });
-        }
-      } catch { /* offline: providers stay unknown, email form still shown */ }
+        } else providersProbeRef.current = false;
+      } catch {
+        providersProbeRef.current = false; // retry next auth screen
+      }
     })();
-    return () => { live = false; };
   }, []);
 
   // Latest-value refs so the sync adapter (created once per sign-in)
@@ -302,7 +350,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const sessionGenRef = useRef(0);
   const deletingRef = useRef(false);
   const profileDirtyRef = useRef(false);
-  const [pendingRecovery, setPendingRecovery] = useState(false);
+  const [pendingRecovery, setPendingRecoveryState] = useState(false);
+  const pendingRecoveryRef = useRef(false);
+  /** Persisted (secure storage, keyed to the user id) so killing the
+   *  app mid-recovery cannot turn the recovery session into a full
+   *  sign-in with the old password still valid. */
+  const setPendingRecovery = useCallback((pending: boolean, userId?: string) => {
+    pendingRecoveryRef.current = pending;
+    setPendingRecoveryState(pending);
+    if (pending) {
+      secureStorage.setItem(PENDING_RECOVERY_KEY, userId ?? '').catch(() => {});
+      configuredForRef.current = null;
+      clearSync(); // no sync until the password is rotated
+    } else {
+      secureStorage.removeItem(PENDING_RECOVERY_KEY).catch(() => {});
+    }
+  }, []);
 
   /* Local profile name + sync metadata (works with no backend). */
   useEffect(() => {
@@ -457,7 +520,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         playlists: s.playlists,
       };
     },
-    applyMerged: async (merged: UserDataPayload) => {
+    applyMerged: async (
+      merged: UserDataPayload,
+      opts?: { authoritative?: boolean },
+    ) => {
+      const authoritative = opts?.authoritative === true;
       const s = storeRef.current;
       // Store writes below must not look like fresh local edits.
       suppressUntilRef.current = Date.now() + 1200;
@@ -470,7 +537,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
       if (merged.profile) {
         profileDirtyRef.current = true;
-        const next = sanitizeProfile({ ...profileRef.current, ...merged.profile });
+        // Authoritative: nothing of the previous account's profile
+        // (including its device-only avatar reference) carries over.
+        const next = sanitizeProfile(authoritative
+          ? { ...merged.profile }
+          : { ...profileRef.current, ...merged.profile });
         profileRef.current = next;
         setProfileState(next);
         AsyncStorage.setItem(PROFILE_KEY, JSON.stringify(next)).catch(() => {});
@@ -489,28 +560,38 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             : s.settings.useLocation,
         });
       }
-      // Bookmarks merge by union, so applying = adding what's missing.
-      // (toggleBookmark stamps `at` with now; the follow-up sync pass
-      // pushes that and converges — see sync.ts.)
-      for (const b of merged.bookmarks) s.upsertBookmark(b);
-      if (merged.playlists) {
-        const { mergePlaylists } = await import('./playlists');
-        s.replacePlaylists(mergePlaylists(s.playlists, merged.playlists));
+      if (authoritative) {
+        // Foreign account: replace, never union — the previous
+        // account's bookmarks/playlists must not survive or upload.
+        s.replaceBookmarks(merged.bookmarks);
+        s.replacePlaylists(merged.playlists ?? []);
+      } else {
+        // Bookmarks merge by union, so applying = adding what's missing.
+        for (const b of merged.bookmarks) s.upsertBookmark(b);
+        if (merged.playlists) {
+          const { mergePlaylists } = await import('./playlists');
+          s.replacePlaylists(mergePlaylists(s.playlists, merged.playlists));
+        }
       }
-      if (merged.lastRead) s.setLastRead(merged.lastRead);
+      if (merged.lastRead || authoritative) s.setLastRead(merged.lastRead);
 
       // History: persist merged days, then let markRead lift today's
       // in-memory count/streak to the merged value without double-adding.
+      // Authoritative persists the payload's history exactly.
       const today = localDayKey();
       const mergedToday = merged.history[today] ?? 0;
       const delta = mergedToday - s.readToday;
-      const toPersist = { ...merged.history, [today]: s.readToday };
+      const toPersist = authoritative
+        ? { ...merged.history }
+        : { ...merged.history, [today]: s.readToday };
       try {
         await AsyncStorage.setItem('alqiraa:history', JSON.stringify(toPersist));
       } catch { /* next sync retries */ }
       if (delta > 0) s.markRead(delta);
 
-      dataUpdatedAtRef.current = Math.max(dataUpdatedAtRef.current, merged.updatedAt);
+      dataUpdatedAtRef.current = authoritative
+        ? merged.updatedAt
+        : Math.max(dataUpdatedAtRef.current, merged.updatedAt);
       AsyncStorage.setItem(DATA_UPDATED_KEY, String(dataUpdatedAtRef.current)).catch(() => {});
     },
   }), []);
@@ -520,10 +601,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (!supabase) { setLoading(false); return; }
 
     const gen = sessionGenRef.current;
-    const arm = (sess: Session | null) => {
-      if (gen !== sessionGenRef.current) return;
+    const arm = (sess: Session | null, fromRestore = false) => {
+      // Generation guard scopes ONLY the initial restore: a stale
+      // restore must not resurrect a signed-out session, but live
+      // auth events after sign-out/delete must always arm, or
+      // sign-in again in the same launch is silently ignored.
+      if (fromRestore && gen !== sessionGenRef.current) return;
       setSession(sess);
       setLoading(false);
+      if (sess?.user && pendingRecoveryRef.current) {
+        configuredForRef.current = null;
+        clearSync(); // recovery session: no sync until password rotates
+        return;
+      }
       if (sess?.user) {
         if (configuredForRef.current && configuredForRef.current !== sess.user.id) {
           configuredForRef.current = null;
@@ -546,11 +636,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // Stop *waiting* after 8s so the UI never hangs, but still arm
     // if the restore lands later — discarding it left a signed-in
     // user looking signed out until some later auth event.
-    const restore = supabase.auth.getSession()
-      .then(({ data }) => arm(data.session))
-      .catch(() => setLoading(false));
+    const restore = (async () => {
+      const { data } = await supabase.auth.getSession();
+      // A recovery flag persisted before an app kill re-arms the
+      // forced password change for that same user; a flag for a
+      // different (or no) user is stale and cleared.
+      const flag = await secureStorage.getItem(PENDING_RECOVERY_KEY).catch(() => null);
+      if (flag != null) {
+        if (data.session?.user && (flag === '' || flag === data.session.user.id)) {
+          pendingRecoveryRef.current = true;
+          setPendingRecoveryState(true);
+        } else if (!data.session?.user || flag !== data.session.user.id) {
+          secureStorage.removeItem(PENDING_RECOVERY_KEY).catch(() => {});
+        }
+      }
+      arm(data.session, true);
+    })().catch(() => setLoading(false));
     withTimeout(restore, 8000).catch(() => setLoading(false));
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, sess) => arm(sess));
+    const { data: sub } = supabase.auth.onAuthStateChange((event, sess) => {
+      if (event === 'PASSWORD_RECOVERY' && sess?.user) {
+        setPendingRecovery(true, sess.user.id);
+      }
+      arm(sess);
+    });
 
     // Supabase RN guidance: only auto-refresh while foregrounded.
     const appStateSub = AppState.addEventListener('change', next => {
@@ -564,13 +672,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       sub.subscription.unsubscribe();
       appStateSub.remove();
     };
-  }, [supabase, adapter, metaReady, storeHydrated]);
+  }, [supabase, adapter, metaReady, storeHydrated, setPendingRecovery]);
 
   /* Magic-link return: the emailed link redirects to
    * alqiraa://auth-callback (or exp://…/--/auth-callback in Expo Go)
-   * with a PKCE code or implicit tokens. Handle both so tapping the
-   * link in the email signs the user in — this is what makes email
-   * sign-in work today, before custom SMTP unlocks the code template.
+   * with a PKCE code. Only that code is exchanged (bound to the
+   * on-device verifier); implicit tokens are rejected outright.
    * A password-reset link also lands here: it signs the user in, but
    * they still owe a new password, so flag pendingRecovery and let
    * auth-callback show the set-password form instead of pretending
@@ -579,37 +686,51 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!supabase) return;
     const handle = async (url: string | null) => {
-      if (!url || !url.includes('auth-callback')) return;
-      // getInitialURL and the url listener can both deliver the same
-      // link; a PKCE code only exchanges once.
-      if (handledLinksRef.current.has(url)) return;
-      handledLinksRef.current.add(url);
-      const unhandle = () => handledLinksRef.current.delete(url);
+      if (!url) return;
+      let parsed: URL;
+      try { parsed = new URL(url); } catch { return; }
+      // Exact scheme + path match, never a substring: any app or
+      // page can invoke the custom scheme.
+      const native = parsed.protocol === 'alqiraa:'
+        && parsed.hostname === 'auth-callback'
+        && (parsed.pathname === '' || parsed.pathname === '/');
+      const expoGo = __DEV__ && parsed.protocol === 'exp:'
+        && parsed.pathname.endsWith('/--/auth-callback');
+      if (!native && !expoGo) return;
+      // PKCE code only. Implicit access/refresh tokens in a deep
+      // link are never accepted: they are not bound to a flow this
+      // device initiated (login CSRF / session fixation), and
+      // flowType is 'pkce' so legitimate links carry a code whose
+      // verifier lives in secure storage on this device.
+      const code = parsed.searchParams.get('code');
+      if (!code) return;
+      // Dedupe by hash only — never retain a token/code URL in memory.
+      let h = 5381;
+      for (let i = 0; i < url.length; i++) h = ((h << 5) + h + url.charCodeAt(i)) >>> 0;
+      const dedupeKey = `${h.toString(36)}:${url.length}`;
+      if (handledLinksRef.current.has(dedupeKey)) return;
+      handledLinksRef.current.add(dedupeKey);
+      const unhandle = () => handledLinksRef.current.delete(dedupeKey);
       try {
-        const parsed = new URL(url);
-        const fragment = new URLSearchParams(parsed.hash.replace(/^#/, ''));
-        const linkType = parsed.searchParams.get('type') ?? fragment.get('type');
-        const code = parsed.searchParams.get('code');
-        if (code) {
-          const { error } = await withTimeout(supabase.auth.exchangeCodeForSession(code), 20000);
-          if (error) unhandle();
-          if (!error && linkType === 'recovery') setPendingRecovery(true);
-          return;
-        }
-        const accessToken = fragment.get('access_token');
-        const refreshToken = fragment.get('refresh_token');
-        if (accessToken && refreshToken) {
-          const { error } = await withTimeout(supabase.auth.setSession({
-            access_token: accessToken, refresh_token: refreshToken,
-          }), 20000);
-          if (!error && linkType === 'recovery') setPendingRecovery(true);
+        const linkType = parsed.searchParams.get('type');
+        // Bound to an initiated flow: without the on-device PKCE
+        // verifier there is nothing legitimate to exchange.
+        const ref = new URL(ENV.url).hostname.split('.')[0];
+        const verifier = await secureStorage
+          .getItem(`sb-${ref}-auth-token-code-verifier`).catch(() => null);
+        if (!verifier) { unhandle(); return; }
+        const { data, error } = await withTimeout(
+          supabase.auth.exchangeCodeForSession(code), 20000);
+        if (error) { unhandle(); return; }
+        if (linkType === 'recovery') {
+          setPendingRecovery(true, data.session?.user.id);
         }
       } catch { unhandle(); /* expired link: auth screen explains */ }
     };
     Linking.getInitialURL().then(handle).catch(() => {});
     const sub = Linking.addEventListener('url', e => { void handle(e.url); });
     return () => sub.remove();
-  }, [supabase]);
+  }, [supabase, setPendingRecovery]);
 
   const signInWithEmail = useCallback(async (email: string): Promise<AuthResult> => {
     if (!supabase) return NOT_CONFIGURED;
@@ -618,7 +739,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         email: email.trim().toLowerCase(),
         options: { shouldCreateUser: true, emailRedirectTo: AUTH_REDIRECT_URL },
       }), 20000);
-      if (error) return { ok: false, error: friendlyError(error, 'Could not send the code.') };
+      // Enumeration-safe: unknown-email and known-email outcomes
+      // are indistinguishable to the caller.
+      if (error && !/not found|no user|does not exist/i.test(error.message)) {
+        return { ok: false, error: friendlyError(error, 'Could not send the code.') };
+      }
       return { ok: true };
     } catch (e) {
       return { ok: false, error: friendlyError(e, 'Could not send the code.') };
@@ -659,6 +784,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
    */
   const signInWithProvider = useCallback(async (provider: OAuthProvider): Promise<AuthResult> => {
     if (!supabase) return NOT_CONFIGURED;
+    // App Store 4.8, enforced here as well as in the UI: on iOS a
+    // third-party provider is only offered alongside Apple.
+    if (Platform.OS === 'ios' && provider !== 'apple' && !providersRef.current?.apple) {
+      return { ok: false, error: friendlyError(null, 'Could not start sign-in.') };
+    }
     try {
       const { data, error } = await withTimeout(supabase.auth.signInWithOAuth({
         provider,
@@ -666,6 +796,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }), 20000);
       if (error || !data?.url) {
         return { ok: false, error: friendlyError(error, 'Could not start sign-in.') };
+      }
+      // Only ever open an OAuth URL on the pinned Supabase host.
+      try {
+        if (new URL(data.url).hostname !== new URL(ENV.url).hostname) {
+          return { ok: false, error: friendlyError(null, 'Could not start sign-in.') };
+        }
+      } catch {
+        return { ok: false, error: friendlyError(null, 'Could not start sign-in.') };
       }
       const result = await WebBrowser.openAuthSessionAsync(data.url, AUTH_REDIRECT_URL);
       if (result.type !== 'success' || !result.url) {
@@ -682,17 +820,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (exchangeError) return { ok: false, error: friendlyError(exchangeError, 'Sign-in failed.') };
         return { ok: true };
       }
-      // Implicit-flow fallback: tokens arrive in the URL fragment.
-      const fragment = new URLSearchParams(url.hash.replace(/^#/, ''));
-      const accessToken = fragment.get('access_token');
-      const refreshToken = fragment.get('refresh_token');
-      if (accessToken && refreshToken) {
-        const { error: sessionError } = await withTimeout(supabase.auth.setSession({
-          access_token: accessToken, refresh_token: refreshToken,
-        }), 20000);
-        if (sessionError) return { ok: false, error: friendlyError(sessionError, 'Sign-in failed.') };
-        return { ok: true };
-      }
+      // No implicit-token fallback: fragment tokens are not bound
+      // to this device's PKCE verifier and are never accepted.
       return { ok: false, error: 'Sign-in did not complete. Please try email sign-in instead.' };
     } catch (e) {
       return { ok: false, error: friendlyError(e, 'Sign-in failed.') };
@@ -702,6 +831,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const signUp = useCallback(async (email: string, password: string, phone?: string) => {
     if (!supabase) return NOT_CONFIGURED;
+    if (!passwordBytesOk(password)) {
+      return { ok: false as const, error: 'Choose a password of 8 to 72 characters.' };
+    }
     try {
       const { data, error } = await withTimeout(supabase.auth.signUp({
         email: email.trim().toLowerCase(),
@@ -711,17 +843,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           data: phone?.trim() ? { phone: phone.trim() } : undefined,
         },
       }), 20000);
-      if (error) return { ok: false as const, error: friendlyError(error, 'Could not create your account.') };
-      // With email confirmation on, Supabase answers an existing
-      // email with an obfuscated user that has no identities — and
-      // sends no email. Without this check the user waits forever
-      // for a confirmation that is never coming.
-      if (!data.session && data.user && (data.user.identities?.length ?? 1) === 0) {
-        return {
-          ok: false as const,
-          error: 'That email already has an account. Sign in instead, or use Forgot password.',
-        };
+      if (error) {
+        // Enumeration-safe: an already-registered email gets the
+        // exact same outcome as a fresh sign-up, never a disclosure
+        // that the account exists.
+        if (/already (been )?registered|already exists/i.test(error.message)) {
+          return { ok: true as const, needsConfirmation: true };
+        }
+        return { ok: false as const, error: friendlyError(error, 'Could not create your account.') };
       }
+      // Supabase obfuscates an existing email (user with no
+      // identities, no email sent). Do not unmask it: report the
+      // same needs-confirmation outcome as a new sign-up.
       return { ok: true as const, needsConfirmation: !data.session };
     } catch (e) {
       return { ok: false as const, error: friendlyError(e, 'Could not create your account.') };
@@ -730,6 +863,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const signInWithPassword = useCallback(async (email: string, password: string): Promise<AuthResult> => {
     if (!supabase) return NOT_CONFIGURED;
+    if (new TextEncoder().encode(password).length > 72) {
+      return { ok: false, error: 'Choose a password of 72 characters or fewer.' };
+    }
     try {
       const { error } = await withTimeout(supabase.auth.signInWithPassword({
         email: email.trim().toLowerCase(), password,
@@ -755,7 +891,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         supabase.auth.resetPasswordForEmail(email.trim().toLowerCase(), {
           redirectTo: AUTH_REDIRECT_URL,
         }), 20000);
-      if (error) return { ok: false, error: friendlyError(error, 'Could not send the reset email.') };
+      if (error && !/not found|no user|does not exist/i.test(error.message)) {
+        return { ok: false, error: friendlyError(error, 'Could not send the reset email.') };
+      }
       return { ok: true };
     } catch (e) {
       return { ok: false, error: friendlyError(e, 'Could not send the reset email.') };
@@ -764,8 +902,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const verifyRecovery = useCallback(async (email: string, code: string, newPassword: string): Promise<AuthResult> => {
     if (!supabase) return NOT_CONFIGURED;
+    if (!passwordBytesOk(newPassword)) {
+      return { ok: false, error: 'Choose a password of 8 to 72 characters.' };
+    }
     try {
-      const { error } = await withTimeout(supabase.auth.verifyOtp({
+      const { data: otpData, error } = await withTimeout(supabase.auth.verifyOtp({
         email: email.trim().toLowerCase(), token: code.trim(), type: 'recovery',
       }), 20000);
       if (error) return { ok: false, error: 'That code is wrong or has expired. Check the email, or request a new one.' };
@@ -778,10 +919,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           supabase.auth.updateUser({ password: newPassword }), 20000);
         if (!updateError || /same password|different from the old/i.test(updateError.message)) {
           setPendingRecovery(false);
+          // A reset may follow a compromise: revoke every other
+          // session, keep only this device signed in.
+          await withTimeout(supabase.auth.signOut({ scope: 'others' }), 10000).catch(() => {});
           return { ok: true };
         }
         if (attempt === 1) {
-          setPendingRecovery(true);
+          setPendingRecovery(true, otpData.user?.id);
           return {
             ok: false,
             error: 'You are signed in, but the new password could not be set. '
@@ -793,7 +937,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } catch (e) {
       return { ok: false, error: friendlyError(e, 'Could not reset your password.') };
     }
-  }, [supabase]);
+  }, [supabase, setPendingRecovery]);
 
   const verifySignup = useCallback(async (email: string, code: string): Promise<AuthResult> => {
     if (!supabase) return NOT_CONFIGURED;
@@ -816,7 +960,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         email: email.trim().toLowerCase(),
         options: { emailRedirectTo: AUTH_REDIRECT_URL },
       }), 20000);
-      if (error) return { ok: false, error: friendlyError(error, 'Could not resend the confirmation email.') };
+      if (error && !/not found|no user|does not exist/i.test(error.message)) {
+        return { ok: false, error: friendlyError(error, 'Could not resend the confirmation email.') };
+      }
       return { ok: true };
     } catch (e) {
       return { ok: false, error: friendlyError(e, 'Could not resend the confirmation email.') };
@@ -825,6 +971,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const updatePassword = useCallback(async (newPassword: string): Promise<AuthResult> => {
     if (!supabase) return NOT_CONFIGURED;
+    if (!passwordBytesOk(newPassword)) {
+      return { ok: false, error: 'Choose a password of 8 to 72 characters.' };
+    }
     try {
       const { error } = await withTimeout(
         supabase.auth.updateUser({ password: newPassword }), 20000);
@@ -832,11 +981,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return { ok: false, error: friendlyError(error, 'Could not set the new password.') };
       }
       setPendingRecovery(false);
+      await withTimeout(supabase.auth.signOut({ scope: 'others' }), 10000).catch(() => {});
+      // Sync was held while recovery was pending; arm it now.
+      if (session?.user && configuredForRef.current !== session.user.id) {
+        configuredForRef.current = session.user.id;
+        configureSync(supabase, session.user.id, adapter);
+      }
       return { ok: true };
     } catch (e) {
       return { ok: false, error: friendlyError(e, 'Could not set the new password.') };
     }
-  }, [supabase]);
+  }, [supabase, session, adapter, setPendingRecovery]);
 
   const signOut = useCallback(async (): Promise<AuthResult> => {
     sessionGenRef.current++;
@@ -844,22 +999,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     configuredForRef.current = null;
     setPendingRecovery(false);
     if (!supabase) { setSession(null); return { ok: true }; }
+    const localCleanup = async () => {
+      // Global sign-out can fail/timing-out without removing the
+      // local session, and an in-flight refresh could then commit
+      // it back. Local-scope sign-out removes it and bumps the
+      // removal epoch; scrub persisted keys as a backstop.
+      try { supabase.auth.stopAutoRefresh(); } catch { /* best effort */ }
+      await withTimeout(supabase.auth.signOut({ scope: 'local' }), 10000).catch(() => {});
+      await clearPersistedSession();
+    };
     try {
       const { error } = await withTimeout(supabase.auth.signOut(), 15000);
       setSession(null);
       if (error) {
-        // The persisted token would resurrect this session on the
-        // next launch, undoing the sign-out. Remove it locally.
-        await clearPersistedSession();
+        await localCleanup();
         return { ok: false, error: friendlyError(error, 'Could not sign out.') };
       }
       return { ok: true };
     } catch (e) {
       setSession(null);
-      await clearPersistedSession();
+      await localCleanup();
       return { ok: false, error: friendlyError(e, 'Could not sign out.') };
     }
-  }, [supabase]);
+  }, [supabase, setPendingRecovery]);
 
   const deleteAccount = useCallback(async (): Promise<AuthResult> => {
     if (!supabase) return NOT_CONFIGURED;
@@ -867,44 +1029,86 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (deletingRef.current) return { ok: false, error: 'Deletion is already in progress.' };
     deletingRef.current = true;
     try {
-      // Server-side deletion (user_data row + auth user) via the
-      // security-definer RPC documented in SUPABASE_SETUP.md. The anon
-      // key alone cannot delete an auth user — this function can,
-      // scoped to auth.uid() so nobody can delete anyone else.
-      const { error } = await withTimeout(supabase.rpc('delete_user'), 20000);
-      if (error) {
+      // Fresh-session check: the locally held token must still be
+      // valid server-side, for this same user, before the
+      // irreversible RPC. (True step-up re-authentication needs a
+      // password/OTP prompt in the profile UI, which does not
+      // exist yet.)
+      try {
+        const { data, error } = await withTimeout(supabase.auth.getUser(), 8000);
+        if (error || !data.user || data.user.id !== session.user.id) {
+          return { ok: false, error: 'You are not signed in.' };
+        }
+      } catch (e) {
         return {
           ok: false,
-          error: 'Account deletion is not available right now, so nothing was deleted. '
-            + 'Please try again later — your data is unchanged.',
+          error: friendlyError(e, 'Account deletion is not available right now, so nothing was deleted. '
+            + 'Please try again later — your data is unchanged.'),
         };
       }
-    } catch {
-      return {
-        ok: false,
-        error: 'Account deletion is not available right now, so nothing was deleted. '
-          + 'Please try again later — your data is unchanged.',
-      };
+      let deleted = false;
+      try {
+        // Server-side deletion (user_data row + auth user) via the
+        // security-definer RPC documented in SUPABASE_SETUP.md. The anon
+        // key alone cannot delete an auth user — this function can,
+        // scoped to auth.uid() so nobody can delete anyone else.
+        const { error } = await withTimeout(supabase.rpc('delete_user'), 20000);
+        if (error) {
+          return {
+            ok: false,
+            error: 'Account deletion is not available right now, so nothing was deleted. '
+              + 'Please try again later — your data is unchanged.',
+          };
+        }
+        deleted = true;
+      } catch (e) {
+        if (!isTimeout(e)) {
+          return {
+            ok: false,
+            error: 'Account deletion is not available right now, so nothing was deleted. '
+              + 'Please try again later — your data is unchanged.',
+          };
+        }
+        // A timeout does not prove nothing happened: the RPC may
+        // have committed server-side. Reconcile before reporting —
+        // never claim "nothing was deleted" on a timeout.
+        try {
+          const { data, error } = await withTimeout(supabase.auth.getUser(), 8000);
+          if (!data.user && error && (error.status === 401 || error.status === 403)) {
+            deleted = true;
+          }
+        } catch { /* still indeterminate */ }
+        if (!deleted) {
+          return {
+            ok: false,
+            error: 'That took too long — your connection may be slow. Try again in a moment.',
+          };
+        }
+      }
+      // Account is gone server-side: end the session and wipe local data.
+      sessionGenRef.current++;
+      clearSync();
+      configuredForRef.current = null;
+      setPendingRecovery(false);
+      // Timed: a hung sign-out must not block the local wipe.
+      await withTimeout(supabase.auth.signOut({ scope: 'local' }), 10000).catch(() => {});
+      // Even if that sign-out failed, the token must not survive: the
+      // next launch would restore a deleted user's session and sync
+      // would recreate their data row.
+      await clearPersistedSession();
+      setSession(null);
+      await storeRef.current.clearAll().catch(() => {});
+      await resetLocalProfile();
+      return { ok: true };
+    } finally {
+      deletingRef.current = false; // retry (or a later account) must stay possible
     }
-    // Account is gone server-side: end the session and wipe local data.
-    sessionGenRef.current++;
-    clearSync();
-    configuredForRef.current = null;
-    setPendingRecovery(false);
-    try { await supabase.auth.signOut(); } catch { /* session already invalid */ }
-    // Even if that sign-out failed, the token must not survive: the
-    // next launch would restore a deleted user's session and sync
-    // would recreate their data row.
-    await clearPersistedSession();
-    setSession(null);
-    await storeRef.current.clearAll().catch(() => {});
-    await resetLocalProfile();
-    return { ok: true };
-  }, [supabase, session, resetLocalProfile]);
+  }, [supabase, session, resetLocalProfile, setPendingRecovery]);
 
   const value = useMemo<AuthCtx>(() => ({
     configured: SUPABASE_CONFIGURED,
     providers,
+    loadProviders,
     loading,
     user: session?.user ?? null,
     session,
@@ -921,7 +1125,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     resendSignup, pendingRecovery, updatePassword, resetLocalProfile,
     signOut,
     deleteAccount,
-  }), [providers, loading, session, profileName, setProfileName, profile, setProfile, sync,
+  }), [providers, loadProviders, loading, session, profileName, setProfileName, profile, setProfile, sync,
     signInWithEmail, verifyEmailCode, signInWithProvider, signUp, signInWithPassword, resetPassword, verifyRecovery, verifySignup, resendSignup, pendingRecovery, updatePassword, resetLocalProfile, signOut, deleteAccount]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

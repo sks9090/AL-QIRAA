@@ -28,9 +28,10 @@ import {
   SWITCH_PRELOAD_AHEAD, SWITCH_RETRY_MS,
 } from '../../src/reciterSwitch';
 import {
-  downloadSurahAudio, downloadSurahText, formatBytes, isTextDownloaded, listAudioDownloads,
-  localAudioUri,
+  downloadSurahAudio, downloadSurahText, evictLocalAudio, formatBytes, isTextDownloaded,
+  listAudioDownloads, localAudioUri,
 } from '../../src/downloads';
+import { consumeAutoplayIntent } from '../../src/autoplayIntent';
 import {
   AyahNote, createCollection, HIGHLIGHT_COLORS, HighlightColorId, highlightTint,
   Library, loadLibrary, noteFor, saveNote, subscribeLibrary,
@@ -572,10 +573,22 @@ type NoteDraftState = {
 
 export default function Reader() {
   const { id, ayah: ayahParam, autoplay } = useLocalSearchParams<{ id: string; ayah?: string; autoplay?: string }>();
+  // autoplay=1 alone never starts audio: any app/page can fire
+  // that deep link. It is honoured only with the in-memory intent
+  // an in-app play tap recorded (Quran tab); otherwise the reader
+  // lands paused. Consumed once per (surah, param) pair.
+  const intentRef = useRef<{ key: string; ok: boolean } | null>(null);
+  const intentKey = `${id}:${autoplay ?? ''}`;
+  if (intentRef.current?.key !== intentKey) {
+    intentRef.current = {
+      key: intentKey,
+      ok: autoplay === '1' && consumeAutoplayIntent(`surah:${Number(id)}`),
+    };
+  }
   // Keyed by surah: "Next surah" (router.replace to the same route)
   // remounts the reader, so scroll position, audio, hifz reveals and
   // reading measurement can never leak from one surah into the next.
-  return <ReaderScreen key={id} surahNo={Number(id)} ayahParam={ayahParam} autoplay={autoplay === '1'} />;
+  return <ReaderScreen key={id} surahNo={Number(id)} ayahParam={ayahParam} autoplay={intentRef.current.ok} />;
 }
 
 function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahParam?: string; autoplay?: boolean }) {
@@ -914,6 +927,25 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
   const pendingSecondsRef = useRef(0);
   const mushafVisibleRef = useRef<Set<number>>(new Set());
   const lastReadRef = useRef<number | null>(null);
+  // Only a focused reader is being read: a pushed screen (Now
+  // Playing, Downloads…) blurs this one, and its visible set would
+  // otherwise keep accruing dwell/seconds underneath.
+  const readerFocusedRef = useRef(true);
+  useFocusEffect(useCallback(() => {
+    readerFocusedRef.current = true;
+    return () => {
+      readerFocusedRef.current = false;
+      // Bank dwell up to the blur; time spent elsewhere must not
+      // count when the reader regains focus.
+      const now = Date.now();
+      dwellRef.current.forEach(entry => {
+        if (entry.since !== null) {
+          entry.accumulated += now - entry.since;
+          entry.since = null;
+        }
+      });
+    };
+  }, []));
 
   const flushMeasurement = useCallback(() => {
     if (pendingCountRef.current.length === 0 && pendingSecondsRef.current < 5) return;
@@ -927,7 +959,8 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
     const timer = setInterval(() => {
       // Backgrounded/screen-off time is not reading time. (Timers are
       // throttled in the background, not stopped, on Android.)
-      if (AppState.currentState !== 'active') return;
+      // Neither is time under a pushed screen (blurred reader).
+      if (AppState.currentState !== 'active' || !readerFocusedRef.current) return;
       const now = Date.now();
       const visible = mushafRef.current ? mushafVisibleRef.current : visibleRef.current;
       if (visible.size > 0) pendingSecondsRef.current += 1;
@@ -1323,6 +1356,9 @@ function ReaderScreen({ surahNo, ayahParam, autoplay }: { surahNo: number; ayahP
         // retry this ayah with a fresh player twice first.
         if (errorPlayerRef.current === player) return;
         errorPlayerRef.current = player;
+        // A local file that fails to play is corrupt: evict it so
+        // the retry streams instead of failing on it forever.
+        if (uri.startsWith('file:')) evictLocalAudio(reciter, engineSurah, ayah.number);
         const key = `${engineSurah}:${ayahNo}`;
         const count = retryRef.current.key === key ? retryRef.current.count : 0;
         if (count < 2) {

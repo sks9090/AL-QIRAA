@@ -416,9 +416,10 @@ export default function Prayer() {
   const toggleNotifications = async (on: boolean) => {
     haptic('light');
     if (!on) {
-      update({ notifications: false });
+      // Resync, don't cancel-all: the planner drops prayer alerts
+      // but keeps the user's own reminders alive.
       setNotice(null);
-      await cancelPrayerNotifications().catch(() => {});
+      updateAndResync({ notifications: false });
       return;
     }
     setScheduling(true);

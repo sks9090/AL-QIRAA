@@ -39,6 +39,11 @@ const ENDPOINTS = [
   'https://overpass.kumi.systems/api/interpreter',
 ];
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+const CACHE_PREFIX = 'alqiraa:places:v1:';
+/** Areas kept on disk; older ones are pruned on every write so
+ *  travelling cannot accumulate an unbounded location history. */
+const MAX_CACHED_AREAS = 20;
+const MAX_CACHED_PLACES = 40;
 
 /** ~100 m rounding: enough for nearby search + cache sharing,
  *  not enough to pinpoint where someone lives. */
@@ -56,13 +61,46 @@ async function readCache(key: string): Promise<CacheEntry | null> {
       return null;
     }
     // Re-validate rows: a poisoned entry must not crash the list.
-    parsed.places = parsed.places.filter(p => p && typeof p.name === 'string'
-      && isValidCoords(p) && Number.isFinite(p.distanceKm));
+    parsed.places = parsed.places
+      .filter(p => p && typeof p.name === 'string' && p.name.length <= 200
+        && isValidCoords(p) && Number.isFinite(p.distanceKm))
+      .slice(0, MAX_CACHED_PLACES)
+      .map(p => ({
+        ...p,
+        phone: typeof p.phone === 'string' ? p.phone.slice(0, 32) : undefined,
+      }));
     return parsed;
   } catch {
     AsyncStorage.removeItem(key).catch(() => {});
     return null;
   }
+}
+
+/** Cap the cache on write: keep the newest areas, drop the rest
+ *  (and any future-stamped entries, which would evade age pruning). */
+async function prunePlacesCacheOnWrite(keepKey: string): Promise<void> {
+  try {
+    const keys = (await AsyncStorage.getAllKeys())
+      .filter(k => k.startsWith(CACHE_PREFIX));
+    if (keys.length <= MAX_CACHED_AREAS) return;
+    const now = Date.now();
+    const stamped = await Promise.all(keys.slice(0, 500).map(async k => {
+      try {
+        const v: unknown = JSON.parse(await AsyncStorage.getItem(k) ?? 'null');
+        const t = v && typeof v === 'object'
+          && typeof (v as { t?: unknown }).t === 'number'
+          ? (v as { t: number }).t : 0;
+        return { k, t };
+      } catch { return { k, t: 0 }; }
+    }));
+    const drop = [
+      ...keys.slice(500),
+      ...stamped.filter(x => x.t > now).map(x => x.k),
+      ...stamped.filter(x => x.t <= now)
+        .sort((a, b) => b.t - a.t).slice(MAX_CACHED_AREAS).map(x => x.k),
+    ].filter(k => k !== keepKey);
+    if (drop.length) await AsyncStorage.multiRemove([...new Set(drop)]);
+  } catch { /* cache housekeeping is best-effort */ }
 }
 
 const inFlight = new Map<string, Promise<PlacesResult>>();
@@ -85,7 +123,9 @@ export async function fetchNearbyPlaces(
     longitude: round3(centreIn.longitude),
   };
   const radius = Math.min(25000, Math.max(500, Math.round(radiusM)));
-  const key = `alqiraa:places:v1:${kind}:${centre.latitude},${centre.longitude}:${radius}`;
+  // Rounded (~100 m) fixed-format coordinates only in the key:
+  // never a precise location, never float-format drift.
+  const key = `${CACHE_PREFIX}${kind}:${centre.latitude.toFixed(3)},${centre.longitude.toFixed(3)}:${radius}`;
 
   const cached = await readCache(key);
   if (cached && cached.t <= Date.now() && Date.now() - cached.t < CACHE_TTL_MS) {
@@ -127,9 +167,11 @@ export async function fetchNearbyPlaces(
         }
       }
       if (!json) throw lastError;
-      const places = parsePlaces(json, kind, centre);
+      const places = parsePlaces(json, kind, centre).slice(0, MAX_CACHED_PLACES);
       const t = Date.now();
-      AsyncStorage.setItem(key, JSON.stringify({ t, places })).catch(() => {});
+      AsyncStorage.setItem(key, JSON.stringify({ t, places }))
+        .then(() => prunePlacesCacheOnWrite(key))
+        .catch(() => {});
       return { places, fromCache: false, stale: false, fetchedAt: t };
     } catch (e) {
       // Offline / busy / timeout: yesterday's answer beats an error.

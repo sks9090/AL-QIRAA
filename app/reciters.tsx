@@ -73,7 +73,7 @@ export default function Reciters() {
   // Virtualised grid: 97 cells render on demand, so opening and
   // scrolling this screen snaps instead of mounting every face.
   return (
-    <FlatList
+    <FlatList keyboardDismissMode={Platform.OS === 'android' ? 'on-drag' : 'interactive'}
       style={{ flex: 1, backgroundColor: colors.bg }}
       data={shown}
       keyExtractor={r => r.id}

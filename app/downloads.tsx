@@ -10,8 +10,8 @@ import { Directory, File, Paths } from 'expo-file-system';
 import { fetchSurahs, SurahMeta } from '../src/api';
 import {
   deleteAllAudio, deleteAllText, deleteSurahAudio, deleteSurahText, downloadAllText,
-  downloadSurahAudio, downloadSurahText, EST_AUDIO_PER_AYAH_BYTES, EST_TEXT_ALL_BYTES,
-  formatBytes, listAudioDownloads, listTextDownloads, storageTotals,
+  downloadSurahAudio, downloadSurahText, EST_TEXT_ALL_BYTES, estAudioBytes,
+  formatBytes, isExpensiveConnection, listAudioDownloads, listTextDownloads, storageTotals,
 } from '../src/downloads';
 import {
   deleteCollection, deleteNote, exportLibraryJSON, highlightTint, importLibraryJSON,
@@ -41,6 +41,11 @@ function SectionTitle({ title }: { title: string }) {
  *  does not cancel it), so the "one job at a time" guard must too —
  *  otherwise re-entering starts a second job over the same files. */
 let activeJobController: AbortController | null = null;
+/** Whole-surah voices store one file per surah, per-ayah voices one
+ *  per ayah — completeness must expect the right count or whole-
+ *  surah downloads look forever unfinished (1/286 · Resume). */
+const expectedAudioFiles = (reciterId: string, ayahs: number) =>
+  findReciter(reciterId)?.surahAudio ? 1 : ayahs;
 
 type Job = {
   label: string;
@@ -56,13 +61,13 @@ type Job = {
  * rebuilt all 114 rows (and their icons) on every tick.
  */
 const SurahDownloadRow = memo(function SurahDownloadRow({
-  surah, textBytes, audioFiles, audioBytes, disabled, colors, onText, onAudio,
+  surah, reciter, textBytes, audioFiles, audioBytes, expectedFiles, disabled, colors, onText, onAudio,
 }: {
-  surah: SurahMeta; textBytes?: number; audioFiles?: number; audioBytes?: number;
+  surah: SurahMeta; reciter: string; textBytes?: number; audioFiles?: number; audioBytes?: number; expectedFiles: number;
   disabled: boolean; colors: ThemeColors;
   onText: (s: SurahMeta) => void; onAudio: (s: SurahMeta) => void;
 }) {
-  const audioComplete = audioFiles !== undefined && audioFiles >= surah.numberOfAyahs;
+  const audioComplete = audioFiles !== undefined && audioFiles >= expectedFiles;
   const hasAudio = audioFiles !== undefined;
   return (
     <View style={[styles.surahRow, { borderBottomColor: colors.separator }]}>
@@ -75,7 +80,7 @@ const SurahDownloadRow = memo(function SurahDownloadRow({
           {surah.numberOfAyahs} ayahs
           {textBytes ? ` · text ${formatBytes(textBytes)}` : ''}
           {hasAudio ? ` · audio ${audioFiles}/${surah.numberOfAyahs} · ${formatBytes(audioBytes ?? 0)}` : ''}
-          {!textBytes && !hasAudio ? ` · audio ≈ ${formatBytes(EST_AUDIO_PER_AYAH_BYTES * surah.numberOfAyahs)}` : ''}
+          {!textBytes && !hasAudio ? ` · audio ≈ ${formatBytes(estAudioBytes(reciter, surah.numberOfAyahs))}` : ''}
         </Text>
       </View>
       <PressScale onPress={() => onText(surah)} disabled={disabled} haptic="selection"
@@ -162,7 +167,7 @@ export default function Downloads() {
   const textMap = useMemo(() => listTextDownloads(translation), [translation, refresh]);
   const audioMap = useMemo(() => listAudioDownloads(reciter), [reciter, refresh]);
   const totalAyahs = useMemo(() => surahs.reduce((a, s) => a + s.numberOfAyahs, 0) || 6236, [surahs]);
-  const audioEstimate = EST_AUDIO_PER_AYAH_BYTES * totalAyahs;
+  const audioEstimate = estAudioBytes(reciter, totalAyahs);
 
   const bump = useCallback(() => setRefresh(r => r + 1), []);
 
@@ -226,7 +231,7 @@ export default function Downloads() {
             for (const s of surahs) {
               if (signal.aborted) break;
               const existing = listAudioDownloads(reciter).get(s.number);
-              if (existing && existing.files >= s.numberOfAyahs) {
+              if (existing && existing.files >= expectedAudioFiles(reciter, s.numberOfAyahs)) {
                 doneAyahs += s.numberOfAyahs; bytes += existing.bytes;
                 report(doneAyahs, totalAyahs, bytes, s.englishName);
                 continue;
@@ -280,7 +285,7 @@ export default function Downloads() {
     []);
   const packJob = useCallback((pack: OfflinePack) => {
     const names = new Map(BUNDLED_SURAHS.map(s => [s.number, s.englishName]));
-    runJob(`Downloading ${pack.title}`, async (signal, report) => {
+    const start = () => runJob(`Downloading ${pack.title}`, async (signal, report) => {
       // Units are surahs; text then audio per surah, skipping
       // whatever is already saved so re-running a pack resumes.
       let bytes = 0; let failed = 0;
@@ -293,7 +298,7 @@ export default function Downloads() {
             bytes += await downloadSurahText(n, translation, signal);
           }
           const existing = listAudioDownloads(reciter).get(n);
-          if (!existing || existing.files < (ayahCounts[n] ?? 0)) {
+          if (!existing || existing.files < expectedAudioFiles(reciter, ayahCounts[n] ?? 0)) {
             const res = await downloadSurahAudio(n, reciter, translation,
               p => report(i, pack.surahs.length, bytes + p.bytes, names.get(n)), signal);
             bytes += res.bytes;
@@ -311,6 +316,21 @@ export default function Downloads() {
         ? `${pack.title} saved with ${failed} surahs incomplete — run the pack again to resume just those.`
         : `${pack.title} is on this phone — text and recitation, ready offline.`;
     });
+    // One tap must not silently burn metered data on a whole pack:
+    // on an expensive connection, confirm with the bitrate-aware
+    // estimate first (same copy as Download all audio).
+    void isExpensiveConnection().then(expensive => {
+      if (!expensive) { start(); return; }
+      const estAyahs = pack.surahs.reduce((a, n) => a + (ayahCounts[n] ?? 0), 0);
+      Alert.alert(
+        'Download all recitation audio?',
+        `That is roughly ${formatBytes(estAudioBytes(reciter, estAyahs))} for ${findReciter(reciter)?.label} — the exact size is shown as it downloads. You can cancel any time and resume later. Wi-Fi strongly recommended.`,
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Download', onPress: start },
+        ],
+      );
+    }).catch(() => start());
   }, [ayahCounts, reciter, runJob, translation]);
 
   const confirmDelete = useCallback((title: string, body: string, onDelete: () => void) => {
@@ -355,6 +375,12 @@ export default function Downloads() {
   const importingRef = useRef(false);
   const doImport = useCallback(async (json: string) => {
     if (importingRef.current) return;
+    // A real backup is far under this; anything bigger is not one
+    // and must not be parsed into memory wholesale.
+    if (json.length > 5_000_000) {
+      setMessage('That backup could not be restored. Save a fresh one from ALQIRAA and try again.');
+      return;
+    }
     importingRef.current = true;
     try {
       const res = await importLibraryJSON(json);
@@ -375,6 +401,12 @@ export default function Downloads() {
       if (picked?.canceled) return;
       const file: File | undefined = picked?.result ?? picked;
       if (!file?.text) { setShowImport(true); return; }
+      // Reject before reading: a multi-GB "backup" must never be
+      // loaded into memory just to discover it is not one.
+      if (typeof file.size === 'number' && file.size > 5 * 1024 * 1024) {
+        setMessage('That backup could not be restored. Save a fresh one from ALQIRAA and try again.');
+        return;
+      }
       await doImport(await file.text());
     } catch {
       setShowImport(true);
@@ -412,7 +444,7 @@ export default function Downloads() {
   }, [confirmDelete, perSurah, translation]);
   const onSurahAudio = useCallback((s: SurahMeta) => {
     const audio = listAudioDownloads(reciter).get(s.number);
-    if (audio && audio.files >= s.numberOfAyahs) {
+    if (audio && audio.files >= expectedAudioFiles(reciter, s.numberOfAyahs)) {
       confirmDelete(`Delete ${s.englishName} audio?`,
         `${formatBytes(audio.bytes)} of recitation audio will be removed.`,
         () => deleteSurahAudio(s.number, reciter));
@@ -422,12 +454,13 @@ export default function Downloads() {
   const surahRow = useCallback(({ item: s }: { item: SurahMeta }) => {
     const audio = audioMap.get(s.number);
     return (
-      <SurahDownloadRow surah={s} colors={colors} disabled={!!job}
+      <SurahDownloadRow surah={s} reciter={reciter} colors={colors} disabled={!!job}
         textBytes={textMap.get(s.number)}
         audioFiles={audio?.files} audioBytes={audio?.bytes}
+        expectedFiles={expectedAudioFiles(reciter, s.numberOfAyahs)}
         onText={onSurahText} onAudio={onSurahAudio} />
     );
-  }, [textMap, audioMap, colors, job, onSurahText, onSurahAudio]);
+  }, [textMap, audioMap, colors, job, onSurahText, onSurahAudio, reciter]);
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: 8 }}>
@@ -542,7 +575,7 @@ export default function Downloads() {
                             fontSize: 12, fontWeight: '600', marginTop: 4, fontVariant: ['tabular-nums'] }}>
                           {prog.complete
                             ? 'Saved on this phone — ready offline'
-                            : `${pack.surahs.length} surahs · audio ≈ ${formatBytes(EST_AUDIO_PER_AYAH_BYTES * estAyahs)} · text ${prog.textDone}/${prog.total} · audio ${prog.audioDone}/${prog.total}`}
+                            : `${pack.surahs.length} surahs · audio ≈ ${formatBytes(estAudioBytes(reciter, estAyahs))} · text ${prog.textDone}/${prog.total} · audio ${prog.audioDone}/${prog.total}`}
                         </Text>
                       </View>
                       <PressScale disabled={!!job} onPress={() => packJob(pack)} haptic="selection"
@@ -673,6 +706,7 @@ export default function Downloads() {
                 <TextInput value={importText} onChangeText={setImportText}
                   placeholder="Paste your ALQIRAA backup"
                   placeholderTextColor={colors.muted} multiline
+                  maxLength={5000000} autoComplete="off" spellCheck={false}
                   autoCapitalize="none" autoCorrect={false}
                   accessibilityLabel="Backup"
                   style={[styles.importInput, {

@@ -9,14 +9,14 @@ import { IS_REAL_BUILD } from '../src/playback';
 import { useColors } from '../src/store';
 import { radius, space } from '../src/theme';
 import {
-  Group, Header, HeroGradient, Icon, Row, SectionHeader,
+  Group, ScreenSub, HeroGradient, Icon, Row, SectionHeader,
 } from '../src/ui';
 
 /**
  * Prayer on your Home Screen, Lock Screen and wrist — honestly.
  * The widget, Live Activity and watch-ready timeline are built
  * and sync on every prayer reschedule, but they can only appear
- * in the installed store/development build: Expo Go cannot host
+ * in the installed store/development build: preview cannot host
  * another app's widgets. This screen says exactly that, shows
  * what each surface will display, and never pretends a button
  * here can add a widget the OS owns.
@@ -29,9 +29,8 @@ export default function Widgets() {
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: colors.bg }}
-      contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: insets.bottom + 148 }}>
-      <Header title="Widgets & watch"
-        sub="Next prayer, always in sight" />
+      contentContainerStyle={{ paddingTop: 8, paddingBottom: insets.bottom + 148 }}>
+      <ScreenSub text="Next prayer, always in sight" />
 
       <HeroGradient style={s.hero}>
         <View style={{ gap: 12 }}>
@@ -41,12 +40,12 @@ export default function Widgets() {
             </View>
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text maxFontSizeMultiplier={1.4} style={s.heroTitle}>
-                {IS_REAL_BUILD ? 'Ready on this phone' : 'Ready for the store version'}
+                {IS_REAL_BUILD ? 'Ready on this phone' : 'Coming with the full app'}
               </Text>
               <Text maxFontSizeMultiplier={1.6} style={s.heroSub}>
                 {IS_REAL_BUILD
                   ? 'Your prayer times already sync to the widget timeline — add it from your Home Screen.'
-                  : 'Built and syncing already. Widgets appear in the installed app; Expo Go cannot host them, so there is nothing to switch on here yet.'}
+                  : 'Widgets appear in the installed app; there is nothing to switch on here yet.'}
               </Text>
             </View>
           </View>
@@ -64,18 +63,18 @@ export default function Widgets() {
             <Row icon="bell.badge.fill" title="Live Activity"
               subtitle="Countdown on the Lock Screen and Dynamic Island as prayer nears" />
             <Row icon="clock.fill" title="Apple Watch" last
-              subtitle="The same next-prayer timeline, ready for the watch face complication in the store build" />
+              subtitle="The same next-prayer timeline, ready for the watch face" />
           </>
         ) : (
           <Row icon="clock.fill" title="Watch & glance" last
-            subtitle="Next-prayer timeline ready for Wear OS tiles in the store build" />
+            subtitle="Next-prayer timeline ready for Wear OS tiles" />
         )}
       </Group>
 
       <SectionHeader title="Add it" />
       <Group footnote={IS_REAL_BUILD
         ? 'Widgets are added by the phone itself — ALQIRAA keeps the times behind them fresh.'
-        : 'When the store version is installed, these steps put ALQIRAA on your Home Screen in under a minute.'}>
+        : 'When the full app is installed, these steps put ALQIRAA on your Home Screen in under a minute.'}>
         {ios ? (
           <>
             <Row icon="plus" title="1 · Long-press your Home Screen"

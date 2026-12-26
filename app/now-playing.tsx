@@ -17,7 +17,7 @@ import {
 } from '../src/playback';
 import AsyncStorage from '../src/storage';
 import { audioUrl } from '../src/api';
-import { localAudioUri } from '../src/downloads';
+import { evictLocalAudio, localAudioUri } from '../src/downloads';
 import { BUNDLED_SURAHS } from '../src/surahMeta';
 import { friendlyMessage } from '../src/net';
 import {
@@ -199,6 +199,11 @@ function NowPlayingScreen({ params }: {
   // Finished ayahs whose reverb tail is decaying under the next ayah.
   const retiringRef = useRef<Set<AudioPlayer>>(new Set());
   const errorPlayerRef = useRef<AudioPlayer | null>(null);
+  // Source of the current player, so a playback error can evict
+  // the corrupt local file (and only a local file) before retry.
+  const playerSourceRef = useRef<{
+    player: AudioPlayer; reciterId: string; surah: number; globalAyah: number; local: boolean;
+  } | null>(null);
   const retryRef = useRef<{ key: string; count: number }>({ key: '', count: 0 });
   const stateRef = useRef({ itemIndex, ayah, repeat, queue, reciterId: reciter.id });
   stateRef.current = { itemIndex, ayah, repeat, queue, reciterId: playingReciterRef.current ?? reciter.id };
@@ -266,6 +271,10 @@ function NowPlayingScreen({ params }: {
     });
   }, []);
 
+  const stopTicker = useCallback(() => {
+    if (tickerRef.current) { clearInterval(tickerRef.current); tickerRef.current = null; }
+  }, []);
+
   /**
    * Reconcile intent with native state — but only on unambiguous,
    * sustained disagreement. Buffering/waiting/not-loaded never count
@@ -302,6 +311,7 @@ function NowPlayingScreen({ params }: {
         clearSwapTimer();
         killRetiring();
         setIntent(false);
+        stopTicker(); // paused: no 250ms polling until resume
         setBuffering(false);
         lockLiveForRef.current = null;
         if (lockMetadataRef.current) activateLockScreen(player, lockMetadataRef.current);
@@ -311,7 +321,7 @@ function NowPlayingScreen({ params }: {
       setIntent(true);
       if (lockMetadataRef.current) activateLockScreen(player, lockMetadataRef.current);
     }
-  }, [clearSwapTimer, killRetiring, setIntent]);
+  }, [clearSwapTimer, killRetiring, setIntent, stopTicker]);
 
   /**
    * Progress + reconciliation ticker. Status callbacks alone left
@@ -319,11 +329,10 @@ function NowPlayingScreen({ params }: {
    * minimise/expand or player swap while audio kept playing, so
    * this polls the live player as a fallback. It outlives the
    * screen while minimised (stopPlayer clears it; an adopting
-   * mount stops the previous owner's via the session).
+   * mount stops the previous owner's via the session). It does
+   * NOT run while paused — every pause path stops it and every
+   * resume path restarts it.
    */
-  const stopTicker = useCallback(() => {
-    if (tickerRef.current) { clearInterval(tickerRef.current); tickerRef.current = null; }
-  }, []);
   const ensureTicker = useCallback(() => {
     if (tickerRef.current) return;
     tickerRef.current = setInterval(() => {
@@ -538,6 +547,12 @@ function NowPlayingScreen({ params }: {
       // before giving up calmly.
       if (errorPlayerRef.current === player) return;
       errorPlayerRef.current = player;
+      // A local file that fails to play is corrupt: evict it so
+      // the retry streams instead of failing on it forever.
+      const src = playerSourceRef.current;
+      if (src && src.player === player && src.local) {
+        evictLocalAudio(src.reciterId, src.surah, src.globalAyah);
+      }
       const key = `${i}:${clampedAyah}`;
       const count = retryRef.current.key === key ? retryRef.current.count : 0;
       if (count < 2) {
@@ -565,6 +580,9 @@ function NowPlayingScreen({ params }: {
         status.currentTime ?? 0, status.duration ?? 0);
       if (status.duration > 0) durationsRef.current.set(`${i}:${clampedAyah}`, status.duration);
       reconcileNative(player, status);
+      // Resume from the lock screen while the ticker was stopped
+      // (paused): restart polling now that intent is playing.
+      if (intentRef.current) ensureTicker();
     }
     const next = nextPosition(i, clampedAyah, stateRef.current.repeat);
     const advance = (overlap: boolean) => {
@@ -623,7 +641,7 @@ function NowPlayingScreen({ params }: {
         if (nextReady()) advance(true);
       }, Math.max(0, (remaining - EARLY_SWAP_SEC) * 1000));
     }
-  }, [applyProgress, clearSwapTimer, failCalmly, nextPosition, recordAyahsRead, reconcileNative, stopPlayer]);
+  }, [applyProgress, clearSwapTimer, ensureTicker, failCalmly, nextPosition, recordAyahsRead, reconcileNative, stopPlayer]);
   const handleStatusRef = useRef(handleStatus);
   handleStatusRef.current = handleStatus;
 
@@ -694,6 +712,11 @@ function NowPlayingScreen({ params }: {
     const previous = playerRef.current;
     if (previous && previous !== player) deactivateLockScreen(previous);
     playerRef.current = player;
+    playerSourceRef.current = {
+      player, reciterId, surah: target.surah,
+      globalAyah: globalAyah(target.surah, clampedAyah),
+      local: uri.startsWith('file:'),
+    };
     finishedPlayerRef.current = null;
     errorPlayerRef.current = null;
     lockLiveForRef.current = null;
@@ -738,7 +761,7 @@ function NowPlayingScreen({ params }: {
     setBuffering(!startPaused && !isPlayerReady(player));
     progressKeyRef.current = key;
     setProgress({ current: 0, duration: player.duration || 0 });
-    ensureTicker();
+    if (startPaused) stopTicker(); else ensureTicker();
     if (minimizedRef.current) publishMini(!startPaused);
 
     if (watchdogRef.current) clearTimeout(watchdogRef.current);
@@ -1070,7 +1093,7 @@ function NowPlayingScreen({ params }: {
         if (lockMetadataRef.current) {
           activateLockScreen(sess.player, lockMetadataRef.current);
         }
-        ensureTicker();
+        if (adoptedIntent) ensureTicker(); else stopTicker();
         setMiniPlayer(null);
         if (settingsReciterRef.current !== audibleReciter) {
           beginSwitchRef.current(settingsReciterRef.current);
@@ -1126,6 +1149,7 @@ function NowPlayingScreen({ params }: {
       clearSwapTimer();
       killRetiring();
       setIntent(false);
+      stopTicker(); // paused: no 250ms polling until resume
       player.pause();
       setBuffering(false);
       lockLiveForRef.current = null;
@@ -1144,7 +1168,7 @@ function NowPlayingScreen({ params }: {
       ensureTicker();
     }
   }, [clearSwapTimer, ensureTicker, error, finished, killRetiring,
-    lockMetadataFor, registerClaim, setIntent]);
+    lockMetadataFor, registerClaim, setIntent, stopTicker]);
   togglePlayRef.current = togglePlay;
 
   const goNext = useCallback(() => {

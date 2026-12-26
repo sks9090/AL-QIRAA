@@ -14,7 +14,7 @@ import { BUNDLED_SURAHS } from '../src/surahMeta';
 import { useColors } from '../src/store';
 import { radius, space, type as typeScale } from '../src/theme';
 import {
-  AnimatedProgress, Chip, Group, GroupFootnote, Header, HeroGradient,
+  AnimatedProgress, Chip, Group, GroupFootnote, ScreenSub, HeroGradient,
   Icon, IconTile, PressScale, PrimaryButton, Row, SectionHeader, haptic,
 } from '../src/ui';
 
@@ -65,7 +65,7 @@ export default function Hifz() {
   if (!state || !stats) {
     return (
       <View style={{ flex: 1, backgroundColor: colors.bg }}>
-        <Header title="Hifz" sub="Memorise the Quran, a little every day" />
+        <ScreenSub text="Memorise the Quran, a little every day" />
       </View>
     );
   }
@@ -75,8 +75,8 @@ export default function Hifz() {
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: colors.bg }}
-      contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: insets.bottom + 148 }}>
-      <Header title="Hifz" sub="Memorise the Quran, a little every day" />
+      contentContainerStyle={{ paddingTop: 8, paddingBottom: insets.bottom + 148 }}>
+      <ScreenSub text="Memorise the Quran, a little every day" />
 
       <HeroGradient style={s.hero}>
        <View style={{ gap: 14 }}>

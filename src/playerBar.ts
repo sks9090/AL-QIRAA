@@ -27,7 +27,7 @@ export function routeHasOwnPlayerBar(pathname: string | null | undefined): boole
  *  as soon as the user leaves auth. */
 export function routeHidesMiniPlayer(pathname: string | null | undefined): boolean {
   const path = normalizePathname(pathname);
-  return path === '/auth' || path === '/auth-callback';
+  return path === '/auth' || path === '/auth-callback' || path === '/ask'; // Ask composer occupies the same slot
 }
 
 /** Height the floating mini-player occupies above the tab bar:

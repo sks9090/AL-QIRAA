@@ -53,59 +53,157 @@ async function readCache<T>(key: string): Promise<{ t: number; v: T } | null> {
 
 /** Identical in-flight requests share one fetch (the Quran tab, the
  *  reader's next-surah name and Downloads all ask for the surah list
- *  at once on a cold start). */
-const inFlight = new Map<string, Promise<unknown>>();
+ *  at once on a cold start). Subscribers keep their own cancel
+ *  signal: cancelling rejects that caller immediately, and the
+ *  shared fetch is aborted only once every subscriber has cancelled
+ *  (a subscriber with no signal keeps it alive). */
+type InFlight = {
+  promise: Promise<unknown>;
+  controller: AbortController;
+  subscribers: Set<AbortSignal>;
+  unsignalled: boolean;
+};
+const inFlight = new Map<string, InFlight>();
 /** In-memory layer: repeat reads skip AsyncStorage + JSON.parse. */
 const memCache = new Map<string,{t:number;v:unknown}>();
 
-async function cached<T>(key: string, url: string, ttlMs = 1000 * 60 * 60 * 24 * 7): Promise<T> {
-  const mem = memCache.get(key);
-  if (mem && mem.t <= Date.now() && Date.now() - mem.t < ttlMs) return mem.v as T;
-  const hit = await readCache<T>(key);
-  if (hit) memCache.set(key, hit);
-  const now = Date.now();
-  // A timestamp in the future (clock change) is not "fresh forever".
-  if (hit && hit.t <= now && now - hit.t < ttlMs) return hit.v;
-  const existing = inFlight.get(key);
-  if (existing) return existing as Promise<T>;
-  const job = (async (): Promise<T> => {
-    try {
-      const res = await fetchWithTimeout(url, { timeoutMs: 12000 });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const json = await res.json();
-      if (json == null) throw new Error('Empty response');
-      if (memCache.size > 120) memCache.clear();
-      memCache.set(key, { t: Date.now(), v: json });
-      AsyncStorage.setItem(key, JSON.stringify({ t: Date.now(), v: json })).catch(() => {});
-      return json as T;
-    } catch (e) {
-      // Offline fallback: stale cache beats nothing.
-      const stale = await readCache<T>(key);
-      if (stale) return stale.v;
-      throw e;
-    }
-  })().finally(() => { if (inFlight.get(key) === job) inFlight.delete(key); });
-  inFlight.set(key, job);
-  return job;
+const abortErr = (): Error => {
+  const e = new Error('Aborted'); e.name = 'AbortError'; return e;
+};
+const safeValid = (valid: ((j: any) => boolean) | undefined, j: unknown): boolean => {
+  if (!valid) return j != null;
+  try { return !!valid(j); } catch { return false; }
+};
+
+/** Join a shared job honouring this caller's cancel signal. */
+function joinJob<T>(job: InFlight, signal?: AbortSignal): Promise<T> {
+  if (!signal) { job.unsignalled = true; return job.promise as Promise<T>; }
+  if (signal.aborted) return Promise.reject(abortErr());
+  job.subscribers.add(signal);
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => {
+      if (!job.unsignalled
+        && [...job.subscribers].every(sig => sig.aborted)) {
+        job.controller.abort();
+      }
+      reject(abortErr());
+    };
+    signal.addEventListener('abort', onAbort, { once: true });
+    (job.promise as Promise<T>).then(
+      v => { signal.removeEventListener('abort', onAbort); resolve(v); },
+      e => { signal.removeEventListener('abort', onAbort); reject(e); },
+    );
+  });
 }
 
-/** cached(), but a payload that fails validation is evicted and
- *  refetched once — otherwise a poisoned cache entry would fail
- *  validation on every load until its TTL expired, retry included. */
+/**
+ * Cache-first GET with shape validation BEFORE anything is
+ * persisted (and on every read): a malformed/error-shaped 200 is
+ * never stored, a poisoned entry is evicted and refetched, and the
+ * offline stale fallback is bounded in age and must also validate —
+ * stale beats nothing, but not forever and not when corrupt.
+ */
+async function cached<T>(
+  key: string, url: string, ttlMs = 1000 * 60 * 60 * 24 * 7,
+  valid?: (j: any) => boolean, signal?: AbortSignal,
+): Promise<T> {
+  if (signal?.aborted) throw abortErr();
+  const now = Date.now();
+  const staleLimitMs = Math.min(
+    Math.max(ttlMs * 4, 1000 * 60 * 60 * 24 * 7), 1000 * 60 * 60 * 24 * 180);
+  let stale: { t: number; v: T } | null = null;
+  const consider = (entry: { t: number; v: unknown } | null): T | undefined => {
+    if (!entry) return undefined;
+    // A timestamp in the future (clock change) is not "fresh forever".
+    if (entry.t > now || !safeValid(valid, entry.v)) {
+      memCache.delete(key);
+      AsyncStorage.removeItem(key).catch(() => {});
+      return undefined;
+    }
+    if (now - entry.t < ttlMs) return entry.v as T;
+    if (now - entry.t <= staleLimitMs) stale = entry as { t: number; v: T };
+    else AsyncStorage.removeItem(key).catch(() => {}); // too old to serve
+    return undefined;
+  };
+  const fromMem = consider(memCache.get(key) ?? null);
+  if (fromMem !== undefined) return fromMem;
+  const hit = await readCache<T>(key);
+  if (hit) memCache.set(key, hit);
+  const fromDisk = consider(hit);
+  if (fromDisk !== undefined) return fromDisk;
+
+  const existing = inFlight.get(key);
+  if (existing && !existing.controller.signal.aborted) {
+    return joinJob<T>(existing, signal);
+  }
+
+  const controller = new AbortController();
+  const job: InFlight = {
+    controller, subscribers: new Set(), unsignalled: false,
+    promise: (async (): Promise<T> => {
+      try {
+        const res = await fetchWithTimeout(url, { timeoutMs: 12000, signal: controller.signal });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const json = await res.json();
+        if (!safeValid(valid, json)) throw new Error('Response did not load in full');
+        if (memCache.size > 120) memCache.clear();
+        const t = Date.now();
+        memCache.set(key, { t, v: json });
+        AsyncStorage.setItem(key, JSON.stringify({ t, v: json })).catch(() => {});
+        return json as T;
+      } catch (e) {
+        // Cancelled by every subscriber: no stale consolation prize.
+        if (controller.signal.aborted) throw e;
+        if (stale) return (stale as { v: T }).v;
+        throw e;
+      }
+    })().finally(() => { if (inFlight.get(key) === job) inFlight.delete(key); }),
+  };
+  inFlight.set(key, job);
+  return joinJob<T>(job, signal);
+}
+
+/** cached() with a required shape validator (see cached). */
 async function cachedValid<T>(
   key: string, url: string, valid: (j: any) => boolean, ttlMs?: number,
 ): Promise<T> {
-  const j = await cached<any>(key, url, ttlMs);
-  if (valid(j)) return j as T;
-  memCache.delete(key); inFlight.delete(key);
-  await AsyncStorage.removeItem(key).catch(() => {});
-  const retry = await cached<any>(key, url, ttlMs);
-  if (!valid(retry)) throw new Error('Response did not load in full');
-  return retry as T;
+  return cached<T>(key, url, ttlMs, valid);
 }
 
-export function clearApiCaches(){ memCache.clear(); inFlight.clear(); }
-const validSurahList = (j: any) => Array.isArray(j?.data) && j.data.length === 114;
+export function clearApiCaches(){
+  memCache.clear();
+  inFlight.forEach(job => job.controller.abort());
+  inFlight.clear();
+}
+
+/* Shared shape helpers for response mappers: remote JSON is never
+ * trusted to match its TypeScript type. */
+const isObj = (v: unknown): v is Record<string, any> =>
+  !!v && typeof v === 'object' && !Array.isArray(v);
+const asStr = (v: unknown, max = 1000): string =>
+  typeof v === 'string' ? v.slice(0, max) : '';
+const isIntIn = (v: unknown, lo: number, hi: number): boolean =>
+  Number.isInteger(v) && (v as number) >= lo && (v as number) <= hi;
+/** A timings-style record: string values only, bounded size. */
+function asStringRecord(v: unknown, maxKeys = 20, maxLen = 64): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (!isObj(v)) return out;
+  for (const [k, val] of Object.entries(v).slice(0, maxKeys)) {
+    if (typeof val === 'string') out[k.slice(0, 32)] = val.slice(0, maxLen);
+  }
+  return out;
+}
+const validStringRecord = (v: unknown): boolean =>
+  isObj(v) && Object.keys(v).length <= 20
+  && Object.values(v).every(x => typeof x === 'string' && x.length <= 64);
+
+const validSurahList = (j: any) => Array.isArray(j?.data) && j.data.length === 114
+  && j.data.every((x: any, i: number) => isObj(x) && x.number === i + 1
+    && typeof x.name === 'string' && x.name.length <= 200
+    && typeof x.englishName === 'string' && x.englishName.length <= 200
+    && typeof x.englishNameTranslation === 'string'
+    && typeof x.revelationType === 'string'
+    && isIntIn(x.numberOfAyahs, 1, 286));
 export async function fetchSurahs(): Promise<SurahMeta[]> {
   let j: any;
   try {
@@ -118,12 +216,21 @@ export async function fetchSurahs(): Promise<SurahMeta[]> {
   // A malformed payload must fail as "could not load", not crash the
   // list screens on .filter/.reduce of a non-array.
   if (!Array.isArray(j?.data)) throw new Error('Surah list unavailable');
-  const surahs = j.data.filter((x: any) =>
-    x && Number.isInteger(x.number) && x.number >= 1 && x.number <= 114
-    && typeof x.name === 'string' && typeof x.englishName === 'string'
-    && Number.isInteger(x.numberOfAyahs));
+  const surahs: SurahMeta[] = (j.data as any[]).slice(0, 114)
+    .filter((x: any) => isObj(x) && isIntIn(x.number, 1, 114)
+      && typeof x.name === 'string' && typeof x.englishName === 'string'
+      && typeof x.englishNameTranslation === 'string'
+      && typeof x.revelationType === 'string'
+      && isIntIn(x.numberOfAyahs, 1, 286))
+    .map((x: any) => ({
+      number: x.number, name: asStr(x.name, 200),
+      englishName: asStr(x.englishName, 200),
+      englishNameTranslation: asStr(x.englishNameTranslation, 200),
+      revelationType: asStr(x.revelationType, 64),
+      numberOfAyahs: x.numberOfAyahs,
+    }));
   if (surahs.length !== 114) throw new Error('Surah list incomplete');
-  return surahs as SurahMeta[];
+  return surahs;
 }
 
 export async function fetchSurah(n: number, translation: string): Promise<{ meta: SurahMeta; ayahs: Ayah[] }> {
@@ -135,12 +242,18 @@ export async function fetchSurah(n: number, translation: string): Promise<{ meta
   // load (retry state), never a silently truncated/blank reader.
   const validSurah = (j: any) => {
     const [ar, en] = Array.isArray(j?.data) ? j.data : [];
-    return !!ar?.ayahs?.length && ar.number === n
-      && ar.ayahs.length === ar.numberOfAyahs
-      && !!en?.ayahs && en.ayahs.length === ar.ayahs.length
+    return Array.isArray(ar?.ayahs) && ar.ayahs.length > 0 && ar.number === n
+      && ar.ayahs.length === ar.numberOfAyahs && ar.ayahs.length <= 286
+      && typeof ar.name === 'string' && typeof ar.englishName === 'string'
+      && typeof ar.englishNameTranslation === 'string'
+      && typeof ar.revelationType === 'string'
+      && Array.isArray(en?.ayahs) && en.ayahs.length === ar.ayahs.length
       && !ar.ayahs.some((a: any, i: number) =>
         a?.numberInSurah !== i + 1 || typeof a?.text !== 'string' || !a.text
-        || !Number.isInteger(a?.number));
+        || a.text.length > 10000 || !isIntIn(a?.number, 1, 6236)
+        || !isIntIn(a?.juz, 1, 30)
+        || typeof en.ayahs[i]?.text !== 'string'
+        || en.ayahs[i].text.length > 10000);
   };
   const j = await cachedValid<any>(`alqiraa:surah:v2:${n}:${translation}`, url, validSurah);
   const [ar, en] = j.data;
@@ -148,29 +261,34 @@ export async function fetchSurah(n: number, translation: string): Promise<{ meta
     number: a.number,
     numberInSurah: a.numberInSurah,
     arabic: a.text,
-    translation: en.ayahs[i]?.text ?? '',
-    juz: a.juz,
-    page: typeof a.page === 'number' ? a.page : undefined,
+    translation: asStr(en.ayahs[i]?.text, 10000),
+    juz: isIntIn(a.juz, 1, 30) ? a.juz : 1,
+    page: isIntIn(a.page, 1, 604) ? a.page : undefined,
   }));
   return {
     meta: {
-      number: ar.number, name: ar.name, englishName: ar.englishName,
-      englishNameTranslation: ar.englishNameTranslation,
-      revelationType: ar.revelationType, numberOfAyahs: ar.numberOfAyahs,
+      number: ar.number, name: asStr(ar.name, 200),
+      englishName: asStr(ar.englishName, 200),
+      englishNameTranslation: asStr(ar.englishNameTranslation, 200),
+      revelationType: asStr(ar.revelationType, 64),
+      numberOfAyahs: ar.numberOfAyahs,
     },
     ayahs,
   };
 }
 
-export async function fetchAyah(globalNumber: number, translation: string): Promise<{ arabic: string; translation: string; surahName: string; numberInSurah: number }> {
+export async function fetchAyah(globalNumber: number, translation: string): Promise<{ arabic: string; translation: string; surahName: string; surahNumber: number; numberInSurah: number }> {
   const url = `https://api.alquran.cloud/v1/ayah/${globalNumber}/editions/quran-uthmani,${translation}`;
   const j = await cachedValid<any>(`alqiraa:ayah:${globalNumber}:${translation}`, url, (x: any) => {
     const [a, e] = Array.isArray(x?.data) ? x.data : [];
-    return typeof a?.text === 'string' && typeof e?.text === 'string'
-      && typeof a?.surah?.englishName === 'string' && Number.isInteger(a?.numberInSurah);
+    return typeof a?.text === 'string' && a.text.length <= 10000
+      && typeof e?.text === 'string' && e.text.length <= 10000
+      && typeof a?.surah?.englishName === 'string'
+      && isIntIn(a?.surah?.number, 1, 114)
+      && isIntIn(a?.numberInSurah, 1, 286);
   });
   const [ar, en] = j.data;
-  return { arabic: ar.text, translation: en.text, surahName: ar.surah.englishName, numberInSurah: ar.numberInSurah };
+  return { arabic: ar.text, translation: en.text, surahName: asStr(ar.surah.englishName, 200), surahNumber: ar.surah.number, numberInSurah: ar.numberInSurah };
 }
 
 export const audioUrl = reciterAudioUrl;
@@ -248,27 +366,42 @@ export async function fetchPrayer(
 
   const url = `https://api.aladhan.com/v1/timingsByCity/${fmt(date)}?city=${encodeURIComponent(city)}&country=${encodeURIComponent(country)}&method=${method}${aladhanCalcParams(opts)}`;
   const key = `alqiraa:prayer:${city}:${country}:${calcKey(opts)}:${fmt(date)}`;
-  const j = await cached<any>(key, url, 1000 * 60 * 60 * 12);
+  const j = await cached<any>(key, url, 1000 * 60 * 60 * 12, (x: any) => {
+    const d = x?.data;
+    return validStringRecord(d?.timings)
+      && typeof d.timings.Fajr === 'string' && typeof d.timings.Maghrib === 'string'
+      && isObj(d?.date?.hijri) && typeof d.date.readable === 'string'
+      && isObj(d?.meta) && typeof d.meta.timezone === 'string'
+      && d.meta.timezone.length <= 64
+      && Number.isFinite(d.meta.latitude) && Math.abs(d.meta.latitude) <= 90
+      && Number.isFinite(d.meta.longitude) && Math.abs(d.meta.longitude) <= 180;
+  });
   const d = j?.data;
-  if (!d?.timings || !d?.date?.hijri || !d?.meta) throw new Error('Prayer times unavailable');
-  const sunrise = String(d.timings.Sunrise ?? '').match(/(\d{1,2}):(\d{2})/);
+  if (!isObj(d?.timings) || !isObj(d?.date?.hijri) || !isObj(d?.meta)) {
+    throw new Error('Prayer times unavailable');
+  }
+  const timings = asStringRecord(d.timings);
+  const sunrise = (timings.Sunrise ?? '').match(/(\d{1,2}):(\d{2})/);
   const duha = sunrise
     ? toHHMM(new Date(2000, 0, 1, Number(sunrise[1]), Number(sunrise[2]) + 15))
     : undefined;
   return {
-    timings: d.timings,
+    timings,
     // Prefer the local Hijri date for consistency with the device path.
-    hijri: hijriFromDate(date, d.meta.timezone) ?? {
-      day: String(d.date.hijri.day ?? ''), monthEn: d.date.hijri.month?.en ?? '',
-      monthAr: d.date.hijri.month?.ar ?? '',
-      year: String(d.date.hijri.year ?? ''), weekdayEn: d.date.hijri.weekday?.en ?? '',
+    hijri: hijriFromDate(date, asStr(d.meta.timezone, 64)) ?? {
+      day: asStr(String(d.date.hijri.day ?? ''), 8),
+      monthEn: asStr(d.date.hijri.month?.en, 64),
+      monthAr: asStr(d.date.hijri.month?.ar, 64),
+      year: asStr(String(d.date.hijri.year ?? ''), 8),
+      weekdayEn: asStr(d.date.hijri.weekday?.en, 64),
     },
-    readable: d.date.readable,
-    latitude: d.meta.latitude, longitude: d.meta.longitude, timezone: d.meta.timezone,
+    readable: asStr(d.date.readable, 64),
+    latitude: d.meta.latitude, longitude: d.meta.longitude,
+    timezone: asStr(d.meta.timezone, 64),
     source: 'city',
-    sunnah: d.timings.Lastthird ? {
-      tahajjud: String(d.timings.Lastthird).slice(0, 5),
-      middleOfNight: String(d.timings.Midnight ?? '').slice(0, 5),
+    sunnah: timings.Lastthird ? {
+      tahajjud: timings.Lastthird.slice(0, 5),
+      middleOfNight: (timings.Midnight ?? '').slice(0, 5),
       duha: duha ?? '',
     } : undefined,
   };
@@ -290,12 +423,18 @@ export async function fetchPrayerMonthByCity(
   const j = await cached<any>(
     `alqiraa:prayermonth:${city}:${country}:${calcKey(calc)}:${year}-${month}`,
     url, 1000 * 60 * 60 * 24,
+    (x: any) => Array.isArray(x?.data) && x.data.length >= 1 && x.data.length <= 31
+      && x.data.every((d: any) => isObj(d) && validStringRecord(d.timings)
+        && isObj(d.date?.gregorian)),
   );
   const out: Record<string, Record<string, string>> = {};
-  for (const d of j.data ?? []) {
+  for (const d of (Array.isArray(j?.data) ? j.data : []).slice(0, 31)) {
+    if (!isObj(d)) continue;
     const g = d.date?.gregorian;
-    if (!g) continue;
-    if (d.timings && g.month?.number) out[`${g.year}-${g.month.number}-${Number(g.day)}`] = d.timings;
+    if (!isObj(g) || !isIntIn(g.month?.number, 1, 12)
+      || !isIntIn(Number(g.day), 1, 31) || !isIntIn(Number(g.year), 1900, 2200)) continue;
+    out[`${Number(g.year)}-${g.month.number}-${Number(g.day)}`] =
+      asStringRecord(d.timings);
   }
   return out;
 }
@@ -561,11 +700,13 @@ function buildArabicIndex(stored: StoredArabicIndex): IndexedAyah[] | null {
   const entries: IndexedAyah[] = [];
   for (let s = 0; s < 114; s++) {
     const surah = stored.surahs[s];
-    if (!surah || typeof surah.e !== 'string' || typeof surah.a !== 'string'
-      || !Array.isArray(surah.t) || surah.t.length === 0) return null;
+    if (!surah || typeof surah.e !== 'string' || surah.e.length > 200
+      || typeof surah.a !== 'string' || surah.a.length > 200
+      || !Array.isArray(surah.t) || surah.t.length === 0
+      || surah.t.length > 286) return null;
     for (let a = 0; a < surah.t.length; a++) {
       const text = surah.t[a];
-      if (typeof text !== 'string' || !text) return null;
+      if (typeof text !== 'string' || !text || text.length > 10000) return null;
       const normalized = normalizeArabicForSearch(text);
       entries.push({
         number: entries.length + 1,
@@ -574,8 +715,8 @@ function buildArabicIndex(stored: StoredArabicIndex): IndexedAyah[] | null {
         surahName: surah.e,
         surahNameArabic: surah.a,
         numberInSurah: a + 1,
-        page: Number.isInteger(surah.p?.[a]) ? (surah.p[a] as number) : undefined,
-        juz: Number.isInteger(surah.j?.[a]) ? (surah.j[a] as number) : undefined,
+        page: isIntIn(surah.p?.[a], 1, 604) ? (surah.p[a] as number) : undefined,
+        juz: isIntIn(surah.j?.[a], 1, 30) ? (surah.j[a] as number) : undefined,
         normalized,
         skeleton: skeletonArabic(normalized),
       });
@@ -588,7 +729,12 @@ function buildArabicIndex(stored: StoredArabicIndex): IndexedAyah[] | null {
 async function readStoredArabicIndex(): Promise<IndexedAyah[] | null> {
   try {
     const file = arabicIndexFile();
-    if (!file.exists || file.size === 0) return null;
+    // Real index is ~2 MB; anything far larger is corrupt/hostile
+    // and must not be read whole into memory.
+    if (!file.exists || file.size === 0 || file.size > 20 * 1024 * 1024) {
+      if (file.exists && file.size > 20 * 1024 * 1024) file.delete();
+      return null;
+    }
     const built = buildArabicIndex(JSON.parse(await file.text()));
     if (!built) throw new Error('corrupt index');
     return built;
@@ -618,7 +764,7 @@ async function downloadArabicIndex(): Promise<IndexedAyah[]> {
         || ayahs.length !== surah.numberOfAyahs || ayahs.length === 0
         || ayahs.some((a: any, i: number) =>
           a?.numberInSurah !== i + 1 || a?.number !== expectedGlobal + i
-          || typeof a?.text !== 'string' || !a.text)) {
+          || typeof a?.text !== 'string' || !a.text || a.text.length > 10000)) {
         throw new Error('Arabic text incomplete');
       }
       expectedGlobal += ayahs.length;
@@ -725,35 +871,61 @@ function searchArabicIndex(index: IndexedAyah[], q: string): SearchMatch[] {
 /* Online search (translations, and Arabic fallback)                   */
 /* ------------------------------------------------------------------ */
 
+/** Repeat searches (history/suggested chips, Ask re-asks) share one
+ *  in-flight request and reuse the result briefly instead of
+ *  re-hammering the free API; failures are never cached. */
+const searchCache = new Map<string, { t: number; v: SearchMatch[] }>();
+const searchInFlight = new Map<string, Promise<SearchMatch[]>>();
+const SEARCH_CACHE_TTL_MS = 1000 * 60 * 10;
+
 async function searchOnline(q: string, translation: string): Promise<SearchMatch[]> {
   const arabic = hasArabic(q);
   const edition = arabic ? 'quran-uthmani' : translation;
-  const res = await fetchWithTimeout(
-    `https://api.alquran.cloud/v1/search/${encodeURIComponent(q)}/all/${edition}`,
-    { timeoutMs: 12000 });
-  // The search API answers 404 when nothing matches — that is an
-  // honest "no matches", not a connection failure.
-  if (res.status === 404) return [];
-  // Other failures throw (don't fake "no results") so the UI can show
-  // a calm offline/retry state instead of pretending nothing matched.
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const j = await res.json();
-  const queryNormalized = arabic ? normalizeArabicForSearch(q) : '';
-  return (Array.isArray(j.data?.matches) ? j.data.matches : [])
-    .filter((m: any) => m && typeof m.text === 'string'
-      && Number.isInteger(m.surah?.number) && Number.isInteger(m.numberInSurah))
-    .map((m: any) => ({
-      number: m.number,
-      text: m.text,
-      surahNumber: m.surah.number,
-      surahName: typeof m.surah.englishName === 'string' ? m.surah.englishName : `Surah ${m.surah.number}`,
-      surahNameArabic: typeof m.surah.name === 'string' ? m.surah.name : undefined,
-      numberInSurah: m.numberInSurah,
-      page: Number.isInteger(m.page) ? m.page : undefined,
-      juz: Number.isInteger(m.juz) ? m.juz : undefined,
-      arabic,
-      highlights: arabic ? findArabicHighlights(m.text, queryNormalized) : undefined,
-    }));
+  const cacheKey = `${edition}:${q.trim().toLowerCase()}`;
+  const hit = searchCache.get(cacheKey);
+  if (hit && Date.now() - hit.t < SEARCH_CACHE_TTL_MS) return hit.v;
+  const existing = searchInFlight.get(cacheKey);
+  if (existing) return existing;
+  const job = (async (): Promise<SearchMatch[]> => {
+    const res = await fetchWithTimeout(
+      `https://api.alquran.cloud/v1/search/${encodeURIComponent(q)}/all/${edition}`,
+      { timeoutMs: 12000 });
+    // The search API answers 404 when nothing matches — that is an
+    // honest "no matches", not a connection failure.
+    if (res.status === 404) return [];
+    // Other failures throw (don't fake "no results") so the UI can show
+    // a calm offline/retry state instead of pretending nothing matched.
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const j = await res.json();
+    const queryNormalized = arabic ? normalizeArabicForSearch(q) : '';
+    const matches = (Array.isArray(j?.data?.matches) ? j.data.matches : [])
+      // At most one match per ayah can be real; cap before mapping.
+      .slice(0, TOTAL_AYAHS)
+      .filter((m: any) => isObj(m) && typeof m.text === 'string'
+        && m.text.length <= 10000 && isIntIn(m.number, 1, TOTAL_AYAHS)
+        && isIntIn(m.surah?.number, 1, 114) && isIntIn(m.numberInSurah, 1, 286))
+      .map((m: any) => ({
+        number: m.number,
+        text: m.text,
+        surahNumber: m.surah.number,
+        surahName: typeof m.surah.englishName === 'string'
+          ? m.surah.englishName.slice(0, 200) : `Surah ${m.surah.number}`,
+        surahNameArabic: typeof m.surah.name === 'string'
+          ? m.surah.name.slice(0, 200) : undefined,
+        numberInSurah: m.numberInSurah,
+        page: isIntIn(m.page, 1, 604) ? m.page : undefined,
+        juz: isIntIn(m.juz, 1, 30) ? m.juz : undefined,
+        arabic,
+        highlights: arabic ? findArabicHighlights(m.text, queryNormalized) : undefined,
+      }));
+    if (searchCache.size > 50) searchCache.clear();
+    searchCache.set(cacheKey, { t: Date.now(), v: matches });
+    return matches;
+  })().finally(() => {
+    if (searchInFlight.get(cacheKey) === job) searchInFlight.delete(cacheKey);
+  });
+  searchInFlight.set(cacheKey, job);
+  return job;
 }
 
 /** Search every verse, returning the full result set — the UI pages
@@ -849,12 +1021,29 @@ export function parseReference(query: string, surahs: SurahMeta[]): AyahReferenc
   return null;
 }
 
-const stripHtml = (s: string) => s
-  .replace(/<[^>]+>/g, ' ')
-  .replace(/&nbsp;/g, ' ').replace(/&quot;/g, '"')
-  .replace(/&#0?39;|&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>')
-  .replace(/&amp;/g, '&')
-  .replace(/\s+/g, ' ').trim();
+/** Strip tags in one linear scan (the old /<[^>]+>/g was quadratic
+ *  on unterminated '<' runs in remote text), input capped first and
+ *  non-strings treated as empty rather than crashing the mapper. */
+const stripHtml = (input: unknown): string => {
+  if (typeof input !== 'string') return '';
+  const s = input.slice(0, 200000);
+  let out = '';
+  let i = 0;
+  while (i < s.length) {
+    const lt = s.indexOf('<', i);
+    if (lt < 0) { out += s.slice(i); break; }
+    out += s.slice(i, lt);
+    const gt = s.indexOf('>', lt + 1);
+    if (gt < 0) { out += s.slice(lt); break; } // unterminated: keep as text
+    out += ' ';
+    i = gt + 1;
+  }
+  return out
+    .replace(/&nbsp;/g, ' ').replace(/&quot;/g, '"')
+    .replace(/&#0?39;|&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&')
+    .replace(/\s+/g, ' ').trim();
+};
 
 /**
  * Tafsirs offered in the reader. Every id was verified returning
@@ -889,21 +1078,29 @@ export async function fetchTafsir(
     ? `alqiraa:tafsir:${surah}:${ayah}`
     : `alqiraa:tafsir:${id}:${surah}:${ayah}`;
   const j = await cached<any>(key,
-    `https://api.quran.com/api/v4/tafsirs/${id}/by_ayah/${surah}:${ayah}`);
-  return stripHtml(j.tafsir?.text ?? '');
+    `https://api.quran.com/api/v4/tafsirs/${id}/by_ayah/${surah}:${ayah}`,
+    undefined,
+    (x: any) => typeof x?.tafsir?.text === 'string'
+      && x.tafsir.text.trim().length > 0 && x.tafsir.text.length <= 200000);
+  return stripHtml(j?.tafsir?.text);
 }
 
 export type Word = { arabic: string; translation: string; transliteration: string };
 export async function fetchWords(surah: number, ayah: number): Promise<Word[]> {
   const j = await cached<any>(`alqiraa:wbw:${surah}:${ayah}`,
-    `https://api.quran.com/api/v4/verses/by_key/${surah}:${ayah}?words=true&word_fields=text_uthmani`);
-  return (Array.isArray(j.verse?.words) ? j.verse.words : [])
-    .filter((w: any) => w?.char_type_name === 'word'
+    `https://api.quran.com/api/v4/verses/by_key/${surah}:${ayah}?words=true&word_fields=text_uthmani`,
+    undefined,
+    (x: any) => Array.isArray(x?.verse?.words)
+      && x.verse.words.length >= 1 && x.verse.words.length <= 300
+      && x.verse.words.every((w: any) => isObj(w)));
+  return (Array.isArray(j?.verse?.words) ? j.verse.words : [])
+    .slice(0, 300)
+    .filter((w: any) => isObj(w) && w.char_type_name === 'word'
       && typeof (w.text_uthmani ?? w.text) === 'string')
     .map((w: any) => ({
-      arabic: w.text_uthmani ?? w.text,
-      translation: typeof w.translation?.text === 'string' ? w.translation.text : '',
-      transliteration: typeof w.transliteration?.text === 'string' ? w.transliteration.text : '',
+      arabic: asStr(w.text_uthmani ?? w.text, 200),
+      translation: asStr(w.translation?.text, 500),
+      transliteration: asStr(w.transliteration?.text, 500),
     }));
 }
 
@@ -928,14 +1125,20 @@ export async function fetchWordSegments(
   try {
     const j = await cached<any>(`alqiraa:segments:${recitation}:${surah}:${ayah}`,
       `https://api.quran.com/api/v4/recitations/${recitation}/by_ayah/${surah}:${ayah}`,
-      1000 * 60 * 60 * 24 * 30);
-    const raw = j.audio_files?.[0]?.segments;
+      1000 * 60 * 60 * 24 * 30,
+      (x: any) => Array.isArray(x?.audio_files) && x.audio_files.length <= 4
+        && (x.audio_files.length === 0
+          || (Array.isArray(x.audio_files[0]?.segments)
+            && x.audio_files[0].segments.length <= 300)));
+    const raw = j?.audio_files?.[0]?.segments;
     if (!Array.isArray(raw) || raw.length === 0) return null;
     const segments: WordSegment[] = [];
-    for (const seg of raw) {
+    for (const seg of raw.slice(0, 300)) {
       if (!Array.isArray(seg) || seg.length < 3) return null;
-      const [word, startMs, endMs] = seg.map(Number);
-      if (![word, startMs, endMs].every(Number.isFinite)) return null;
+      const [word, startMs, endMs] = seg.slice(0, 3).map(Number);
+      if (![word, startMs, endMs].every(Number.isFinite)
+        || word < 0 || word > 300 || startMs < 0 || endMs < startMs
+        || endMs > 1000 * 60 * 60) return null;
       segments.push({ word, startMs, endMs });
     }
     return segments;
@@ -944,14 +1147,19 @@ export async function fetchWordSegments(
 
 export type Name99 = { number: number; name: string; transliteration: string; meaning: string };
 export async function fetchNames(): Promise<Name99[]> {
-  const j = await cached<any>('alqiraa:names99', 'https://api.aladhan.com/v1/asmaAlHusna', 1000*60*60*24*90);
+  const j = await cached<any>('alqiraa:names99', 'https://api.aladhan.com/v1/asmaAlHusna',
+    1000*60*60*24*90,
+    (x: any) => Array.isArray(x?.data) && x.data.length >= 90 && x.data.length <= 120
+      && x.data.every((n: any) => isObj(n) && isIntIn(n.number, 1, 99)
+        && typeof n.name === 'string' && n.name.length <= 200));
   if (!Array.isArray(j?.data)) throw new Error('Names unavailable');
-  return j.data
-    .filter((n: any) => n && Number.isInteger(n.number) && typeof n.name === 'string')
+  return j.data.slice(0, 99)
+    .filter((n: any) => isObj(n) && isIntIn(n.number, 1, 99)
+      && typeof n.name === 'string')
     .map((n: any) => ({
-      number: n.number, name: n.name,
-      transliteration: typeof n.transliteration === 'string' ? n.transliteration : '',
-      meaning: typeof n.en?.meaning === 'string' ? n.en.meaning : '',
+      number: n.number, name: asStr(n.name, 200),
+      transliteration: asStr(n.transliteration, 200),
+      meaning: asStr(n.en?.meaning, 500),
     }));
 }
 
@@ -959,21 +1167,31 @@ export type HijriDay = { gregorian: string; hijriDay: string; hijriMonth: string
 export async function fetchHijriMonth(city: string, country: string, method: number, hYear: number, hMonth: number): Promise<HijriDay[]> {
   const j = await cached<any>(`alqiraa:hcal:${city}:${country}:${method}:${hYear}:${hMonth}`,
     `https://api.aladhan.com/v1/hijriCalendarByCity/${hYear}/${hMonth}?city=${encodeURIComponent(city)}&country=${encodeURIComponent(country)}&method=${method}`,
-    1000*60*60*24*7);
-  return (Array.isArray(j?.data) ? j.data : [])
-    .filter((d: any) => d?.date?.hijri && d?.timings)
+    1000*60*60*24*7,
+    (x: any) => Array.isArray(x?.data) && x.data.length >= 1 && x.data.length <= 31
+      && x.data.every((d: any) => isObj(d) && isObj(d.date?.hijri)
+        && validStringRecord(d.timings)));
+  return (Array.isArray(j?.data) ? j.data : []).slice(0, 31)
+    .filter((d: any) => isObj(d) && isObj(d.date?.hijri) && isObj(d.timings))
     .map((d: any) => ({
-      gregorian: d.date.readable ?? '', hijriDay: String(d.date.hijri.day ?? ''),
-      hijriMonth: d.date.hijri.month?.en ?? '',
-      hijriYear: String(d.date.hijri.year ?? ''), weekday: d.date.hijri.weekday?.en ?? '',
-      fajr: d.timings.Fajr ?? '', maghrib: d.timings.Maghrib ?? '',
+      gregorian: asStr(d.date.readable, 64),
+      hijriDay: asStr(String(d.date.hijri.day ?? ''), 8),
+      hijriMonth: asStr(d.date.hijri.month?.en, 64),
+      hijriYear: asStr(String(d.date.hijri.year ?? ''), 8),
+      weekday: asStr(d.date.hijri.weekday?.en, 64),
+      fajr: asStr(d.timings.Fajr, 32), maghrib: asStr(d.timings.Maghrib, 32),
     }));
 }
 
 export async function fetchJuzSurahs(juz: number): Promise<number[]> {
-  const j = await cached<any>(`alqiraa:juz:${juz}`, `https://api.alquran.cloud/v1/juz/${juz}/quran-uthmani`);
+  const j = await cached<any>(`alqiraa:juz:${juz}`,
+    `https://api.alquran.cloud/v1/juz/${juz}/quran-uthmani`, undefined,
+    (x: any) => isObj(x?.data?.surahs)
+      && Object.keys(x.data.surahs).length >= 1
+      && Object.keys(x.data.surahs).length <= 114);
   const set = new Set<number>();
-  Object.keys(j.data?.surahs ?? {}).forEach(k => { const n = Number(k); if (n >= 1 && n <= 114) set.add(n); });
+  Object.keys(isObj(j?.data?.surahs) ? j.data.surahs : {}).slice(0, 114)
+    .forEach(k => { const n = Number(k); if (isIntIn(n, 1, 114)) set.add(n); });
   return [...set].sort((a, b) => a - b);
 }
 
@@ -982,9 +1200,14 @@ export async function fetchPageStart(page: number): Promise<{ surah: number; aya
   if (!Number.isInteger(page) || page < 1 || page > 604) throw new Error('page not found');
   const j = await cached<any>(`alqiraa:page:${page}`,
     `https://api.alquran.cloud/v1/page/${page}/quran-uthmani`,
-    1000 * 60 * 60 * 24 * 90);
-  const first = j.data?.ayahs?.[0];
-  if (!first?.surah?.number || !Number.isInteger(first.numberInSurah)) throw new Error('page not found');
+    1000 * 60 * 60 * 24 * 90,
+    (x: any) => Array.isArray(x?.data?.ayahs)
+      && x.data.ayahs.length >= 1 && x.data.ayahs.length <= 50
+      && isIntIn(x.data.ayahs[0]?.surah?.number, 1, 114)
+      && isIntIn(x.data.ayahs[0]?.numberInSurah, 1, 286));
+  const first = Array.isArray(j?.data?.ayahs) ? j.data.ayahs[0] : undefined;
+  if (!isIntIn(first?.surah?.number, 1, 114)
+    || !isIntIn(first?.numberInSurah, 1, 286)) throw new Error('page not found');
   return { surah: first.surah.number, ayah: first.numberInSurah };
 }
 
@@ -994,11 +1217,17 @@ export type SurahInfo = { short: string; text: string; source: string };
 export async function fetchSurahInfo(surah: number): Promise<SurahInfo> {
   const j = await cached<any>(`alqiraa:surahinfo:${surah}`,
     `https://api.quran.com/api/v4/chapters/${surah}/info?language=en`,
-    1000 * 60 * 60 * 24 * 90);
-  const info = j.chapter_info ?? {};
+    1000 * 60 * 60 * 24 * 90,
+    (x: any) => isObj(x?.chapter_info)
+      && typeof x.chapter_info.short_text === 'string'
+      && typeof x.chapter_info.text === 'string'
+      && (x.chapter_info.short_text.trim().length > 0
+        || x.chapter_info.text.trim().length > 0)
+      && x.chapter_info.text.length <= 200000);
+  const info = isObj(j?.chapter_info) ? j.chapter_info : {};
   return {
-    short: stripHtml(info.short_text ?? ''),
-    text: stripHtml(info.text ?? ''),
-    source: typeof info.source === 'string' ? info.source : '',
+    short: stripHtml(info.short_text),
+    text: stripHtml(info.text),
+    source: asStr(info.source, 500),
   };
 }

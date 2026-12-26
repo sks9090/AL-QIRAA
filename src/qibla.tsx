@@ -2,7 +2,7 @@ import { currentLanguage, localeTag } from './i18n';
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Text } from './TText';
 import {
-  Platform, Pressable, StyleSheet, useWindowDimensions, View,
+  AppState, Platform, Pressable, StyleSheet, useWindowDimensions, View,
 } from 'react-native';
 import Reanimated, {
   cancelAnimation, Easing as REasing, useAnimatedStyle, useSharedValue,
@@ -530,6 +530,15 @@ export const QiblaCompass = memo(function QiblaCompass({ qibla, city, active, co
   const qiblaDeg = qibla !== null && Number.isFinite(qibla) ? norm360(qibla) : null;
   const [themeId, setThemeId] = useState<CompassThemeId>('emerald');
   const [headingLabel, setHeadingLabel] = useState<number | null>(null);
+  // Sensors must not run while backgrounded: tab focus + scroll
+  // visibility stay true then, so gate on AppState as well.
+  const [appActive, setAppActive] = useState(AppState.currentState === 'active');
+  useEffect(() => {
+    const sub = AppState.addEventListener('change',
+      state => setAppActive(state === 'active'));
+    return () => sub.remove();
+  }, []);
+  const sensorsActive = active && appActive;
   const dialSpin = useSharedValue(0);
   const glow = useSharedValue(0);
   const currentAngle = useRef(0);
@@ -586,7 +595,7 @@ export const QiblaCompass = memo(function QiblaCompass({ qibla, city, active, co
   // Alignment glow breathes gently while locked on (native driver).
   // It must not keep looping while the compass is off-screen.
   useEffect(() => {
-    if (!aligned || !active) { cancelAnimation(glow); glow.value = withTiming(0, { duration: 200 }); return; }
+    if (!aligned || !sensorsActive) { cancelAnimation(glow); glow.value = withTiming(0, { duration: 200 }); return; }
     // Android: a breathing full-dial ring is a large-area opacity
     // animation over the rotating dial — static glow, same signal.
     if (reducedMotion || IS_ANDROID) { glow.value = withTiming(0.7, { duration: 200 }); return; }
@@ -595,7 +604,7 @@ export const QiblaCompass = memo(function QiblaCompass({ qibla, city, active, co
       withTiming(0.35, { duration: 800, easing: REasing.inOut(REasing.ease) }),
     ), -1, false);
     return () => cancelAnimation(glow);
-  }, [aligned, active, glow, reducedMotion]);
+  }, [aligned, sensorsActive, glow, reducedMotion]);
 
   /** Aim the dial. Butter-smooth = three things together:
    *  1. the raw magnetometer vector is low-pass filtered (circular
@@ -648,7 +657,7 @@ export const QiblaCompass = memo(function QiblaCompass({ qibla, city, active, co
   }, [qiblaDeg, applyHeading]);
 
   useEffect(() => {
-    if (!active) {
+    if (!sensorsActive) {
       // Sensor is off: nothing on screen may keep claiming a live
       // heading or an alignment lock from before it stopped.
       alignedRef.current = false;
@@ -724,7 +733,7 @@ export const QiblaCompass = memo(function QiblaCompass({ qibla, city, active, co
         if (!ok) { unavailableRef.current = true; setUnavailable(true); return; }
         // Gravity for tilt compensation; if it never arrives the
         // flat-only formula below still works with the phone flat.
-        Accelerometer.setUpdateInterval(16);
+        Accelerometer.setUpdateInterval(33);
         accelSub = Accelerometer.addListener(a => {
           if (!Number.isFinite(a.x) || !Number.isFinite(a.y) || !Number.isFinite(a.z)) return;
           accel = accel === null ? { x: a.x, y: a.y, z: a.z } : {
@@ -733,7 +742,7 @@ export const QiblaCompass = memo(function QiblaCompass({ qibla, city, active, co
             z: accel.z + (a.z - accel.z) * 0.3,
           };
         });
-        Magnetometer.setUpdateInterval(16);
+        Magnetometer.setUpdateInterval(33);
         magSub = Magnetometer.addListener(({ x, y, z }) => {
           if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) return;
           if (Math.hypot(x, y, z) < 1) return;
@@ -785,7 +794,7 @@ export const QiblaCompass = memo(function QiblaCompass({ qibla, city, active, co
       stopSensorFallback();
       headingSub?.remove();
     };
-  }, [active, applyHeading]);
+  }, [sensorsActive, applyHeading]);
 
   const dist = coords && Number.isFinite(coords.latitude)
     && Number.isFinite(coords.longitude)
@@ -895,16 +904,11 @@ export const QiblaCompass = memo(function QiblaCompass({ qibla, city, active, co
 
       <Text style={[s.qiblaNote, { color: colors.muted }]}>
         {live
-          ? `${headingSource === 'true'
-              ? 'True-north heading'
-              : `Magnetic heading, corrected for declination (${Math.abs(declination).toFixed(1)}° ${declination >= 0 ? 'E' : 'W'})${headingSource === 'sensor' ? ', sensor fallback' : ''}`}
-            · compass accuracy ${headingAccuracy === null ? 'unknown'
-              : ['none', 'low', 'medium', 'high'][headingAccuracy]}. ${
-            lowAccuracy
-              ? 'Hold the phone flat, keep away from metal and magnets, and recalibrate with a figure eight.'
-              : 'Hold the phone flat and turn until the Kaaba sits under the needle. Keep away from metal and magnets, and recalibrate with a figure eight if it drifts.'}`
+          ? lowAccuracy
+            ? 'Hold the phone flat, keep away from metal and magnets, and recalibrate with a figure eight.'
+            : 'Hold the phone flat and turn until the Kaaba sits under the needle. Keep away from metal and magnets, and recalibrate with a figure eight if it drifts.'
           : qiblaDeg !== null
-            ? `Face ${roundDeg(qiblaDeg)}° clockwise from north (bearing from ${city}).`
+            ? `Face ${roundDeg(qiblaDeg)}° clockwise from north, from ${city}.`
             : 'Direction appears once your place is known.'}
       </Text>
 

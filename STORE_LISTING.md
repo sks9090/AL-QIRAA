@@ -17,9 +17,9 @@ Zakaria's own Apple Developer / Google Play accounts.
 ALQIRAA (القراءة — "the reading") is the complete Islamic companion, given freely to the Muslim community. No ads. No paywall. No subscriptions. No tracking. Everything, free forever.
 
 QURAN
-• All 114 surahs in beautiful Uthmani Arabic with English translations (Asad, Saheeh International, Pickthall, Yusuf Ali, Hilali & Khan)
-• Verse-by-verse recitation from Alafasy, Husary, Minshawi, Abdul Basit and As-Sudais — play a verse or the whole surah, with repeat for memorisation
-• Word-by-word meanings and transliteration, and Tafsir Ibn Kathir (abridged) for every ayah
+• All 114 surahs in beautiful Uthmani Arabic with 30 translations to choose from
+• Recitation from 97 reciters (102 voices), ayah-by-ayah and whole-surah — play a verse or the whole surah, with repeat for memorisation
+• Word-by-word meanings and transliteration, and 9 tafsirs, word-by-word meanings and transliteration
 • Mushaf-style continuous reading and ayah-by-ayah mode, browse by surah or juz, full-text search
 • Hifz mode: hide verses and reveal to test recall; bookmarks, last-read, daily goal and streak
 
@@ -34,11 +34,11 @@ PRAYER & DAILY LIFE
 • Verse of the day, dark emerald and light cream themes, adjustable Arabic font
 
 PRIVATE BY DESIGN
-Optional account (never required), no ads, no analytics, no tracking. Prayer times are calculated on-device — your precise location never leaves your phone. Signed out, bookmarks and settings never leave your phone; signed in, they sync via Supabase and can be deleted in-app. Content is fetched from free public services (AlQuran Cloud, Quran.com) and cached/downloaded for offline reading.
+Optional account (never required), no ads, no analytics, no tracking. Prayer times are calculated on-device — your precise location never leaves your phone. Signed out, bookmarks and settings never leave your phone; signed in, they sync to your account and can be deleted in-app. Content is fetched from trusted content providers and cached/downloaded for offline reading. Nearby mosques/halal places send only approximate coordinates to a map provider.
 
 Built by Zakaria, in the spirit of sadaqah jariyah. May it benefit everyone who reads, listens and remembers.
 
-- **Privacy label (App Privacy):** If accounts ship: Contact Info (email) + User Content (bookmarks/notes/settings) linked to user, for app functionality only, no tracking. Location: not collected (on-device calculation only). If accounts are disabled in the submitted build: Data Not Collected.
+- **Privacy label (App Privacy):** If accounts ship: Contact Info (email) + User Content (bookmarks/notes/settings) linked to user, for app functionality only, no tracking. Location: not collected; approximate coordinates only for nearby places search. Microphone: recitation practice only, on-device. If accounts are disabled in the submitted build: Data Not Collected.
 - **Privacy policy URL:** host the in-app Privacy Policy text (app/legal.tsx) at a public URL before submission (e.g. GitHub Pages from the AL-QIRAA repo) and paste that URL.
 - **Support URL:** same site/repo issues page.
 - **Screenshots needed:** 6.7" and 6.5" iPhone (Home, Reader, Prayer/Qibla, Hadith, Adhkar). Take from a production/preview build; no fake screenshots.
@@ -46,9 +46,9 @@ Built by Zakaria, in the spirit of sadaqah jariyah. May it benefit everyone who 
 ## Google Play
 
 - **Title:** ALQIRAA — Quran & Hadith (Free, No Ads)
-- **Short description (80 chars):** Complete Quran, hadith, prayer times & adhkar. Free forever, no ads, no tracking.
+- **Short description (80 chars):** Quran, hadith, prayer times & adhkar. Free forever, no ads.
 - **Category:** Books & Reference
-- **Content rating:** Everyone (religious educational content; complete the IARC questionnaire honestly — no violence, no user-generated content, no sharing of personal data)
+- **Content rating:** Everyone (religious educational content; complete the IARC questionnaire honestly — no violence, playlists/notes stay private to the user, no sharing of personal data)
 - **Price:** Free, no in-app purchases, contains no ads
 - **Full description:** use the Apple description above.
 - **Data safety form:** Optional account: email + synced user content collected for app functionality, encrypted in transit (HTTPS), deletable in-app (delete account + clear all data). Precise location is used on-device only and not collected/shared. No ads, no tracking, no data sold.

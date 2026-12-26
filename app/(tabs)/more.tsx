@@ -25,7 +25,7 @@ import {
 } from '../../src/ui';
 import { ARABIC_FONT, ARABIC_LINE_HEIGHT, BISMILLAH, radius, space, type as typeScale } from '../../src/theme';
 import { initialsOf } from '../../src/profileUtil';
-import { cancelPrayerNotifications, placeFromSettings, syncPrayerNotifications } from '../../src/notifications';
+import { placeFromSettings, syncPrayerNotifications, wipeDeviceArtifacts } from '../../src/notifications';
 import { detectPlace, geocodeCity, placeSettingsPatch } from '../../src/location';
 import { suggestedMethodForPlace } from '../../src/region';
 import { createAudioPlayer, type AudioPlayer } from 'expo-audio';
@@ -368,15 +368,35 @@ export default function More() {
     if (clearing) return;
     setClearing(true);
     try {
-      if (auth.user) await auth.signOut().catch(() => {});
-      await cancelPrayerNotifications().catch(() => {});
+      if (auth.user) {
+        const res = await auth.signOut().catch(() => null);
+        if (!res?.ok) {
+          // Wiping while still signed in would let sync resurrect
+          // the data (or push the wipe over the account): stop and
+          // say so instead of reporting a clear that did not stick.
+          Alert.alert('Could not sign out', res && !res.ok ? res.error
+            : "Something didn't work just now. Please try again.");
+          return;
+        }
+      }
       await clearAll();
       await auth.resetLocalProfile().catch(() => {});
+      // Cancels scheduled prayer/reminder notifications and deletes
+      // the export backup, practice recordings, profile photo /
+      // playlist covers and image caches; verifies the wipe landed.
+      const wiped = await wipeDeviceArtifacts().catch(() => false);
       placeDirtyRef.current = false;
       setCity('Dublin');
       setCountry('Ireland');
       setShowAllBookmarks(false);
-      haptic('success');
+      if (wiped) haptic('success');
+      else {
+        Alert.alert('Clear all data',
+          "Something didn't work just now. Please try again.");
+      }
+    } catch {
+      Alert.alert('Clear all data',
+        "Something didn't work just now. Please try again.");
     } finally {
       setClearing(false);
     }
@@ -710,10 +730,10 @@ export default function More() {
         </Group>
         <GroupFootnote>
           {settings.useLocation
-            ? 'Saving a manual city turns location sync off. Prayer, qibla, nearby places, Ramadan and reminders all follow the saved place and its timezone.'
+            ? 'Saving a manual city turns location sync off. Prayer, qibla, nearby places, Ramadan and reminders all follow the saved place in its local time.'
             : placeKnown
-              ? `Synced to ${settings.city}${settings.country ? `, ${settings.country}` : ''}${settings.timezone ? ` (${settings.timezone.replace(/_/g, ' ')})` : ''} — prayer, qibla, nearby places, Ramadan and reminders follow this place. Times are calculated on your phone.`
-              : 'Enter any city worldwide and everything syncs to it — prayer times in its timezone, qibla, nearby masjids and halal places, Ramadan and reminders.'}
+              ? `Synced to ${settings.city}${settings.country ? `, ${settings.country}` : ''} — prayer, qibla, nearby places, Ramadan and reminders follow this place. Times are calculated on your phone.`
+              : 'Enter any city worldwide and everything syncs to it — prayer times in its local time, qibla, nearby masjids and halal places, Ramadan and reminders.'}
         </GroupFootnote>
         <View style={{ marginHorizontal: space.gutter, marginTop: space.md }}>
           <PrimaryButton

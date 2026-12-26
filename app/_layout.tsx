@@ -18,6 +18,7 @@ import { recordAppOpen, shouldShowWhatsNew } from '../src/firstrun';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import * as Notifications from 'expo-notifications';
 import { installExpoGoGuards } from '../src/buildEnv';
+import { markAutoplayIntent } from '../src/autoplayIntent';
 
 // Drop known Expo Go-only native noise (lock-screen/background
 // surfaces Expo Go does not provide) before anything can play.
@@ -64,6 +65,26 @@ function AndroidHeaderBack() {
   );
 }
 
+/**
+ * A recovery session still owes a new password. Wherever the user
+ * lands (cold start on the tabs, a deep link, Back out of the form)
+ * they are routed to the set-password screen instead of browsing
+ * freely on a session minted from a reset link. Leaf component so
+ * pathname changes do not re-render the whole stack.
+ */
+function RecoveryGate() {
+  const auth = useAuth();
+  const router = useRouter();
+  const pathname = usePathname();
+  const pending = !!auth.user && auth.pendingRecovery;
+  useEffect(() => {
+    if (pending && pathname !== '/auth-callback') {
+      router.replace('/auth-callback' as never);
+    }
+  }, [pending, pathname, router]);
+  return null;
+}
+
 function RootStack() {
   const colors = useColors();
   const { settings } = useSettings();
@@ -74,6 +95,9 @@ function RootStack() {
   useEffect(() => {
     const open = (data: Record<string, unknown> | undefined) => {
       if (data?.adhan === true) {
+        // Genuine notification tap: record intent so the adhan
+        // screen honours autoplay. A bare deep link cannot.
+        markAutoplayIntent('adhan');
         router.push({
           pathname: '/adhan',
           params: {
@@ -93,6 +117,7 @@ function RootStack() {
   }, [router]);
   return (
     <>
+      <RecoveryGate />
       <StatusBar style={settings.theme === 'dark' ? 'light' : 'dark'} />
       <Stack
         screenOptions={{
@@ -200,7 +225,7 @@ function FirstLaunchAuth({ children }: { children: React.ReactNode }) {
   return (
     <>
       {children}
-      <Modal visible={show} animationType="fade" presentationStyle="fullScreen" statusBarTranslucent navigationBarTranslucent
+      <Modal visible={show} animationType="none" presentationStyle="fullScreen" statusBarTranslucent navigationBarTranslucent
         // Android back is "continue without signing", never a trap:
         // the account is optional, so backing out of the splash is a
         // valid choice, remembered like tapping the button.

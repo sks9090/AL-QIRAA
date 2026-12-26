@@ -1,10 +1,13 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../../src/TText';
 import { Tabs } from 'expo-router';
 import { NativeTabs } from 'expo-router/native-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Icon, haptic } from '../../src/ui';
+import { Icon, haptic, useReduceMotion } from '../../src/ui';
+import Reanimated, {
+  useAnimatedStyle, useSharedValue, withSpring,
+} from 'react-native-reanimated';
 import { ANDROID_TAB_BAR_HEIGHT, androidBottomReserve } from '../../src/theme';
 import { useTheme, useSettings } from '../../src/store';
 import { t } from '../../src/i18n';
@@ -52,6 +55,21 @@ function AndroidTabBar({ state, emitter, navigateToTab }: any) {
   const { settings } = useSettings();
   const insets = useSafeAreaInsets();
   const dark = resolvedTheme === 'dark';
+  const reduced = useReduceMotion();
+  const [barW, setBarW] = useState(0);
+  const selectedIndex = Math.max(0,
+    ANDROID_TABS.findIndex(tab => tab.name === state.routes[state.index]?.name));
+  const tabW = barW > 12 ? (barW - 12) / ANDROID_TABS.length : 0;
+  const capsuleX = useSharedValue(0);
+  useEffect(() => {
+    if (!tabW) return;
+    const target = 6 + selectedIndex * tabW + (tabW - 46) / 2;
+    capsuleX.value = reduced ? target
+      : withSpring(target, { damping: 26, stiffness: 320, mass: 0.9 });
+  }, [selectedIndex, tabW, reduced, capsuleX]);
+  const capsuleStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: capsuleX.value }],
+  }));
   // IN FLOW, never absolute: bottom-tabs gives the custom tabBar a
   // container whose height is the bar's own height. An absolutely
   // positioned pill overflows that collapsed container, and Android
@@ -62,10 +80,15 @@ function AndroidTabBar({ state, emitter, navigateToTab }: any) {
     <View style={[styles.androidWrap, {
       paddingBottom: androidBottomReserve(insets.bottom), backgroundColor: colors.bg,
     }]}>
-      <View style={[styles.androidBar, {
+      <View onLayout={e => setBarW(e.nativeEvent.layout.width)}
+        style={[styles.androidBar, {
         backgroundColor: dark ? 'rgba(28,36,31,0.94)' : 'rgba(255,255,255,0.94)',
         borderColor: colors.border,
       }]}>
+        {tabW > 0 && (
+          <Reanimated.View pointerEvents="none" style={[styles.androidGlide,
+            { backgroundColor: colors.primarySoft }, capsuleStyle]} />
+        )}
         {ANDROID_TABS.map(tab => {
           const route = state.routes.find((r: any) => r.name === tab.name);
           const selected = state.routes[state.index]?.name === tab.name;
@@ -86,7 +109,7 @@ function AndroidTabBar({ state, emitter, navigateToTab }: any) {
                 }
               }}
               style={styles.androidTab}>
-              <View style={[styles.androidCapsule, selected && { backgroundColor: colors.primarySoft }]}>
+              <View style={styles.androidCapsule}>
                 <Icon name={tab.icon} size={23} color={selected ? colors.primary : colors.muted} weight="bold" solid />
               </View>
               <Text numberOfLines={1} maxFontSizeMultiplier={1.25}
@@ -111,6 +134,9 @@ const styles = StyleSheet.create({
   },
   androidTab: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 1, minWidth: 0 },
   androidCapsule: { width: 46, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  androidGlide: {
+    position: 'absolute', left: 0, top: 10, width: 46, height: 30, borderRadius: 15,
+  },
   androidLabel: { fontSize: 10.5, lineHeight: 13, letterSpacing: -0.1 },
 });
 

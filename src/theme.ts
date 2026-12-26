@@ -1,4 +1,5 @@
 import { Platform } from 'react-native';
+import { IS_EXPO_GO } from './buildEnv';
 
 export const BISMILLAH = 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ';
 
@@ -50,7 +51,7 @@ export const ANDROID_TAB_BAR_HEIGHT = 64;
  *  reports ~16-24); zero means unreported, so reserve the full
  *  3-button bar. Nothing tappable may sit inside this reserve. */
 export const androidBottomReserve = (bottomInset: number) =>
-  bottomInset > 0 ? Math.max(bottomInset, 12) : 48;
+  bottomInset > 0 ? Math.max(bottomInset, 12) : IS_EXPO_GO ? 48 : 0;
 export const androidTabClearance = (bottomInset: number) =>
   ANDROID_TAB_BAR_HEIGHT + androidBottomReserve(bottomInset);
 

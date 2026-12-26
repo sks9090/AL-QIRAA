@@ -26,6 +26,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import AsyncStorage from './storage';
 import { friendlyMessage, withTimeout } from './net';
 import {
+  resetLocalLibraryForAccountSwitch,
   sanitizeBookmarks, sanitizeHistory, sanitizeLastRead, sanitizeSettings,
   type Bookmark, type LastRead, type Settings,
 } from './store';
@@ -72,12 +73,26 @@ export type SyncState = {
 export type SyncAdapter = {
   /** Snapshot of current local data. */
   getLocal: () => Promise<UserDataPayload>;
-  /** Apply a merged payload to local storage + in-memory store. */
-  applyMerged: (payload: UserDataPayload) => Promise<void>;
+  /** Apply a merged payload to local storage + in-memory store.
+   *  `authoritative` (foreign-account apply): replace local
+   *  bookmarks/playlists/history with the payload instead of
+   *  union-merging, so nothing of the previous account survives
+   *  even if the pre-wipe missed in-memory state. */
+  applyMerged: (
+    payload: UserDataPayload,
+    opts?: { authoritative?: boolean },
+  ) => Promise<void>;
 };
 
-const LAST_SYNCED_KEY = 'alqiraa:lastSyncedAt';
+const LEGACY_LAST_SYNCED_KEY = 'alqiraa:lastSyncedAt';
+/** Per-account: one account's sync time is never shown to another. */
+const lastSyncedKey = (uid: string) => `alqiraa:lastSyncedAt:${uid.slice(0, 128)}`;
+/** Uid that owns the local library. Guest data (no owner) may be
+ *  claimed by the first account that signs in; data owned by a
+ *  different account is wiped, never merged or uploaded. */
+const OWNER_KEY = 'alqiraa:syncOwnerUid';
 const DEBOUNCE_MS = 2500;
+const MAX_PAYLOAD_BYTES = 1_500_000;
 
 let client: SupabaseClient | null = null;
 let userId: string | null = null;
@@ -86,6 +101,11 @@ let debounceTimer: ReturnType<typeof setTimeout> | null = null;
 let retryTimer: ReturnType<typeof setTimeout> | null = null;
 let inFlight: Promise<void> | null = null;
 let queuedAgain = false;
+/** Bumped on every configure/clear: an in-flight sync from a previous
+ *  account (or a previous arming of the same account) aborts instead
+ *  of applying/pushing into the new session. */
+let generation = 0;
+let consecutiveFailures = 0;
 /** Hash of the payload as of the last successful sync (sans updatedAt). */
 let lastSyncedHash: string | null = null;
 
@@ -141,41 +161,51 @@ export function toSyncedSettings(s: Settings): SyncedSettings {
  * payload. `updatedAt` of the result is the newer of the two.
  */
 export function mergePayloads(local: UserDataPayload, remote: UserDataPayload): UserDataPayload {
+  const now = Date.now();
+  local = { ...local, updatedAt: Math.min(Math.max(0, local.updatedAt || 0), now) };
+  remote = { ...remote, updatedAt: Math.min(Math.max(0, remote.updatedAt || 0), now) };
   const localNewer = local.updatedAt >= remote.updatedAt;
   const winner = localNewer ? local : remote;
   const loser = localNewer ? remote : local;
 
+  // Sanitise each side before merging: counts/string lengths are
+  // capped (slice-before-map inside the sanitisers) and every
+  // per-item timestamp is clamped to now BEFORE it can win a
+  // comparison, not merely clamped in the output.
   const byKey = new Map<string, Bookmark>();
-  for (const b of [...loser.bookmarks, ...winner.bookmarks]) {
+  for (const b of [...sanitizeBookmarks(loser.bookmarks),
+    ...sanitizeBookmarks(winner.bookmarks)]) {
     const key = `${b.surah}:${b.ayah}`;
     const existing = byKey.get(key);
     if (!existing || b.at >= existing.at) byKey.set(key, b);
   }
-  const bookmarks = [...byKey.values()].sort((a, b) => b.at - a.at);
+  const bookmarks = sanitizeBookmarks([...byKey.values()]);
 
-  const history: Record<string, number> = { ...remote.history };
-  for (const [day, count] of Object.entries(local.history)) {
+  const history: Record<string, number> = { ...sanitizeHistory(remote.history) };
+  for (const [day, count] of Object.entries(sanitizeHistory(local.history))) {
     history[day] = Math.max(history[day] ?? 0, count);
   }
+  const str = (v: unknown, max: number) => typeof v === 'string' ? v.slice(0, max) : '';
 
   return {
     version: 1,
     updatedAt: Math.max(local.updatedAt, remote.updatedAt),
     // An empty name on the winning side shouldn't erase a set name.
-    profileName: winner.profileName || loser.profileName,
+    profileName: str(winner.profileName, 40) || str(loser.profileName, 40),
     // Same per-field for the profile extras: a fresh device always
     // carries an all-empty profile object, and taking it wholesale
     // erased the other device's bio/goal/colour on first sign-in.
     profile: {
-      bio: winner.profile?.bio || loser.profile?.bio || '',
-      avatarColor: winner.profile?.avatarColor || loser.profile?.avatarColor || '',
-      goal: winner.profile?.goal || loser.profile?.goal || '',
+      bio: str(winner.profile?.bio, 160) || str(loser.profile?.bio, 160),
+      avatarColor: str(winner.profile?.avatarColor, 32) || str(loser.profile?.avatarColor, 32),
+      goal: str(winner.profile?.goal, 80) || str(loser.profile?.goal, 80),
     },
-    settings: winner.settings ?? loser.settings,
+    settings: (winner.settings ?? loser.settings)
+      ? toSyncedSettings(sanitizeSettings(winner.settings ?? loser.settings)) : null,
     bookmarks,
     // Never let a device that hasn't read yet clear the reading position.
-    lastRead: winner.lastRead ?? loser.lastRead,
-    history,
+    lastRead: sanitizeLastRead(winner.lastRead ?? loser.lastRead),
+    history: sanitizeHistory(history),
     playlists: playlistsForSync(
       mergePlaylists(local.playlists ?? [], remote.playlists ?? [])),
   };
@@ -213,7 +243,7 @@ function coercePayload(raw: unknown): UserDataPayload {
     // Clamp a skewed device clock: a far-future updatedAt would win
     // last-write-wins forever and freeze this device's edits out.
     updatedAt: typeof r.updatedAt === 'number' && Number.isFinite(r.updatedAt)
-      ? Math.min(Math.max(0, r.updatedAt), Date.now() + 5 * 60 * 1000)
+      ? Math.min(Math.max(0, r.updatedAt), Date.now())
       : 0,
     profileName: typeof r.profileName === 'string' ? r.profileName.slice(0, 40) : '',
     profile,
@@ -231,27 +261,40 @@ function coercePayload(raw: unknown): UserDataPayload {
  * a first sign-in pushes the local library up.
  */
 export function configureSync(c: SupabaseClient, uid: string, a: SyncAdapter): void {
+  generation++;
+  const gen = generation;
   client = c;
   userId = uid;
   adapter = a;
   lastSyncedHash = null;
+  consecutiveFailures = 0;
+  if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }
+  if (debounceTimer) { clearTimeout(debounceTimer); debounceTimer = null; }
   setState({ status: 'idle', error: null, lastSyncedAt: null });
-  AsyncStorage.getItem(LAST_SYNCED_KEY)
-    .then(v => { if (v) setState({ lastSyncedAt: Number(v) || null }); })
+  AsyncStorage.getItem(lastSyncedKey(uid))
+    .then(v => {
+      if (gen !== generation || userId !== uid) return;
+      const t = v ? Number(v) : NaN;
+      if (Number.isFinite(t) && t > 0) setState({ lastSyncedAt: Math.min(t, Date.now()) });
+    })
     .catch(() => {});
   void syncNow();
 }
 
 /** Disarm on sign-out / account deletion. Local data is untouched. */
 export function clearSync(): void {
+  // Abort any in-flight sync; OWNER_KEY deliberately survives so the
+  // local library stays bound to its account across sign-out.
+  generation++;
   client = null;
   userId = null;
   adapter = null;
   lastSyncedHash = null;
+  consecutiveFailures = 0;
   if (debounceTimer) { clearTimeout(debounceTimer); debounceTimer = null; }
   if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }
   queuedAgain = false;
-  setState({ status: 'disabled', error: null });
+  setState({ status: 'disabled', error: null, lastSyncedAt: null });
 }
 
 export function isSyncArmed(): boolean {
@@ -292,8 +335,49 @@ async function runSync(): Promise<void> {
   const c = client;
   const uid = userId;
   const a = adapter;
+  const gen = generation;
+  const stale = () => gen !== generation || userId !== uid;
   setState({ status: 'syncing', error: null });
   try {
+    // Owner gate, before anything is merged or uploaded: data bound
+    // to a different account (or synced before owner tracking
+    // existed, so its owner is unknown) is wiped and replaced by
+    // this account's remote data. Only guest data with no prior
+    // owner is claimed and merged on first sign-in.
+    const [owner, legacySynced] = await Promise.all([
+      AsyncStorage.getItem(OWNER_KEY).catch(() => null),
+      AsyncStorage.getItem(LEGACY_LAST_SYNCED_KEY).catch(() => null),
+    ]);
+    if (stale()) return;
+    const foreign = (owner !== null && owner !== uid)
+      || (owner === null && legacySynced !== null);
+    if (!foreign && owner === null) {
+      await AsyncStorage.setItem(OWNER_KEY, uid).catch(() => {});
+      if (stale()) return;
+    }
+    if (legacySynced !== null) {
+      AsyncStorage.removeItem(LEGACY_LAST_SYNCED_KEY).catch(() => {});
+    }
+    if (foreign) {
+      // Wipe before pulling: the previous account's library must not
+      // stay visible to this account while the pull is in flight or
+      // if it fails (it remains safe in that account's cloud row).
+      // Applying an empty payload also clears profile name/bio/goal,
+      // which live outside the store.
+      await resetLocalLibraryForAccountSwitch();
+      if (stale()) return;
+      await a.applyMerged({
+        ...emptyPayload(), profile: { bio: '', avatarColor: '', goal: '' },
+      }, { authoritative: true });
+      if (stale()) return;
+      // The local library is now empty and this account's: bind it
+      // now, before the pull. Otherwise a failed pull leaves the
+      // old owner recorded and the retry would wipe edits this
+      // account makes in the meantime as if they were foreign.
+      await AsyncStorage.setItem(OWNER_KEY, uid).catch(() => {});
+      if (stale()) return;
+    }
+
     const { data: row, error: pullError } = await withTimeout(c
       .from('user_data')
       .select('data, updated_at')
@@ -303,22 +387,43 @@ async function runSync(): Promise<void> {
 
     // Signed out / switched account mid-flight: applying the old
     // account's merge now would leak its data into the new session.
-    if (userId !== uid) return;
+    if (stale()) return;
     const remote = coercePayload(row?.data);
-    const local = await a.getLocal();
-    if (userId !== uid) return;
+    let local: UserDataPayload;
+    if (foreign) {
+      local = emptyPayload();
+    } else {
+      local = await a.getLocal();
+      if (stale()) return;
+      // Local side is untrusted too (corrupt storage, future clocks).
+      local = coercePayload(local);
+    }
     const merged = mergePayloads(local, remote);
+    if (foreign) {
+      // Always carry a profile object so applying it clears the
+      // previous account's bio/goal instead of leaving them behind.
+      merged.profile = merged.profile ?? { bio: '', avatarColor: '', goal: '' };
+    }
     const mergedHash = payloadHash(merged);
 
     // Apply only on a real content change. This is what stops the
     // apply -> store-change -> scheduleSync -> sync loop: the follow-up
     // pass finds local already equal to the merge and does nothing.
-    if (mergedHash !== payloadHash(local)) {
-      await a.applyMerged(merged);
+    if (foreign || mergedHash !== payloadHash(local)) {
+      await a.applyMerged(merged, { authoritative: foreign });
+      if (stale()) return;
+      if (foreign) {
+        // Local library is now this account's; bind it before push
+        // so a push failure retries as this account, not a re-wipe.
+        await AsyncStorage.setItem(OWNER_KEY, uid).catch(() => {});
+        if (stale()) return;
+      }
     }
 
-    if (userId !== uid) return;
     if (!row || mergedHash !== payloadHash(remote)) {
+      if (JSON.stringify(merged).length > MAX_PAYLOAD_BYTES) {
+        throw Object.assign(new Error('payload too large'), { status: 413 });
+      }
       const { error: pushError } = await withTimeout(c.from('user_data').upsert(
         { user_id: uid, data: merged, updated_at: new Date().toISOString() },
         { onConflict: 'user_id' },
@@ -327,25 +432,38 @@ async function runSync(): Promise<void> {
     }
 
     // If the user signed out mid-flight, don't resurrect sync state.
-    if (userId !== uid) return;
+    if (stale()) return;
     if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }
+    consecutiveFailures = 0;
     lastSyncedHash = mergedHash;
     const now = Date.now();
-    AsyncStorage.setItem(LAST_SYNCED_KEY, String(now)).catch(() => {});
+    AsyncStorage.setItem(lastSyncedKey(uid), String(now)).catch(() => {});
     setState({ status: 'synced', lastSyncedAt: now, error: null });
   } catch (e) {
-    if (userId !== uid) return;
+    if (stale()) return;
     // Never surface raw server/network strings in the profile UI.
     setState({
       status: 'error',
       error: friendlyMessage(e, 'Sync will retry automatically. Your data is safe on this device.'),
     });
-    // Actually retry, as the message promises — one backed-off attempt
-    // at a time, only while this account is still signed in.
+    // Actually retry, as the message promises — exponential backoff
+    // with jitter, capped, one attempt at a time, only while this
+    // account is still signed in. Permanent client errors (RLS /
+    // schema / oversize) don't auto-retry; the next local change or
+    // sign-in will try again.
+    const status = (e as { status?: unknown })?.status;
+    const code = String((e as { code?: unknown })?.code ?? '');
+    const permanent = (typeof status === 'number' && status >= 400 && status < 500
+      && status !== 408 && status !== 429)
+      || code.startsWith('42') || code === 'PGRST204' || code === '23514';
+    if (permanent) return;
+    consecutiveFailures++;
+    const base = Math.min(15 * 60_000, 60_000 * 2 ** (consecutiveFailures - 1));
+    const delay = Math.min(15 * 60_000, base + Math.random() * base * 0.25);
     if (retryTimer) clearTimeout(retryTimer);
     retryTimer = setTimeout(() => {
       retryTimer = null;
-      if (userId === uid) void syncNow();
-    }, 60_000);
+      if (!stale()) void syncNow();
+    }, delay);
   }
 }

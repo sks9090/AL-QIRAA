@@ -17,17 +17,18 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Text, TextInput } from './TText';
 import {
-  ActivityIndicator, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StatusBar, StyleSheet, View,
+  ActivityIndicator, AppState, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StatusBar, StyleSheet, View,
 } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Stack } from 'expo-router';
+import { Stack, useRouter } from 'expo-router';
 import { translate } from './i18n';
 import { useColors, useSettings } from './store';
 import { useAuth, type OAuthProvider } from './auth';
 import { arabicText, Card, FadeIn, Group, haptic, HeroGradient, Icon, IconTile, PressScale, PrimaryButton, Row, SecondaryButton } from './ui';
 import { BISMILLAH, radius, space, type as typeScale } from './theme';
 import { suggestEmailFix } from './emailHint';
+import AsyncStorage from './storage';
 
 const LOGO = require('../assets/logo.png');
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -83,7 +84,9 @@ function AuthField({ label, icon, value, onChangeText, inputProps, trailing, fie
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
           style={[s.input, { color: colors.text }]}
-          {...inputProps} />
+          {...inputProps}
+          maxLength={label.startsWith('Email') ? 254
+            : label.startsWith('Phone') ? 32 : inputProps.maxLength} />
         {trailing}
       </View>
       {!!fieldError && (
@@ -102,6 +105,7 @@ export function AuthRouter({ onDone, firstLaunch = false }: {
   const colors = useColors();
   const { settings } = useSettings();
   const auth = useAuth();
+  const router = useRouter();
   const insets = useSafeAreaInsets();
   const dark = settings.theme === 'dark';
 
@@ -127,6 +131,7 @@ export function AuthRouter({ onDone, firstLaunch = false }: {
   const finish = (choice: 'account' | 'guest') => {
     if (doneRef.current) return;
     doneRef.current = true;
+    setPassword(''); setShowPassword(false);
     onDone(choice);
   };
   const passwordRef = useRef<React.ElementRef<typeof TextInput>>(null);
@@ -137,6 +142,38 @@ export function AuthRouter({ onDone, firstLaunch = false }: {
     const t = setTimeout(() => setResendIn(s => s - 1), 1000);
     return () => clearTimeout(t);
   }, [resendIn]);
+
+  // Provider probe only once an auth screen is shown, not on launch.
+  const loadProviders = auth.loadProviders;
+  useEffect(() => { loadProviders(); }, [loadProviders]);
+
+  // Resend cooldown survives leaving/restarting: persisted deadline,
+  // restored on mount so back-navigation cannot re-send immediately.
+  useEffect(() => {
+    let alive = true;
+    AsyncStorage.getItem('alqiraa:otpResendUntil').then(raw => {
+      if (!alive || !raw) return;
+      const until = Number(raw);
+      if (Number.isFinite(until)) {
+        const left = Math.ceil((until - Date.now()) / 1000);
+        if (left > 0) setResendIn(left);
+      }
+    }).catch(() => {});
+    return () => { alive = false; };
+  }, []);
+  const startCooldown = () => {
+    setResendIn(30);
+    AsyncStorage.setItem('alqiraa:otpResendUntil', String(Date.now() + 30000)).catch(() => {});
+  };
+
+  // Never leave a revealed/retained password behind: hide on
+  // backgrounding, clear on unmount.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', next => {
+      if (next !== 'active') setShowPassword(false);
+    });
+    return () => { sub.remove(); setPassword(''); setShowPassword(false); };
+  }, []);
 
   // Signed in — on arrival, or via an emailed link tapped while a
   // form was open: straight through. Exceptions: a recovery link
@@ -150,8 +187,10 @@ export function AuthRouter({ onDone, firstLaunch = false }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [auth.user, auth.pendingRecovery, busy, verifyKind]);
 
-  const go = (next: Step) => { if (busyRef.current) return; haptic('selection'); setError(null); setFieldErrors({}); setNotice(null); setStep(next); };
-  const validEmail = EMAIL_RE.test(email.trim());
+  const go = (next: Step) => { if (busyRef.current) return; haptic('selection'); setError(null); setFieldErrors({}); setNotice(null); setPassword(''); setShowPassword(false); setStep(next); };
+  // Length first: never run the regex (or the typo suggester's
+  // edit-distance) over an unbounded string.
+  const validEmail = email.trim().length <= 254 && EMAIL_RE.test(email.trim());
 
   const social = async (p: OAuthProvider, label: string) => {
     if (busyRef.current) return;
@@ -173,7 +212,7 @@ export function AuthRouter({ onDone, firstLaunch = false }: {
     return false;
   };
   const checkPassword = (min: boolean) => {
-    if (min && new TextEncoder().encode(password).length > 72) {
+    if (new TextEncoder().encode(password).length > 72) {
       // bcrypt silently truncates past 72 bytes; refuse instead of
       // storing a password that is not quite what was typed.
       setFieldErrors(f => ({ ...f, password: 'Choose a password of 72 characters or fewer.' }));
@@ -188,8 +227,10 @@ export function AuthRouter({ onDone, firstLaunch = false }: {
 
   const doSignUp = async () => {
     if (busyRef.current) return;
+    if (resendIn > 0) { setNotice(`Resend in ${resendIn}s`); return; }
     if (!checkEmail() || !checkPassword(true)) return;
-    if (phone.trim() && phone.replace(/\D/g, '').length < 7) {
+    const phoneDigits = phone.replace(/\D/g, '').length;
+    if (phone.trim() && (phone.length > 32 || phoneDigits < 7 || phoneDigits > 15)) {
       setFieldErrors(f => ({ ...f, phone: 'That number looks too short — check it, or leave it blank.' }));
       return;
     }
@@ -199,7 +240,7 @@ export function AuthRouter({ onDone, firstLaunch = false }: {
     if (!res.ok) return setError(res.error);
     haptic('success');
     if (res.needsConfirmation) {
-      setVerifyKind('signup'); setCode(''); setResendIn(30); setStep('verify');
+      setVerifyKind('signup'); setCode(''); setPassword(''); setShowPassword(false); startCooldown(); setStep('verify');
       setNotice(`We sent a confirmation to ${email.trim().toLowerCase()}. Tap the link in the email, or enter the code if one is shown.`);
     } else finish('account');
   };
@@ -216,6 +257,7 @@ export function AuthRouter({ onDone, firstLaunch = false }: {
 
   const doEmailCode = async () => {
     if (busyRef.current) return;
+    if (resendIn > 0) { setNotice(`Resend in ${resendIn}s`); return; }
     if (!validEmail) {
       setFieldErrors(f => ({ ...f, email: 'Enter your email first, then tap Email me a code instead.' }));
       return;
@@ -225,19 +267,20 @@ export function AuthRouter({ onDone, firstLaunch = false }: {
     setBusy(null);
     if (!res.ok) return setError(res.error);
     haptic('success');
-    setVerifyKind('email'); setCode(''); setResendIn(30); setStep('verify');
+    setVerifyKind('email'); setCode(''); setPassword(''); setShowPassword(false); startCooldown(); setStep('verify');
     setNotice(`Sent to ${email.trim().toLowerCase()}. Tap the sign-in link in the email, or enter the 6-digit code if one is shown.`);
   };
 
   const doForgot = async () => {
     if (busyRef.current) return;
+    if (resendIn > 0) { setNotice(`Resend in ${resendIn}s`); return; }
     if (!checkEmail()) return;
     setBusy('forgot'); setError(null);
     const res = await auth.resetPassword(email);
     setBusy(null);
     if (!res.ok) return setError(res.error);
     haptic('success');
-    setVerifyKind('recovery'); setCode(''); setPassword(''); setResendIn(30); setStep('verify');
+    setVerifyKind('recovery'); setCode(''); setPassword(''); setShowPassword(false); startCooldown(); setStep('verify');
     setNotice(`We sent a password reset to ${email.trim().toLowerCase()}. Tap the link in the email, or enter the code below with a new password.`);
   };
 
@@ -258,6 +301,7 @@ export function AuthRouter({ onDone, firstLaunch = false }: {
     verifyingRef.current = false;
     setBusy(null);
     if (!res.ok) { setError(res.error); setCode(''); return; }
+    setPassword(''); setShowPassword(false);
     haptic('success'); finish('account');
   };
 
@@ -273,7 +317,7 @@ export function AuthRouter({ onDone, firstLaunch = false }: {
         ? await auth.resendSignup(email)
         : await auth.signInWithEmail(email);
     setBusy(null);
-    if (res.ok) { setResendIn(30); setNotice(`A fresh email was sent to ${email.trim().toLowerCase()}.`); }
+    if (res.ok) { startCooldown(); setNotice(`A fresh email was sent to ${email.trim().toLowerCase()}.`); }
     else setError(res.error);
   };
 
@@ -285,7 +329,8 @@ export function AuthRouter({ onDone, firstLaunch = false }: {
   ) => {
     // A mistyped domain is the top cause of "the code never
     // arrived" — offer the likely fix, never apply it silently.
-    const fix = label.startsWith('Email') ? suggestEmailFix(value) : null;
+    const fix = label.startsWith('Email') && value.length <= 254
+      ? suggestEmailFix(value) : null;
     return (
       <View key={label}>
         <AuthField label={label} value={value} fieldError={fieldError}
@@ -330,10 +375,14 @@ export function AuthRouter({ onDone, firstLaunch = false }: {
     </Pressable>
   ), fieldErrors.password);
 
-  const anySocial = !!(auth.providers?.google || auth.providers?.apple || auth.providers?.facebook);
+  // App Store 4.8: on iOS, Google/Facebook may only be offered
+  // alongside Sign in with Apple — enforced here, not by rollout order.
+  const appleGate = Platform.OS !== 'ios' || !!auth.providers?.apple;
+  const anySocial = !!((appleGate && auth.providers?.google) || auth.providers?.apple
+    || (appleGate && auth.providers?.facebook));
   const socialButtons = !anySocial ? null : (
     <>
-      {!!auth.providers?.google && <PressScale onPress={() => social('google', 'Google')} disabled={busy !== null}
+      {appleGate && !!auth.providers?.google && <PressScale onPress={() => social('google', 'Google')} disabled={busy !== null}
         accessibilityLabel="Continue with Google"
         style={[s.providerBtn, { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border }]}>
         {busy === 'google' ? <ActivityIndicator color={colors.primary} /> : <GoogleLogo size={20} />}
@@ -349,7 +398,7 @@ export function AuthRouter({ onDone, firstLaunch = false }: {
           Continue with Apple
         </Text>
       </PressScale>}
-      {!!auth.providers?.facebook && <PressScale onPress={() => social('facebook', 'Facebook')} disabled={busy !== null}
+      {appleGate && !!auth.providers?.facebook && <PressScale onPress={() => social('facebook', 'Facebook')} disabled={busy !== null}
         accessibilityLabel="Continue with Facebook"
         style={[s.providerBtn, { backgroundColor: '#1877F2' }]}>
         {busy === 'facebook' ? <ActivityIndicator color="#FFFFFF" /> : <FacebookLogo size={22} />}
@@ -443,7 +492,15 @@ export function AuthRouter({ onDone, firstLaunch = false }: {
               </View>
             </HeroGradient>
             {banners}
-            {auth.user ? (
+            {auth.user && auth.pendingRecovery ? (
+              <>
+                <PrimaryButton label="Choose a new password" icon="lock.rotation"
+                  onPress={() => router.replace('/auth-callback')} />
+                <Text style={[s.hint, { color: colors.muted, textAlign: 'center' }]}>
+                  Signed in as {auth.user.email ?? 'your account'}
+                </Text>
+              </>
+            ) : auth.user ? (
               <>
                 <PrimaryButton label="Continue" icon="checkmark" onPress={() => finish('account')} />
                 <Text style={[s.hint, { color: colors.muted, textAlign: 'center' }]}>

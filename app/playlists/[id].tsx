@@ -8,8 +8,8 @@ import {
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
-import { Directory, File, Paths } from 'expo-file-system';
 import { useStore } from '../../src/store';
+import { deleteUserImage, persistCover } from '../../src/profilePhoto';
 import {
   itemTitle, moveItem, newId, PLAYLIST_ICONS, PLAYLIST_PALETTES,
   playlistAyahCount, playlistDisplayTitle, surahArabic, surahName, visiblePlaylists,
@@ -22,24 +22,44 @@ import { findReciter, RECITERS } from '../../src/reciters';
 import { PlaylistCover } from '../../src/PlaylistCover';
 import {
   arabicText, EmptyState, Group, haptic, Icon, IconTile, Medallion,
-  PressScale, PrimaryButton, ReciterAvatar, Row, SearchField,
+  PressScale, PrimaryButton, ReciterAvatar, RiseIn, Row, SearchField,
   SecondaryButton, SectionHeader,
 } from '../../src/ui';
 import { radius, space, type } from '../../src/theme';
+import Reanimated, {
+  Easing as REasing, Keyframe, LinearTransition, ReduceMotion,
+  useAnimatedStyle, useSharedValue, withSpring, withTiming,
+} from 'react-native-reanimated';
 
-/** Copy a picked cover into app documents so it survives cache clears. */
-async function persistCover(uri: string): Promise<string> {
-  try {
-    const dir = new Directory(Paths.document, 'alqiraa');
-    if (!dir.exists) dir.create({ intermediates: true });
-    const ext = /\.(png|heic|heif|webp)$/i.test(uri) ? uri.slice(uri.lastIndexOf('.')) : '.jpg';
-    const dest = new File(dir, `playlist-cover-${Date.now()}${ext.toLowerCase()}`);
-    await new File(uri).copy(dest);
-    return dest.uri;
-  } catch { return uri; }
-}
-function deleteCover(uri?: string) {
-  try { if (uri?.includes('/alqiraa/playlist-cover-')) new File(uri).delete(); } catch { /* gone */ }
+/** Queue rows glide to their new position on add/remove/reorder
+ *  (Apple Music feel) instead of teleporting. */
+const rowLayout = LinearTransition.springify()
+  .damping(26).stiffness(320).mass(0.9).reduceMotion(ReduceMotion.System);
+const rowEnter = new Keyframe({
+  0: { transform: [{ translateY: 18 }] },
+  100: { transform: [{ translateY: 0 }], easing: REasing.out(REasing.cubic) },
+}).duration(320).reduceMotion(ReduceMotion.System);
+
+/** Plus morphs into a checkmark when a surah is added — fixed
+ *  32pt slot, icon-only motion, nothing else shifts. */
+function AddBadge({ count, primary }: { count: number; primary: string }) {
+  const pop = useSharedValue(1);
+  const prev = useRef(count);
+  useEffect(() => {
+    if (count > prev.current) {
+      pop.value = 0.6;
+      pop.value = withSpring(1, { damping: 12, stiffness: 320, mass: 0.7 });
+    }
+    prev.current = count;
+  }, [count, pop]);
+  const anim = useAnimatedStyle(() => ({ transform: [{ scale: pop.value }] }));
+  return (
+    <Reanimated.View style={[{ width: 32, height: 32, alignItems: 'center', justifyContent: 'center' }, anim]}>
+      {count > 0
+        ? <Icon name="checkmark.circle.fill" size={28} color={primary} solid />
+        : <IconTile icon="plus" size={32} />}
+    </Reanimated.View>
+  );
 }
 
 /**
@@ -127,8 +147,14 @@ export default function PlaylistDetail() {
         mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.85,
       });
       if (!result.canceled && result.assets[0]?.uri) {
-        const uri = await persistCover(result.assets[0].uri);
-        deleteCover(playlist.coverUri);
+        // Validated + metadata-stripped copy (src/profilePhoto.ts);
+        // a pick that fails validation keeps the previous cover.
+        const uri = await persistCover(result.assets[0]);
+        if (!uri) {
+          Alert.alert('Could not open your photos', 'Your playlist is unchanged. Try again.');
+          return;
+        }
+        deleteUserImage(playlist.coverUri, 'cover');
         save({ coverUri: uri });
         haptic('success');
       }
@@ -172,7 +198,7 @@ export default function PlaylistDetail() {
             {
               text: 'Delete', style: 'destructive',
               onPress: () => {
-                deleteCover(playlist.coverUri);
+                deleteUserImage(playlist.coverUri, 'cover');
                 savePlaylist({
                   ...playlist, items: [], coverUri: undefined,
                   deletedAt: Date.now(), updatedAt: Date.now(),
@@ -232,7 +258,7 @@ setEditing(!editing);
       <ScrollView contentContainerStyle={{
         paddingBottom: insets.bottom + 148, paddingHorizontal: space.gutter,
       }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-        <View style={s.coverWrap}>
+        <RiseIn style={s.coverWrap}>
           <PlaylistCover playlist={playlist} height={280} radius={radius.xl} />
           {editing && (
             <PressScale onPress={pickCover} accessibilityLabel="Change playlist picture"
@@ -243,7 +269,7 @@ setEditing(!editing);
               </Text>
             </PressScale>
           )}
-        </View>
+        </RiseIn>
 
         {editing ? (
           <View>
@@ -267,7 +293,7 @@ setEditing(!editing);
               }]} />
             {!!playlist.coverUri && (
               <SecondaryButton label="Remove Picture" icon="trash.fill"
-                onPress={() => { deleteCover(playlist.coverUri); save({ coverUri: undefined }); }}
+                onPress={() => { deleteUserImage(playlist.coverUri, 'cover'); save({ coverUri: undefined }); }}
                 style={{ marginTop: space.md }} />
             )}
             <SectionHeader title="Cover colour" grouped />
@@ -314,12 +340,12 @@ setEditing(!editing);
           </View>
         )}
 
-        <View style={s.playRow}>
+        <RiseIn delay={120} style={s.playRow}>
           <PrimaryButton label="Play" icon="play.fill" onPress={() => play(0)}
             style={{ flex: 1 }} />
           <SecondaryButton label="Shuffle" icon="shuffle" onPress={() => play(0, true)}
             style={{ flex: 1 }} />
-        </View>
+        </RiseIn>
 
         <Group style={{ marginTop: space.xl }}
           footnote="The playlist plays in its own reciter. Choose “Follow app” to always use your selected voice.">
@@ -344,7 +370,7 @@ setEditing(!editing);
             shadowColor: colors.shadow,
           }]}>
             {playlist.items.map((item, i) => (
-              <View key={item.id} style={[s.row,
+              <Reanimated.View key={item.id} layout={rowLayout} entering={rowEnter} style={[s.row,
                 i < playlist.items.length - 1 && {
                   borderBottomWidth: StyleSheet.hairlineWidth,
                   borderBottomColor: colors.separator,
@@ -423,7 +449,7 @@ setEditing(!editing);
                     </View>
                   </View>
                 )}
-              </View>
+              </Reanimated.View>
             ))}
           </View>
         )}
@@ -455,7 +481,7 @@ setEditing(!editing);
           <ScrollView keyboardShouldPersistTaps="handled"
             contentContainerStyle={{ paddingBottom: insets.bottom + 148 }}>
             <Group>
-              {shownSurahs.slice(0, 60).map((surah, i, arr) => {
+              {shownSurahs.map((surah, i, arr) => {
                 const count = playlist.items.filter(it => it.surah === surah.number).length;
                 return (
                   <Row key={surah.number} icon="book.fill" title={surah.englishName}
@@ -463,7 +489,7 @@ setEditing(!editing);
                     arabic={surahArabic(surah.number)}
                     last={i === arr.length - 1}
                     onPress={() => addSurah(surah.number)}
-                    right={<IconTile icon="plus" size={32} />} />
+                    right={<AddBadge count={count} primary={colors.primary} />} />
                 );
               })}
             </Group>

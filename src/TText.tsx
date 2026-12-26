@@ -33,10 +33,10 @@ function translateChildren(lang: ReturnType<typeof useSettings>['settings']['uiL
   return children;
 }
 
-export const Text = forwardRef<React.ElementRef<typeof RNText>, TextProps>(function Text(props, ref) {
+export const Text = forwardRef<React.ElementRef<typeof RNText>, TextProps & { raw?: boolean }>(function Text(props, ref) {
   const { settings } = useSettings();
   const lang = settings.uiLanguage;
-  const { children, style, accessibilityLabel, accessibilityHint, ...rest } = props;
+  const { children, style, accessibilityLabel, accessibilityHint, raw, ...rest } = props;
   const rtl = isRTL(lang);
   const flat = StyleSheet.flatten(style) ?? {};
   const rtlStyle = rtl && flat.writingDirection === undefined
@@ -50,9 +50,9 @@ export const Text = forwardRef<React.ElementRef<typeof RNText>, TextProps>(funct
       ref={ref}
       {...rest}
       style={rtlStyle ? [style, rtlStyle] : style}
-      accessibilityLabel={accessibilityLabel ? translate(lang, accessibilityLabel) : accessibilityLabel}
-      accessibilityHint={accessibilityHint ? translate(lang, accessibilityHint) : accessibilityHint}>
-      {translateChildren(lang, children)}
+      accessibilityLabel={accessibilityLabel && !raw ? translate(lang, accessibilityLabel) : accessibilityLabel}
+      accessibilityHint={accessibilityHint && !raw ? translate(lang, accessibilityHint) : accessibilityHint}>
+      {raw ? children : translateChildren(lang, children)}
     </RNText>
   );
 });

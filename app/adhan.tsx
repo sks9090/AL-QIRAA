@@ -24,6 +24,7 @@ import {
   Group, GroupFootnote, Icon, IconTile, Row, ScreenSub, SectionHeader,
 } from '../src/ui';
 import { radius, space, type as typeScale } from '../src/theme';
+import { consumeAutoplayIntent } from '../src/autoplayIntent';
 
 /**
  * Adhan settings: voice, separate Fajr voice, per-prayer on/off,
@@ -131,11 +132,15 @@ export default function Adhan() {
   }, [stop]);
 
   // Tapping a prayer alert lands here with autoplay=1: play the full
-  // adhan for that prayer straight away.
+  // adhan for that prayer straight away. The param alone is not
+  // enough — any app/page can fire that deep link — so it is only
+  // honoured with the in-memory intent the notification handler
+  // recorded; otherwise this screen lands paused.
   const autoplayDone = useRef(false);
   useEffect(() => {
     if (autoplayDone.current || params.autoplay !== '1') return;
     autoplayDone.current = true;
+    if (!consumeAutoplayIntent('adhan')) return;
     const voice = isAdhanVoiceId(params.voice)
       ? adhanVoice(params.voice)
       : adhanVoice(settingsRef.current.adhanVoice);
@@ -295,8 +300,8 @@ export default function Adhan() {
       <GroupFootnote>
         {realBuild
           ? 'At prayer time your phone plays the opening of the adhan (phones limit alert sounds to 30 seconds). Tap the alert to hear the full adhan here.'
-          : 'In Expo Go the alert plays your phone’s tone — Expo Go cannot carry custom sounds. Tap the alert and the full adhan plays here. In the store version of ALQIRAA the adhan itself is the alert sound.'}
-        {' '}Alerts follow your saved place and its timezone, and reschedule
+          : 'At prayer time the alert plays your phone’s tone. Tap the alert and the full adhan plays here.'}
+        {' '}Alerts follow your saved place in its local time, and update
         when you travel or change voice.
       </GroupFootnote>
     </ScrollView>

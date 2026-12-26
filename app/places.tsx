@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Text, TextInput } from '../src/TText';
+import { Alert } from '../src/alert';
 import {
   ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, View,
 } from 'react-native';
@@ -29,6 +30,19 @@ import { radius, space, type as typeScale } from '../src/theme';
  */
 
 type Centre = { latitude: number; longitude: number; label: string };
+
+/**
+ * Community map data is untrusted: a phone tag must reduce to one
+ * plain dialable number (+ then 7–15 digits) before it can reach
+ * tel:. Extensions, second numbers, letters and premium-format
+ * tricks are rejected, not dialled.
+ */
+function callablePhone(raw: string | undefined): string | null {
+  if (!raw) return null;
+  const first = raw.split(';')[0].trim();
+  const stripped = first.replace(/[\s().-]/g, '').replace(/^00/, '+');
+  return /^\+?\d{7,15}$/.test(stripped) ? stripped : null;
+}
 
 const RADII = [
   { m: 2000, label: '2 km' },
@@ -146,6 +160,20 @@ export default function Places() {
     Linking.openURL(mapsUrl(place)).catch(() => {
       setNotice('Maps could not open on this phone. The address above still works in any maps app.');
     });
+  }, []);
+
+  // Confirm before dialling, showing the exact sanitized number:
+  // the tag came from community data, not from the user.
+  const confirmCall = useCallback((place: NearbyPlace) => {
+    const number = callablePhone(place.phone);
+    if (!number) return;
+    Alert.alert('Call', number, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Call',
+        onPress: () => { Linking.openURL(`tel:${number}`).catch(() => {}); },
+      },
+    ]);
   }, []);
 
   const kindLabel = kind === 'mosque' ? 'mosques' : 'halal places';
@@ -306,9 +334,9 @@ export default function Places() {
                         <Icon name="location.north.fill" size={13} color={colors.onPrimary} weight="semibold" />
                         <Text style={[s.smallButtonLabel, { color: colors.onPrimary }]}>Directions</Text>
                       </PressScale>
-                      {!!place.phone && (
+                      {!!callablePhone(place.phone) && (
                         <PressScale
-                          onPress={() => Linking.openURL(`tel:${place.phone!.replace(/[^+\d]/g, '')}`).catch(() => {})}
+                          onPress={() => confirmCall(place)}
                           accessibilityLabel={`Call ${place.name}`}
                           style={[s.smallButton, { backgroundColor: colors.primarySoft }]}>
                           <Text style={[s.smallButtonLabel, { color: colors.primary }]}>Call</Text>

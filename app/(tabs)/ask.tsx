@@ -3,18 +3,20 @@ import { Text, TextInput } from '../../src/TText';
 import {
   ActivityIndicator, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '../../src/storage';
-import { askAlqiraa, ASK_TOPICS, SUGGESTED_QUESTIONS, AskAnswer, AskSource } from '../../src/ask';
+import { askAlqiraa, cancelAskAlqiraa, ASK_TOPICS, SUGGESTED_QUESTIONS, AskAnswer, AskSource } from '../../src/ask';
 import { useColors, useSettings } from '../../src/store';
 import { arabicText, Card, Chip, FadeIn, Header, Icon, PressScale, SectionHeader, type ThemeColors } from '../../src/ui';
 import { radius, space } from '../../src/theme';
 
-type Turn = { question: string; answer?: AskAnswer; failed?: boolean };
+type Turn = { id: number; question: string; answer?: AskAnswer; failed?: boolean };
 
 const HISTORY_KEY = 'alqiraa:askHistory:v1';
 const MAX_HISTORY = 12;
+/** Chat turns kept in memory/rendered; older ones drop off. */
+const MAX_TURNS = 30;
 const IS_ANDROID = Platform.OS === 'android';
 
 const KIND_LABEL: Record<AskSource['kind'], string> = {
@@ -293,17 +295,26 @@ export default function Ask() {
     return () => { show.remove(); hide.remove(); };
   }, []);
 
-  useEffect(() => {
+  // Reload on every focus, not just mount: Clear All Data (More
+  // tab) deletes the stored history, and a stale in-memory copy
+  // would resurrect it on the next question's write.
+  useFocusEffect(useCallback(() => {
+    let alive = true;
     AsyncStorage.getItem(HISTORY_KEY).then(raw => {
-      if (!raw) return;
+      if (!alive) return;
+      if (!raw) { setHistory([]); return; }
       try {
         const saved = JSON.parse(raw);
-        if (Array.isArray(saved)) {
-          setHistory(saved.filter(x => typeof x === 'string').slice(0, MAX_HISTORY));
-        }
-      } catch { /* a corrupt history is simply no history */ }
+        setHistory(Array.isArray(saved)
+          ? saved.filter(x => typeof x === 'string').slice(0, MAX_HISTORY)
+          : []);
+      } catch { setHistory([]); /* a corrupt history is simply no history */ }
     }).catch(() => {});
-  }, []);
+    return () => { alive = false; };
+  }, []));
+
+  // Leaving for good cancels any in-flight search pipeline.
+  useEffect(() => () => { cancelAskAlqiraa(); }, []);
   const scrollRef = useRef<React.ElementRef<typeof ScrollView>>(null);
   const busyRef = useRef(false);
   const askGenRef = useRef(0);
@@ -327,15 +338,16 @@ export default function Ask() {
       AsyncStorage.setItem(HISTORY_KEY, JSON.stringify(next)).catch(() => {});
       return next;
     });
-    setTurns(t => [...t, { question }]);
+    setTurns(t => [...t, { id: gen, question }].slice(-MAX_TURNS));
     scrollToEnd();
     try {
       const answer = await askAlqiraa(question, settings.translation, settings.tafsir);
       if (gen === askGenRef.current)
-        setTurns(t => t.map((turn, i) => (i === t.length - 1 ? { ...turn, answer } : turn)));
+        // Map by turn id, not index: the cap above shifts indices.
+        setTurns(t => t.map(turn => (turn.id === gen ? { ...turn, answer } : turn)));
     } catch {
       if (gen === askGenRef.current)
-        setTurns(t => t.map((turn, i) => (i === t.length - 1 ? { ...turn, failed: true } : turn)));
+        setTurns(t => t.map(turn => (turn.id === gen ? { ...turn, failed: true } : turn)));
     } finally {
       if (gen === askGenRef.current) { busyRef.current = false; setBusy(false); }
       scrollToEnd();
@@ -344,7 +356,10 @@ export default function Ask() {
 
   const onAsk = useCallback((q: string) => { void ask(q); }, [ask]);
   const onOpen = useCallback((route: string) => router.push(route as never), [router]);
-  const onNew = useCallback(() => { askGenRef.current++; busyRef.current=false; setBusy(false); setTurns([]); setTopic(null); }, []);
+  const onNew = useCallback(() => {
+    cancelAskAlqiraa();
+    askGenRef.current++; busyRef.current = false; setBusy(false); setTurns([]); setTopic(null);
+  }, []);
   const onClearHistory = useCallback(() => {
     setHistory([]);
     AsyncStorage.removeItem(HISTORY_KEY).catch(() => {});
@@ -369,7 +384,7 @@ export default function Ask() {
           </View>
         )}
         {turns.map((turn, i) => (
-          <TurnView key={i} turn={turn} colors={colors}
+          <TurnView key={turn.id} turn={turn} colors={colors}
             showFollowUps={i === turns.length - 1 && !busy}
             onOpen={onOpen} onFollowUp={onAsk} />
         ))}

@@ -1,10 +1,11 @@
-import React, { memo, useState } from 'react';
+import React, { memo, useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { MosqueArtwork } from './MosqueArtwork';
 import { Icon } from './ui';
 import { PLAYLIST_PALETTES, type Playlist } from './playlists';
+import { isSafeCoverUri } from './profilePhoto';
 
 /**
  * A playlist's cover: the user's own picture when they chose one,
@@ -15,11 +16,16 @@ export const PlaylistCover = memo(function PlaylistCover({ playlist, height, rad
   playlist: Playlist; height: number; radius?: number;
 }) {
   const [broken, setBroken] = useState(false);
+  useEffect(() => { setBroken(false); }, [playlist.coverUri]);
   const palette = PLAYLIST_PALETTES[playlist.palette] ?? PLAYLIST_PALETTES[0];
-  if (playlist.coverUri && !broken) {
+  // Only an allowlisted local cover file is ever loaded: a tampered
+  // stored URI (remote/data/traversal) falls back to drawn artwork
+  // instead of being fetched. Memory-only cache so a removed cover
+  // does not linger in the image disk cache.
+  if (isSafeCoverUri(playlist.coverUri) && !broken) {
     return (
-      <ExpoImage source={{ uri: playlist.coverUri }} cachePolicy="memory-disk"
-        recyclingKey={playlist.id} onError={() => setBroken(true)}
+      <ExpoImage source={{ uri: playlist.coverUri }} cachePolicy="memory"
+        recyclingKey={playlist.coverUri ?? playlist.id} onError={() => setBroken(true)}
         contentFit="cover" accessible={false}
         style={{ height, borderRadius: radius, backgroundColor: palette[1] }} />
     );

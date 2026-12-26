@@ -1,6 +1,6 @@
 /**
  * Landing screen for the emailed sign-in link. AuthProvider listens
- * for the deep link and exchanges the code/tokens; this screen just
+ * for the deep link and exchanges the PKCE code; this screen just
  * shows calm progress and moves on once the session arrives (or
  * explains, in human words, if the link expired).
  *
@@ -10,7 +10,7 @@
 import React, { useEffect, useState } from 'react';
 import { Text, TextInput } from '../src/TText';
 import {
-  ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, StyleSheet, View,
+  ActivityIndicator, AppState, KeyboardAvoidingView, Platform, Pressable, StyleSheet, View,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useColors } from '../src/store';
@@ -31,6 +31,15 @@ export default function AuthCallbackScreen() {
 
   const recovery = !!auth.user && auth.pendingRecovery && !done;
 
+  // Never retain a revealed password: hide on backgrounding,
+  // clear on unmount.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', next => {
+      if (next !== 'active') setShowPassword(false);
+    });
+    return () => { sub.remove(); setPassword(''); setShowPassword(false); };
+  }, []);
+
   useEffect(() => {
     if (auth.user && !recovery) {
       const t = setTimeout(() => router.replace('/profile'), 600);
@@ -43,7 +52,8 @@ export default function AuthCallbackScreen() {
 
   const submitPassword = async () => {
     if (busy) return;
-    if (password.length < 8 || password.length > 72) {
+    // 72 BYTES, not characters: bcrypt truncates past 72 bytes.
+    if (password.length < 8 || new TextEncoder().encode(password).length > 72) {
       setError('Choose a password of 8 to 72 characters.');
       return;
     }
@@ -51,6 +61,7 @@ export default function AuthCallbackScreen() {
     const res = await auth.updatePassword(password);
     setBusy(false);
     if (!res.ok) { setError(res.error); return; }
+    setPassword(''); setShowPassword(false);
     haptic('success');
     setDone(true); // effect above moves on to the profile
   };

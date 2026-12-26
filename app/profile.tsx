@@ -19,6 +19,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '../src/storage';
 import { RECITERS, TRANSLATIONS, useStore, findReciter } from '../src/store';
 import { useAuth } from '../src/auth';
+import { wipeDeviceArtifacts } from '../src/notifications';
 import {
   AnimatedProgress, Group, GroupFootnote, haptic, ScreenSub,
   Icon, PressScale, Row, SectionHeader,
@@ -138,12 +139,27 @@ export default function ProfileScreen() {
                 onPress: async () => {
                   setBusy('delete');
                   const res = await auth.deleteAccount();
+                  // deleteAccount wipes storage but not the scheduled
+                  // prayer/reminder notifications (reminder titles and
+                  // notes would keep firing), the exported backup,
+                  // practice recordings, profile photo / playlist
+                  // covers, or the image caches holding copies of them.
+                  const wiped = res.ok
+                    ? await wipeDeviceArtifacts().catch(() => false) : false;
                   if (!mountedRef.current) return;
                   setBusy(null);
-                  if (res.ok) {
+                  if (res.ok && wiped) {
                     haptic('success');
                     setNameDraft('');
                     Alert.alert('Account deleted', 'Your account and synced data have been deleted. ALQIRAA remains free and fully usable without an account.');
+                  } else if (res.ok) {
+                    // Account is gone server-side but some on-device
+                    // data could not be removed: do not claim the
+                    // device was cleared. Clear all data in More
+                    // retries the local wipe.
+                    setNameDraft('');
+                    Alert.alert('Account deleted',
+                      "Something didn't work just now. Please try again.");
                   } else {
                     Alert.alert('Nothing was deleted', res.error);
                   }

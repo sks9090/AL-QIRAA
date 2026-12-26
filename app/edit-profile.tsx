@@ -13,8 +13,10 @@ import {
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
-import { Directory, File, Paths } from 'expo-file-system';
 import { openAppSettings } from '../src/firstrun';
+import {
+  cleanupUnsavedPick, deleteUserImage, persistAvatar,
+} from '../src/profilePhoto';
 import { useColors } from '../src/store';
 import { initialsOf } from '../src/profileUtil';
 import { useAuth } from '../src/auth';
@@ -32,30 +34,6 @@ const AVATAR_COLOR_NAMES: Record<string, string> = {
 };
 
 
-/**
- * The image picker hands back a cache URI that the OS may purge at
- * any time — storing it directly meant the profile photo silently
- * vanished days later. Copy it into the app's document directory.
- */
-async function persistAvatar(uri: string): Promise<string> {
-  try {
-    const dir = new Directory(Paths.document, 'alqiraa');
-    if (!dir.exists) dir.create({ intermediates: true });
-    const ext = /\.(png|heic|heif|webp)$/i.test(uri) ? uri.slice(uri.lastIndexOf('.')) : '.jpg';
-    const dest = new File(dir, `profile-avatar-${Date.now()}${ext.toLowerCase()}`);
-    await new File(uri).copy(dest);
-    return dest.uri;
-  } catch {
-    return uri; // better a cache photo than none; fallback UI covers loss
-  }
-}
-
-function deletePersistedAvatar(uri: string) {
-  try {
-    if (uri.includes('/alqiraa/profile-avatar-')) new File(uri).delete();
-  } catch { /* already gone */ }
-}
-
 export default function EditProfileScreen() {
   const colors = useColors();
   const auth = useAuth();
@@ -71,6 +49,16 @@ export default function EditProfileScreen() {
   const [brokenAvatarUri, setBrokenAvatarUri] = useState<string | null>(null);
   const savedRef = useRef(false);
   const touched = useRef(false);
+  const avatarUriRef = useRef(avatarUri);
+  avatarUriRef.current = avatarUri;
+  const savedAvatarUriRef = useRef(auth.profile.avatarUri);
+  savedAvatarUriRef.current = auth.profile.avatarUri;
+  // Leaving without saving must not orphan the persisted pick.
+  useEffect(() => () => {
+    if (!savedRef.current) {
+      cleanupUnsavedPick(avatarUriRef.current, savedAvatarUriRef.current, 'avatar');
+    }
+  }, []);
   const bioRef = useRef<React.ElementRef<typeof TextInput>>(null);
   const goalRef = useRef<React.ElementRef<typeof TextInput>>(null);
 
@@ -114,12 +102,17 @@ export default function EditProfileScreen() {
         quality: 0.85,
       });
       if (!result.canceled && result.assets[0]?.uri) {
-        const persisted = await persistAvatar(result.assets[0].uri);
+        // Validated + metadata-stripped copy (src/profilePhoto.ts);
+        // a pick that fails validation keeps the previous picture.
+        const persisted = await persistAvatar(result.assets[0]);
+        if (!persisted) {
+          Alert.alert('Could not open your photos',
+            'Your profile is unchanged. You can keep using your initials avatar, or try again.');
+          return;
+        }
         touched.current = true;
         // Replacing an unsaved pick: don't orphan the previous copy.
-        if (avatarUri && avatarUri !== auth.profile.avatarUri) {
-          deletePersistedAvatar(avatarUri);
-        }
+        cleanupUnsavedPick(avatarUri, auth.profile.avatarUri, 'avatar');
         setBrokenAvatarUri(null);
         setAvatarUri(persisted);
         haptic('success');
@@ -138,7 +131,7 @@ export default function EditProfileScreen() {
     const previousUri = auth.profile.avatarUri;
     auth.setProfileName(name);
     auth.setProfile({ bio: bio.trim(), goal: goal.trim(), avatarColor, avatarUri });
-    if (previousUri && previousUri !== avatarUri) deletePersistedAvatar(previousUri);
+    if (previousUri && previousUri !== avatarUri) deleteUserImage(previousUri, 'avatar');
     haptic('success');
     if (router.canGoBack()) router.back();
     else router.replace('/profile');

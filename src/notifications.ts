@@ -26,7 +26,10 @@ import { translate } from './i18n';
 import { Platform } from 'react-native';
 import { IS_REAL_BUILD } from './buildEnv';
 import * as Notifications from 'expo-notifications';
+import { Directory, Paths } from 'expo-file-system';
+import { Image } from 'expo-image';
 import { syncPrayerWidget, type PrayerTimelineEntry } from '../widgets/syncPrayerWidget';
+import { EMPTY_PRAYER_WIDGET_PROPS } from '../widgets/types';
 import { fetchPrayerMonthByCity } from './api';
 import {
   computePrayerDay, isValidCoords, ObligatoryPrayer, PrayerCalcOptions,
@@ -79,7 +82,7 @@ function liveActivityEnabled(settings: Settings): boolean {
 const ID_PREFIX = 'alqiraa-prayer-';
 const REMINDER_ID_PREFIX = 'alqiraa-reminder-';
 const DAYS_AHEAD = 30;
-const MAX_SCHEDULED = 60; // iOS pending-notification limit is 64.
+const MAX_SCHEDULED = Platform.OS === 'ios' ? 60 : 600; // iOS pending limit is 64; Android has no such cap.
 
 export type SchedulePlace = {
   city: string; country: string;
@@ -198,6 +201,89 @@ export function cancelPrayerNotifications(): Promise<void> {
   return enqueue(cancelPrayerNotificationsNow);
 }
 
+/**
+ * Device-artifact wipe shared by Clear-all-data (More) and Delete
+ * account (Profile), run after the store/profile storage wipe.
+ * Cancels every scheduled prayer + user-reminder notification (their
+ * bodies embed reminder titles/notes), deletes the exported library
+ * backup left in cache after sharing, orphaned recitation-practice
+ * recordings (expo-audio cache dirs), the persisted profile photo and
+ * playlist covers, and clears the expo-image disk/memory caches that
+ * hold copies of those photos. Also re-removes the Ask history /
+ * recent-search keys in case the main storage wipe failed silently.
+ *
+ * Returns false if anything could not be removed or verified gone,
+ * so callers can surface a failure instead of reporting false success
+ * (the underlying clearAll/deleteAllDownloads swallow their errors).
+ */
+export async function wipeDeviceArtifacts(): Promise<boolean> {
+  let ok = true;
+  const attempt = async (fn: () => Promise<unknown> | unknown): Promise<void> => {
+    try { await fn(); } catch { ok = false; }
+  };
+  await attempt(() => cancelPrayerNotifications());
+  // Already-delivered alerts sit in the tray / Notification Center
+  // with reminder titles/notes (and prayer times) in them; cancelling
+  // the schedule does not remove those. Web has no tray to dismiss.
+  if (Platform.OS !== 'web') {
+    await attempt(() => Notifications.dismissAllNotificationsAsync());
+  }
+  // The widget timeline / Live Activity retain the city + prayer
+  // times independently of notifications: push the empty props (the
+  // widget's not-synced state) and end any Live Activity. A single
+  // empty entry is used because syncPrayerWidget no-ops on [].
+  await attempt(() => syncPrayerWidget(
+    [{ startsAt: new Date(), props: EMPTY_PRAYER_WIDGET_PROPS }],
+    { liveActivity: false },
+  ));
+  await attempt(async () => {
+    const left = await Notifications.getAllScheduledNotificationsAsync();
+    if (left.some(n => n.identifier.startsWith(ID_PREFIX)
+      || n.identifier.startsWith(REMINDER_ID_PREFIX))) ok = false;
+  });
+  const deleteDir = (dir: Directory): void => {
+    if (dir.exists) dir.delete();
+    if (dir.exists) ok = false;
+  };
+  // Exported notes/highlights backup written for sharing; practice
+  // recordings (iOS: cache/ExpoAudio, Android: cache/Audio).
+  await attempt(() => deleteDir(new Directory(Paths.cache, 'alqiraa-export')));
+  await attempt(() => deleteDir(new Directory(Paths.cache, 'ExpoAudio')));
+  await attempt(() => deleteDir(new Directory(Paths.cache, 'Audio')));
+  await attempt(() => {
+    const dir = new Directory(Paths.document, 'alqiraa');
+    if (!dir.exists) return;
+    const personal = (name: string): boolean =>
+      name.startsWith('profile-avatar-') || name.startsWith('playlist-cover-');
+    for (const entry of dir.list()) {
+      if (personal(entry.name)) entry.delete();
+    }
+    if (dir.exists && dir.list().some(e => personal(e.name))) ok = false;
+    // Everything else under document/alqiraa is user data too
+    // (offline downloads, search index): clearAll's deleteAllDownloads
+    // swallows its errors in the store, so anything still here means
+    // the wipe did not land and success must not be reported.
+    if (dir.exists && dir.list().length > 0) ok = false;
+  });
+  await attempt(async () => { if (!await Image.clearDiskCache()) ok = false; });
+  await attempt(async () => { if (!await Image.clearMemoryCache()) ok = false; });
+  await attempt(() => AsyncStorage.multiRemove([
+    'alqiraa:askHistory:v1', 'alqiraa:recentSearches',
+  ]));
+  // Verify the main storage wipe really landed: representative keys
+  // must be gone, or the user is told data was cleared when it was not.
+  await attempt(async () => {
+    for (const key of [
+      'alqiraa:settings', 'alqiraa:bookmarks', 'alqiraa:playlists',
+      'alqiraa:reminders:v1', 'alqiraa:askHistory:v1',
+      'alqiraa:recentSearches', 'alqiraa:profileName', 'alqiraa:profile',
+    ]) {
+      if (await AsyncStorage.getItem(key) != null) ok = false;
+    }
+  });
+  return ok;
+}
+
 type Planned = {
   at: Date; title: string; body: string; silent: boolean; reminder: boolean;
   prayer: ObligatoryPrayer; sound: PrayerSoundMode; voice?: AdhanVoice;
@@ -222,8 +308,10 @@ async function planNotifications(
   // Corrupt stored coords must degrade to the city path, not throw
   // inside computePrayerDay and kill the whole schedule.
   const coords = isValidCoords(place.coords) ? place.coords : null;
-  const cityLabel = (place.city ?? '').trim();
-  const inCity = cityLabel ? ` in ${cityLabel}` : '';
+  // Notification bodies deliberately omit the city: anyone seeing the
+  // lock screen / notification shade / paired watch would otherwise
+  // learn the user's city alongside their prayer schedule. The city
+  // stays visible in-app (and in the widget the user opted into).
   const pre = PRE_REMINDER_OPTIONS.includes(
     settings.preReminderMinutes as (typeof PRE_REMINDER_OPTIONS)[number])
     ? settings.preReminderMinutes : 0;
@@ -294,7 +382,7 @@ async function planNotifications(
         planned.push({
           at,
           title: translate(settings.uiLanguage, `${name} prayer`),
-          body: translate(settings.uiLanguage, `It is time for ${name}${inCity} (${formatInPlace(at, settings, place)}).`),
+          body: translate(settings.uiLanguage, `It is time for ${name} (${formatInPlace(at, settings, place)}).`),
           silent: mode === 'silent',
           reminder: false,
           prayer: name,
@@ -307,7 +395,7 @@ async function planNotifications(
           planned.push({
             at: remindAt,
             title: translate(settings.uiLanguage, `${name} in ${pre} minutes`),
-            body: translate(settings.uiLanguage, `${name} is at ${formatInPlace(at, settings, place)}${inCity}.`),
+            body: translate(settings.uiLanguage, `${name} is at ${formatInPlace(at, settings, place)}.`),
             silent: mode === 'silent',
             reminder: true,
             prayer: name,
@@ -334,8 +422,8 @@ async function planNotifications(
       body: reminder.note
         || (reminder.kind === 'prayer'
           ? `${reminder.offsetMinutes === 0 ? 'Time for' : reminder.offsetMinutes < 0
-            ? `${-reminder.offsetMinutes} min before` : `${reminder.offsetMinutes} min after`} ${reminder.prayer}${inCity} · ${formatInPlace(at, settings, place)}`
-          : `Reminder${inCity} · ${formatInPlace(at, settings, place)}`),
+            ? `${-reminder.offsetMinutes} min before` : `${reminder.offsetMinutes} min after`} ${reminder.prayer} · ${formatInPlace(at, settings, place)}`
+          : `Reminder · ${formatInPlace(at, settings, place)}`),
       silent: false, reminder: true, prayer: 'Fajr', sound: 'default',
       userReminderId: reminder.id,
     });
@@ -441,17 +529,17 @@ async function schedulePrayerNotificationsNow(
           adhan: !p.silent && !p.reminder && p.sound === 'adhan' && !p.userReminderId,
           voice: p.voice?.id ?? null, userReminderId: p.userReminderId ?? null,
         },
+        interruptionLevel: p.silent ? 'passive' : p.reminder ? 'active' : 'timeSensitive',
+      },
+      // Android reads the channel from the TRIGGER, not content —
+      // putting it in content silently sent every alert (incl.
+      // silent prayers) to the default loud channel.
+      trigger: {
+        type: Notifications.SchedulableTriggerInputTypes.DATE, date: p.at,
         ...(Platform.OS === 'android'
-          ? {
-              channelId: p.silent
-                ? 'prayer-silent'
-                : p.reminder
-                  ? 'prayer-reminder'
-                  : useAdhan && p.voice ? `prayer-adhan-${p.voice.id}` : 'prayer',
-            }
+          ? { channelId: p.silent ? 'prayer-silent' : p.reminder ? 'prayer-reminder' : useAdhan && p.voice ? `prayer-adhan-${p.voice.id}` : 'prayer' }
           : {}),
       },
-      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: p.at },
     }).then(() => { count++; }).catch(() => {});
   }
   return count;

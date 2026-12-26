@@ -1,6 +1,7 @@
-import { Directory, File, Paths } from 'expo-file-system';
+import { Directory, File, FileMode, Paths } from 'expo-file-system';
 import { fetchWithTimeout } from './net';
-import { findReciter, reciterAudioUrl } from './reciters';
+import { findReciter, reciterAudioUrl, reciterBitrate } from './reciters';
+import { BUNDLED_SURAHS } from './surahMeta';
 
 /**
  * Offline downloads: real files under Paths.document/alqiraa, never
@@ -47,6 +48,44 @@ export type DownloadProgress = {
 export const EST_TEXT_ALL_BYTES = 5.5 * 1024 * 1024;
 export const EST_AUDIO_PER_AYAH_BYTES = 0.45 * 1024 * 1024;
 
+/** Bitrate-aware estimate: the constant above assumes 128 kbps, which
+ *  understates 192 kbps reciters by ~50% and overstates 32-64 kbps
+ *  ones. UI estimate sites should use these instead of the constant. */
+export function estAudioPerAyahBytes(reciter: string): number {
+  return EST_AUDIO_PER_AYAH_BYTES * (reciterBitrate(reciter) / 128);
+}
+export function estAudioBytes(reciter: string, ayahs: number): number {
+  return estAudioPerAyahBytes(reciter) * Math.max(0, ayahs);
+}
+
+/* Hard bounds. A misbehaving/compromised CDN must not fill the disk:
+ * the longest single ayah at 192 kbps is a few MB, the longest
+ * whole-surah file (Al-Baqarah, 128 kbps) is ~100-170 MB. Caps are
+ * generous multiples of reality, enforced during the download. */
+const MAX_AYAH_AUDIO_BYTES = 32 * 1024 * 1024;
+const MAX_SURAH_AUDIO_BYTES = 320 * 1024 * 1024;
+const MIN_AYAH_AUDIO_BYTES = 1024;
+const MIN_SURAH_AUDIO_BYTES = 64 * 1024;
+const MAX_SURAH_TEXT_BYTES = 8 * 1024 * 1024;
+/** Never start/continue a job that would leave less than this free. */
+const FREE_SPACE_MARGIN = 32 * 1024 * 1024;
+
+function freeBytesNow(): number | null {
+  try { const f = Paths.availableDiskSpace; return f > 0 ? f : null; } catch { return null; }
+}
+/** Throws when known free space cannot hold `estimate` + margin.
+ *  Unknown free space (web/tests) never blocks a download. */
+function assertFreeSpace(estimate: number): void {
+  const free = freeBytesNow();
+  if (free !== null && free < estimate + FREE_SPACE_MARGIN) {
+    throw new Error('Not enough storage for this download');
+  }
+}
+const expectedAyahs = (surah: number): number =>
+  BUNDLED_SURAHS[surah - 1]?.numberOfAyahs ?? 0;
+const firstGlobalAyah = (surah: number): number =>
+  BUNDLED_SURAHS.slice(0, surah - 1).reduce((a, x) => a + x.numberOfAyahs, 1);
+
 export function formatBytes(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) return '0 KB';
   const units = ['B', 'KB', 'MB', 'GB'];
@@ -77,10 +116,157 @@ function ensureDir(dir: Directory): Directory {
  *  this they wrote the same .part/destination file concurrently and
  *  could leave it truncated. A second caller joins the first job
  *  (its own abort signal therefore does not cancel the shared job). */
-const textJobs = new Map<string, Promise<number>>();
-const audioJobs = new Map<string, Promise<{ files: number; bytes: number; failed: number }>>();
+type Job<T> = { promise: Promise<T>; abort: AbortController; generation: number };
+const textJobs = new Map<string, Job<number>>();
+const audioJobs = new Map<string, Job<{ files: number; bytes: number; failed: number }>>();
+/** Bumped by deleteAllDownloads. Jobs capture it at start and check
+ *  before every write/move, so a job that outlives a clear-all can
+ *  never resurrect wiped files. */
+let wipeGeneration = 0;
+const isStale = (generation: number) => generation !== wipeGeneration;
+/** Set while deleteAllDownloads runs. A job started in that window
+ *  used to capture the post-bump generation, escape the wipe's job
+ *  list, and either be deleted mid-write or resurrect files after
+ *  clear-all; such jobs now queue behind the wipe instead. */
+let wipePromise: Promise<void> | null = null;
+
+/** Register a job with its own AbortController (linked to the first
+ *  caller's signal) so deleteAllDownloads can cancel it even when
+ *  the caller passed no signal. Later callers join the same job. */
+function startJob<T>(
+  jobs: Map<string, Job<T>>, key: string, signal: AbortSignal | undefined,
+  run: (signal: AbortSignal, generation: number) => Promise<T>,
+): Promise<T> {
+  const existing = jobs.get(key);
+  if (existing) return existing.promise;
+  const abort = new AbortController();
+  if (signal) {
+    if (signal.aborted) abort.abort();
+    else signal.addEventListener('abort', () => abort.abort(), { once: true });
+  }
+  const generation = wipeGeneration;
+  const begin = (): Promise<T> => {
+    if (abort.signal.aborted) return Promise.reject(new Error('Download cancelled'));
+    // Queued behind a wipe: capture the generation as it stands
+    // when the job actually starts, not when it was requested.
+    return run(abort.signal, wipePromise ? wipeGeneration : generation);
+  };
+  const job: Job<T> = {
+    abort, generation,
+    promise: (wipePromise
+      ? wipePromise.catch(() => undefined).then(begin)
+      : begin())
+      .finally(() => { if (jobs.get(key) === job) jobs.delete(key); }),
+  };
+  jobs.set(key, job);
+  return job.promise;
+}
 
 const audioCdnUrl = reciterAudioUrl;
+
+/* ------------------------------------------------------------------ */
+/* MP3 validation                                                      */
+/*                                                                     */
+/* File.downloadFileAsync exposes no response headers, so content-   */
+/* type cannot be checked; magic bytes are the check. A 200 HTML     */
+/* error/challenge page or truncated body must never be stored (or   */
+/* kept) as recitation audio.                                        */
+/* ------------------------------------------------------------------ */
+
+/** MPEG audio frame header at `o`, or null. Rejects reserved
+ *  version/layer, free/bad bitrate and reserved sample rate. */
+function mp3FrameAt(b: Uint8Array, o: number): boolean {
+  if (o + 4 > b.length) return false;
+  const h = (b[o] << 24) | (b[o + 1] << 16) | (b[o + 2] << 8) | b[o + 3];
+  if ((h >>> 21) !== 0x7ff) return false; // frame sync
+  const version = (h >>> 19) & 3; const layer = (h >>> 17) & 3;
+  const bitrate = (h >>> 12) & 15; const rate = (h >>> 10) & 3;
+  return version !== 1 && layer !== 0 && bitrate !== 0 && bitrate !== 15 && rate !== 3;
+}
+
+/** Byte length of the Layer III frame at `o`, or null when the
+ *  header is not Layer III (all recitation sources are; other
+ *  layers keep the single-header check). Lets validation require
+ *  a second valid frame exactly one frame later, so a coincidental
+ *  frame-sync inside an HTML error page cannot pass as audio. */
+function mp3FrameLen(b: Uint8Array, o: number): number | null {
+  if (o + 4 > b.length || !mp3FrameAt(b, o)) return null;
+  const h = (b[o] << 24) | (b[o + 1] << 16) | (b[o + 2] << 8) | b[o + 3];
+  const version = (h >>> 19) & 3; const layer = (h >>> 17) & 3;
+  if (layer !== 1) return null; // not Layer III
+  const bitrateIdx = (h >>> 12) & 15; const rateIdx = (h >>> 10) & 3;
+  const padding = (h >>> 9) & 1;
+  const bitrate = (version === 3
+    ? [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320]
+    : [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160])[bitrateIdx];
+  const rate = (version === 3 ? [44100, 48000, 32000]
+    : version === 2 ? [22050, 24000, 16000] : [11025, 12000, 8000])[rateIdx];
+  if (!bitrate || !rate) return null;
+  return Math.floor(((version === 3 ? 144 : 72) * bitrate * 1000) / rate) + padding;
+}
+
+/** 'ok' = plausible MP3, 'bad' = positively not (evict/reject),
+ *  'unknown' = header unreadable on this platform (do not evict). */
+type Mp3Verdict = 'ok' | 'bad' | 'unknown';
+const validatedAudio = new Map<string, number>(); // uri -> size
+function mp3Verdict(f: File, maxBytes: number, minBytes: number): Mp3Verdict {
+  try {
+    if (!f.exists || f.size < minBytes || f.size > maxBytes) return 'bad';
+    if (validatedAudio.get(f.uri) === f.size) return 'ok';
+    const handle = f.open(FileMode.ReadOnly);
+    try {
+      const head = handle.readBytesSync(8192);
+      let frameAt = -1;
+      if (head.length >= 10 && head[0] === 0x49 && head[1] === 0x44 && head[2] === 0x33) {
+        // ID3v2: 10-byte header + synchsafe tag size (+10 footer).
+        const tagSize = ((head[6] & 0x7f) << 21) | ((head[7] & 0x7f) << 14)
+          | ((head[8] & 0x7f) << 7) | (head[9] & 0x7f);
+        frameAt = 10 + tagSize + ((head[5] & 0x10) ? 10 : 0);
+      } else {
+        // Bare frames, possibly after a little padding/junk.
+        for (let o = 0; o + 4 <= head.length && frameAt < 0; o++) {
+          if (mp3FrameAt(head, o)) frameAt = o;
+        }
+      }
+      let ok = false;
+      if (frameAt >= 0 && frameAt + 4 <= f.size) {
+        handle.offset = frameAt;
+        const first = handle.readBytesSync(4);
+        ok = mp3FrameAt(first, 0);
+        const len = ok ? mp3FrameLen(first, 0) : null;
+        if (len !== null) {
+          // Require the next frame header exactly one frame later;
+          // a first frame running past EOF is a truncated file.
+          if (frameAt + len + 4 > f.size) ok = false;
+          else {
+            handle.offset = frameAt + len;
+            ok = mp3FrameAt(handle.readBytesSync(4), 0);
+          }
+        }
+      }
+      if (ok) {
+        if (validatedAudio.size > 7000) validatedAudio.clear();
+        validatedAudio.set(f.uri, f.size);
+      }
+      return ok ? 'ok' : 'bad';
+    } finally { try { handle.close(); } catch { /* noop */ } }
+  } catch { return 'unknown'; }
+}
+const audioCaps = (wholeSurah: boolean) => wholeSurah
+  ? { max: MAX_SURAH_AUDIO_BYTES, min: MIN_SURAH_AUDIO_BYTES }
+  : { max: MAX_AYAH_AUDIO_BYTES, min: MIN_AYAH_AUDIO_BYTES };
+
+/** Delete one cached ayah file (e.g. after a playback failure) so
+ *  the next play streams and a re-download refetches it. Playback
+ *  screens should call this on local-file load error; localAudioUri
+ *  already auto-evicts files that fail header validation. */
+export function evictLocalAudio(reciter: string, surah: number, globalAyah: number): void {
+  try {
+    const f = new File(audioSurahDir(reciter, surah), `${globalAyah}.mp3`);
+    validatedAudio.delete(f.uri);
+    if (f.exists) f.delete();
+  } catch { /* already gone */ }
+}
 
 /* ------------------------------------------------------------------ */
 /* Text                                                                */
@@ -97,29 +283,39 @@ export async function readLocalSurah(
 ): Promise<{ meta: SurahMeta; ayahs: Ayah[] } | null> {
   try {
     const f = textFile(translation, surah);
-    if (!f.exists || f.size === 0) return null;
+    if (!f.exists || f.size === 0 || f.size > MAX_SURAH_TEXT_BYTES) return null;
     const parsed = JSON.parse(await f.text()) as SurahText;
     // Validate the whole shape, not just presence: a file whose
     // ayahs lack arabic/number fields used to crash the reader
     // (stripBismillah / page grouping) instead of falling back to
     // the network. Completeness too — never present a partial surah.
     const m = parsed?.meta;
-    if (!m || m.number !== surah || !Number.isInteger(m.numberOfAyahs)
-      || typeof m.name !== 'string' || typeof m.englishName !== 'string'
+    if (!m || m.number !== surah || m.numberOfAyahs !== expectedAyahs(surah)
+      || typeof m.name !== 'string' || !m.name
+      || typeof m.englishName !== 'string' || !m.englishName
+      || typeof m.englishNameTranslation !== 'string'
+      || typeof m.revelationType !== 'string'
       || !Array.isArray(parsed.ayahs) || parsed.ayahs.length !== m.numberOfAyahs) return null;
+    const first = firstGlobalAyah(surah);
     for (let i = 0; i < parsed.ayahs.length; i++) {
       const a = parsed.ayahs[i];
-      if (!a || a.numberInSurah !== i + 1 || !Number.isInteger(a.number)
-        || typeof a.arabic !== 'string' || !a.arabic
-        || typeof a.translation !== 'string' || !Number.isInteger(a.juz)) return null;
+      if (!a || a.numberInSurah !== i + 1 || a.number !== first + i
+        || typeof a.arabic !== 'string' || !a.arabic || a.arabic.length > 50000
+        || typeof a.translation !== 'string' || a.translation.length > 50000
+        || !Number.isInteger(a.juz) || a.juz < 1 || a.juz > 30
+        || (a.page !== undefined && (!Number.isInteger(a.page) || a.page < 1 || a.page > 604))) return null;
     }
     return { meta: parsed.meta, ayahs: parsed.ayahs };
   } catch { return null; }
 }
 
 export function isTextDownloaded(surah: number, translation: string): boolean {
-  try { const f = textFile(translation, surah); return f.exists && f.size > 0; }
-  catch { return false; }
+  // Cheap sync bounds only; full shape validation is readLocalSurah,
+  // which downloadAllText runs before skipping a surah as complete.
+  try {
+    const f = textFile(translation, surah);
+    return f.exists && f.size > 0 && f.size <= MAX_SURAH_TEXT_BYTES;
+  } catch { return false; }
 }
 
 /** Map of surah number -> measured bytes for one translation. */
@@ -139,27 +335,66 @@ export function listTextDownloads(translation: string): Map<number, number> {
       }
       if (entry instanceof File && entry.name.endsWith('.json')) {
         const n = Number(entry.name.slice(0, -5));
-        if (n >= 1 && n <= 114 && entry.size > 0) out.set(n, entry.size);
+        if (n >= 1 && n <= 114 && entry.size > 0 && entry.size <= MAX_SURAH_TEXT_BYTES) out.set(n, entry.size);
       }
     }
   } catch { /* unreadable dir reads as empty; downloads can be redone */ }
   return out;
 }
 
-async function fetchSurahText(surah: number, translation: string, signal?: AbortSignal): Promise<SurahText> {
-  const url = `https://api.alquran.cloud/v1/surah/${surah}/editions/quran-uthmani,${translation}`;
+/** JSON with a hard body cap: Content-Length precheck plus a cap on
+ *  the text actually read, so a huge/slow body cannot stream into
+ *  memory unbounded via res.json(). */
+async function fetchJsonCapped(url: string, signal: AbortSignal | undefined, maxBytes: number): Promise<any> {
   const res = await fetchWithTimeout(url, { timeoutMs: 30000, signal });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const j = await res.json();
+  const declared = Number(res.headers.get('content-length'));
+  if (Number.isFinite(declared) && declared > maxBytes) throw new Error('Response too large');
+  // fetchWithTimeout's timer covers headers only; race the body
+  // read against its own deadline + the caller's abort so a
+  // slow-drip body cannot hang the job indefinitely.
+  const text = await Promise.race([
+    res.text(),
+    new Promise<never>((_, reject) => {
+      const timer = setTimeout(() => reject(new Error('Response timed out')), 30000);
+      signal?.addEventListener('abort', () => {
+        clearTimeout(timer); reject(new Error('Download cancelled'));
+      }, { once: true });
+    }),
+  ]);
+  if (text.length > maxBytes) throw new Error('Response too large');
+  return JSON.parse(text);
+}
+
+async function fetchSurahText(surah: number, translation: string, signal?: AbortSignal): Promise<SurahText> {
+  const url = `https://api.alquran.cloud/v1/surah/${surah}/editions/quran-uthmani,${translation}`;
+  const j = await fetchJsonCapped(url, signal, MAX_SURAH_TEXT_BYTES);
   const [ar, en] = j.data ?? [];
   if (!ar?.ayahs?.length) throw new Error('Empty surah response');
   // A response missing the translation edition (or with a different
   // ayah count) must not be saved as a "complete" offline surah with
   // blank translations forever — fail so the job reports it.
-  if (!en?.ayahs || en.ayahs.length !== ar.ayahs.length
-    || ar.number !== surah || ar.ayahs.length !== ar.numberOfAyahs
+  const first = firstGlobalAyah(surah);
+  const metaOk = typeof ar.name === 'string' && !!ar.name
+    && typeof ar.englishName === 'string' && !!ar.englishName
+    && typeof ar.englishNameTranslation === 'string'
+    && typeof ar.revelationType === 'string';
+  // Translation must be real strings aligned ayah-for-ayah; a
+  // wholesale-blank edition must not be saved as complete. (A rare
+  // legitimately empty ayah is tolerated: >=90% must be non-empty.)
+  const enOk = Array.isArray(en?.ayahs) && en.number === surah
+    && en.ayahs.length === ar.ayahs.length
+    && en.ayahs.every((a: any, i: number) => a?.numberInSurah === i + 1
+      && a?.number === first + i && typeof a?.text === 'string' && a.text.length <= 50000)
+    && en.ayahs.filter((a: any) => a.text).length >= Math.ceil(en.ayahs.length * 0.9);
+  if (!enOk || !metaOk
+    || ar.number !== surah || ar.numberOfAyahs !== expectedAyahs(surah)
+    || ar.ayahs.length !== ar.numberOfAyahs
     || ar.ayahs.some((a: any, i: number) =>
-      a?.numberInSurah !== i + 1 || typeof a?.text !== 'string' || !a.text)) {
+      a?.numberInSurah !== i + 1 || a?.number !== first + i
+      || typeof a?.text !== 'string' || !a.text || a.text.length > 50000
+      || !Number.isInteger(a?.juz) || a.juz < 1 || a.juz > 30
+      || (a?.page !== undefined && (!Number.isInteger(a.page) || a.page < 1 || a.page > 604)))) {
     throw new Error('Incomplete surah response');
   }
   return {
@@ -170,7 +405,7 @@ async function fetchSurahText(surah: number, translation: string, signal?: Abort
     },
     ayahs: ar.ayahs.map((a: any, i: number) => ({
       number: a.number, numberInSurah: a.numberInSurah, arabic: a.text,
-      translation: en?.ayahs?.[i]?.text ?? '', juz: a.juz,
+      translation: en.ayahs[i].text, juz: a.juz,
       page: typeof a.page === 'number' ? a.page : undefined,
     })),
     downloadedAt: Date.now(),
@@ -181,19 +416,17 @@ async function fetchSurahText(surah: number, translation: string, signal?: Abort
 export function downloadSurahText(
   surah: number, translation: string, signal?: AbortSignal,
 ): Promise<number> {
-  const key = `${translation}:${surah}`;
-  const existing = textJobs.get(key);
-  if (existing) return existing;
-  const job = downloadSurahTextInner(surah, translation, signal)
-    .finally(() => { if (textJobs.get(key) === job) textJobs.delete(key); });
-  textJobs.set(key, job);
-  return job;
+  if (!(surah >= 1 && surah <= 114)) return Promise.reject(new Error('Invalid surah'));
+  return startJob(textJobs, `${translation}:${surah}`, signal,
+    (sig, gen) => downloadSurahTextInner(surah, translation, sig, gen));
 }
 
 async function downloadSurahTextInner(
-  surah: number, translation: string, signal?: AbortSignal,
+  surah: number, translation: string, signal?: AbortSignal, generation = wipeGeneration,
 ): Promise<number> {
+  assertFreeSpace(MAX_SURAH_TEXT_BYTES);
   const data = await fetchSurahText(surah, translation, signal);
+  if (signal?.aborted || isStale(generation)) throw new Error('Download cancelled');
   ensureDir(textDir(translation));
   const f = textFile(translation, surah);
   // Write via a temp file then move, so a kill mid-write never leaves
@@ -202,8 +435,16 @@ async function downloadSurahTextInner(
   if (tmp.exists) tmp.delete();
   tmp.create();
   await tmp.write(JSON.stringify(data));
+  if (signal?.aborted || isStale(generation)) {
+    try { tmp.delete(); } catch { /* ignore */ }
+    throw new Error('Download cancelled');
+  }
   if (f.exists) f.delete();
   await tmp.move(f);
+  if (isStale(generation)) { // wiped mid-move: do not resurrect
+    try { f.delete(); } catch { /* ignore */ }
+    throw new Error('Download cancelled');
+  }
   return f.size;
 }
 
@@ -215,8 +456,17 @@ export async function downloadAllText(
   signal?: AbortSignal,
   surahNames?: Record<number, string>,
 ): Promise<{ downloaded: number; failed: number[]; bytes: number }> {
-  const have = listTextDownloads(translation);
+  const generation = wipeGeneration;
+  // A file that fails full validation is missing, not complete:
+  // verify before skipping so malformed downloads self-heal.
+  const listed = listTextDownloads(translation);
+  const have = new Map<number, number>();
+  for (const [n, size] of listed) {
+    if (signal?.aborted || isStale(generation)) break;
+    if (await readLocalSurah(n, translation)) have.set(n, size);
+  }
   const todo = Array.from({ length: 114 }, (_, i) => i + 1).filter(n => !have.has(n));
+  if (todo.length) assertFreeSpace(EST_TEXT_ALL_BYTES * (todo.length / 114));
   let done = 114 - todo.length;
   let bytes = [...have.values()].reduce((a, b) => a + b, 0);
   const failed: number[] = [];
@@ -225,7 +475,7 @@ export async function downloadAllText(
   let cursor = 0;
   const worker = async () => {
     while (cursor < todo.length) {
-      if (signal?.aborted) return;
+      if (signal?.aborted || isStale(generation)) return;
       const n = todo[cursor++];
       onProgress?.({ done, total: 114, bytes, current: surahNames?.[n] ?? `Surah ${n}` });
       try {
@@ -264,7 +514,16 @@ export function deleteAllText(translation: string): void {
 export function localAudioUri(reciter: string, surah: number, globalAyah: number): string | null {
   try {
     const f = new File(audioSurahDir(reciter, surah), `${globalAyah}.mp3`);
-    return f.exists && f.size > 0 ? f.uri : null;
+    if (!f.exists || f.size === 0) return null;
+    const caps = audioCaps(!!findReciter(reciter)?.surahAudio);
+    if (mp3Verdict(f, caps.max, caps.min) === 'bad') {
+      // Corrupt/poisoned cache: evict so playback falls back to the
+      // remote stream now and a re-download refetches it, instead
+      // of failing on the same bad file forever.
+      evictLocalAudio(reciter, surah, globalAyah);
+      return null;
+    }
+    return f.uri;
   } catch { return null; }
 }
 
@@ -281,8 +540,16 @@ export function listAudioDownloads(reciter: string): Map<number, AudioSurahState
       const surah = Number(entry.name);
       if (!(surah >= 1 && surah <= 114)) continue;
       let files = 0; let bytes = 0;
+      const caps = audioCaps(!!findReciter(reciter)?.surahAudio);
       for (const f of entry.list()) {
-        if (f instanceof File && f.name.endsWith('.mp3') && f.size > 0) { files++; bytes += f.size; }
+        if (f instanceof File && f.name.endsWith('.mp3') && f.size > 0) {
+          // Invalid files are not "downloaded": evict so resume
+          // refetches instead of counting a poisoned file complete.
+          if (mp3Verdict(f, caps.max, caps.min) === 'bad') {
+            validatedAudio.delete(f.uri);
+            try { f.delete(); } catch { /* ignore */ }
+          } else { files++; bytes += f.size; }
+        }
         else if (f instanceof File && f.name.endsWith('.mp3.part')
           && !audioJobs.has(`${reciter}:${surah}`)) {
           try { f.delete(); } catch { /* orphaned partial; ignore */ }
@@ -301,14 +568,21 @@ async function globalAyahNumbers(
 ): Promise<number[]> {
   const local = await readLocalSurah(surah, translation);
   if (local) return local.ayahs.map(a => a.number);
-  const res = await fetchWithTimeout(`https://api.alquran.cloud/v1/surah/${surah}/quran-uthmani`, { timeoutMs: 20000, signal });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const j = await res.json();
-  // Never download "undefined.mp3": only real global ayah numbers.
-  const numbers = (j.data?.ayahs ?? [])
-    .map((a: any) => a?.number)
-    .filter((n: any): n is number => Number.isInteger(n) && n >= 1 && n <= 6236);
-  return [...new Set<number>(numbers)];
+  const j = await fetchJsonCapped(
+    `https://api.alquran.cloud/v1/surah/${surah}/quran-uthmani`, signal, MAX_SURAH_TEXT_BYTES);
+  // Completeness: right surah, exact ayah count, sequential
+  // numberInSurah and consecutive global numbers. A partial or
+  // wrong-surah 200 must fail, not download a subset and report
+  // the surah saved.
+  const ayahs = j.data?.ayahs;
+  const first = firstGlobalAyah(surah);
+  if (j.data?.number !== surah || !Array.isArray(ayahs)
+    || ayahs.length !== expectedAyahs(surah)
+    || ayahs.some((a: any, i: number) =>
+      a?.numberInSurah !== i + 1 || a?.number !== first + i)) {
+    throw new Error('Incomplete ayah list response');
+  }
+  return ayahs.map((a: any) => a.number as number);
 }
 
 /** Download every ayah MP3 of one surah for one reciter. Existing
@@ -321,13 +595,9 @@ export function downloadSurahAudio(
   onProgress?: (p: DownloadProgress) => void,
   signal?: AbortSignal,
 ): Promise<{ files: number; bytes: number; failed: number }> {
-  const key = `${reciter}:${surah}`;
-  const existing = audioJobs.get(key);
-  if (existing) return existing;
-  const job = downloadSurahAudioInner(surah, reciter, translation, onProgress, signal)
-    .finally(() => { if (audioJobs.get(key) === job) audioJobs.delete(key); });
-  audioJobs.set(key, job);
-  return job;
+  if (!(surah >= 1 && surah <= 114)) return Promise.reject(new Error('Invalid surah'));
+  return startJob(audioJobs, `${reciter}:${surah}`, signal,
+    (sig, gen) => downloadSurahAudioInner(surah, reciter, translation, onProgress, sig, gen));
 }
 
 async function downloadSurahAudioInner(
@@ -336,26 +606,61 @@ async function downloadSurahAudioInner(
   translation: string,
   onProgress?: (p: DownloadProgress) => void,
   signal?: AbortSignal,
+  generation = wipeGeneration,
 ): Promise<{ files: number; bytes: number; failed: number }> {
+  const wholeSurah = !!findReciter(reciter)?.surahAudio;
+  const caps = audioCaps(wholeSurah);
+  assertFreeSpace(0); // refuse outright on a (nearly) full disk
   const allGlobals = await globalAyahNumbers(surah, translation, signal);
-  if (allGlobals.length === 0) throw new Error('Could not list ayahs for this surah');
+  if (allGlobals.length !== expectedAyahs(surah)) {
+    throw new Error('Could not list ayahs for this surah');
+  }
   // Whole-surah voices: one file for the surah, stored under its
   // first ayah — never the same file downloaded per ayah.
-  const globals = findReciter(reciter)?.surahAudio ? [allGlobals[0]] : allGlobals;
+  const globals = wholeSurah ? [allGlobals[0]] : allGlobals;
+  if (signal?.aborted || isStale(generation)) throw new Error('Download cancelled');
+  // Free-space preflight against what is actually missing, using
+  // the bitrate-aware estimate, before downloading any file.
+  const missing = globals.filter(g => {
+    const f = new File(audioSurahDir(reciter, surah), `${g}.mp3`);
+    // A poisoned existing file will be evicted and refetched below,
+    // so it counts toward the space this job actually needs.
+    return !(f.exists && f.size > 0 && mp3Verdict(f, caps.max, caps.min) !== 'bad');
+  }).length;
+  assertFreeSpace(wholeSurah && missing
+    ? estAudioBytes(reciter, allGlobals.length)
+    : estAudioPerAyahBytes(reciter) * missing);
   ensureDir(audioSurahDir(reciter, surah));
-  let done = 0; let bytes = 0; let failed = 0;
+  // Job-level byte budget: per-file caps alone still let a CDN that
+  // serves max-size junk for every ayah consume far more than the
+  // estimate the user consented to.
+  const jobBudget = Math.max(estAudioBytes(reciter, allGlobals.length) * 3,
+    estAudioBytes(reciter, allGlobals.length) + 64 * 1024 * 1024);
+  let done = 0; let bytes = 0; let failed = 0; let downloadedBytes = 0;
   for (const g of globals) {
-    if (signal?.aborted) break;
+    if (signal?.aborted || isStale(generation)) break;
     const dest = new File(audioSurahDir(reciter, surah), `${g}.mp3`);
     if (dest.exists && dest.size > 0) {
-      done++; bytes += dest.size;
+      if (mp3Verdict(dest, caps.max, caps.min) !== 'bad') {
+        done++; bytes += dest.size;
+        onProgress?.({ done, total: globals.length, bytes });
+        continue;
+      }
+      evictLocalAudio(reciter, surah, g); // poisoned: refetch below
+    }
+    // Stop the whole job rather than grinding through every ayah
+    // when the disk is (nearly) full or the budget is blown.
+    const free = freeBytesNow();
+    if ((free !== null && free < FREE_SPACE_MARGIN) || downloadedBytes > jobBudget) {
+      failed += globals.length - done;
+      done = globals.length;
       onProgress?.({ done, total: globals.length, bytes });
-      continue;
+      break;
     }
     try {
       const before = bytes;
       // Stall watchdog: a dead connection must not hang the job (and
-      // its spinner) forever. No progress for 25s → abort this file,
+      // its spinner) forever. No progress for 25s -> abort this file,
       // count it failed, move on; re-running resumes what's missing.
       const stall = new AbortController();
       const onCallerAbort = () => stall.abort();
@@ -365,6 +670,7 @@ async function downloadSurahAudioInner(
       }
       let lastProgressAt = Date.now();
       let lastBytes = -1;
+      let expectedTotal = -1;
       const watchdog = setInterval(() => {
         if (Date.now() - lastProgressAt > 25000) stall.abort();
       }, 5000);
@@ -378,11 +684,16 @@ async function downloadSurahAudioInner(
         await File.downloadFileAsync(audioCdnUrl(reciter, g), part, {
           idempotent: true,
           signal: stall.signal,
-          onProgress: ({ bytesWritten }) => {
+          onProgress: ({ bytesWritten, totalBytes }) => {
             if (bytesWritten !== lastBytes) {
               lastBytes = bytesWritten;
               lastProgressAt = Date.now();
             }
+            if (totalBytes > 0) expectedTotal = totalBytes;
+            // Per-file size cap, enforced while streaming: abort as
+            // soon as the declared or actual size exceeds it.
+            if (bytesWritten > caps.max || totalBytes > caps.max
+              || downloadedBytes + bytesWritten > jobBudget) stall.abort();
             onProgress?.({ done, total: globals.length, bytes: before + bytesWritten });
           },
         });
@@ -390,17 +701,37 @@ async function downloadSurahAudioInner(
         clearInterval(watchdog);
         signal?.removeEventListener('abort', onCallerAbort);
       }
-      if (!part.exists || part.size === 0) throw new Error('Empty audio file');
+      if (signal?.aborted || isStale(generation)) throw new Error('Download cancelled');
+      // Validate before trusting: size bounds, completeness against
+      // Content-Length when known, and MP3 magic bytes.
+      if (!part.exists || part.size < caps.min || part.size > caps.max
+        || (expectedTotal > 0 && part.size !== expectedTotal)
+        || mp3Verdict(part, caps.max, caps.min) === 'bad') {
+        throw new Error('Invalid audio file');
+      }
       if (dest.exists) dest.delete();
       await part.move(dest);
+      if (isStale(generation)) { // wiped mid-move: do not resurrect
+        evictLocalAudio(reciter, surah, g);
+        throw new Error('Download cancelled');
+      }
+      validatedAudio.set(dest.uri, dest.size);
       bytes += dest.size;
-    } catch {
+      downloadedBytes += dest.size;
+    } catch (e) {
       try {
         const part = new File(audioSurahDir(reciter, surah), `${g}.mp3.part`);
         if (part.exists) part.delete();
       } catch { /* ignore */ }
-      if (signal?.aborted) break;
+      if (signal?.aborted || isStale(generation)) break;
       failed++;
+      // Disk-full: remaining ayahs will fail the same way; stop now
+      // instead of hammering a full disk surah after surah.
+      const msg = e instanceof Error ? e.message : '';
+      if (/no space|enospc|disk full/i.test(msg)) {
+        failed += globals.length - done - 1;
+        done = globals.length - 1;
+      }
     }
     done++;
     onProgress?.({ done, total: globals.length, bytes });
@@ -413,8 +744,54 @@ export function deleteSurahAudio(surah: number, reciter: string): void {
   try { const d = audioSurahDir(reciter, surah); if (d.exists) d.delete(); } catch { /* already gone */ }
 }
 
-export async function deleteAllDownloads(): Promise<void> {
-  try { const d = root(); if (d.exists) d.delete(); } catch {}
+export function deleteAllDownloads(): Promise<void> {
+  if (wipePromise) {
+    // A repeat clear-all also cancels jobs queued behind the wipe.
+    [...textJobs.values(), ...audioJobs.values()]
+      .forEach(j => { try { j.abort.abort(); } catch { /* noop */ } });
+    return wipePromise;
+  }
+  wipePromise = deleteAllDownloadsInner()
+    .finally(() => { wipePromise = null; });
+  return wipePromise;
+}
+
+async function deleteAllDownloadsInner(): Promise<void> {
+  // Cancel in-flight jobs first and bump the generation so any job
+  // that outlives the wait checks stale before writing and cannot
+  // resurrect wiped files after clear-all / account deletion.
+  wipeGeneration++;
+  const jobs = [...textJobs.values(), ...audioJobs.values()];
+  jobs.forEach(j => { try { j.abort.abort(); } catch { /* noop */ } });
+  if (jobs.length) {
+    await Promise.race([
+      Promise.allSettled(jobs.map(j => j.promise)),
+      new Promise(r => setTimeout(r, 10000)),
+    ]);
+  }
+  validatedAudio.clear();
+  let firstError: unknown = null;
+  try { const d = root(); if (d.exists) d.delete(); } catch (e) { firstError = e; }
+  // The library-export share file lives in cache, outside the
+  // downloads root; it holds full notes/highlights JSON and must
+  // not survive a wipe either.
+  try {
+    const exp = new Directory(Paths.cache, 'alqiraa-export');
+    if (exp.exists) exp.delete();
+  } catch (e) { firstError ??= e; }
+  if (firstError) throw firstError;
+}
+
+/** True on a metered/expensive connection (cellular, hotspot).
+ *  The downloads UI should confirm before starting large pack /
+ *  all-audio jobs when this is true; per-surah jobs the user
+ *  explicitly tapped are not blocked here. */
+export async function isExpensiveConnection(): Promise<boolean> {
+  try {
+    const NetInfo = (await import('@react-native-community/netinfo')).default;
+    const state = await NetInfo.fetch();
+    return state.details?.isConnectionExpensive === true;
+  } catch { return false; }
 }
 export function deleteAllAudio(reciter: string): void {
   if ([...audioJobs.keys()].some(k => k.startsWith(`${reciter}:`))) return;

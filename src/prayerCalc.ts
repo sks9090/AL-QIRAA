@@ -71,7 +71,7 @@ function methodParameters(method: number): CalculationParameters {
     case 13: return CalculationMethod.Turkey();
     case 15: return CalculationMethod.MoonsightingCommittee();
     case 16: return CalculationMethod.Dubai();
-    case 0: return new CalculationParameters('Other', 16, 14);
+    case 0: return new CalculationParameters('Other', 16, 14, 0, 4); // Ithna-Ansari Maghrib angle 4°
     case 8: { const g = new CalculationParameters('Other', 19.5, 0); g.ishaInterval = 90; return g; }
     case 14: return new CalculationParameters('Other', 16, 15);
     case 17: return new CalculationParameters('Other', 20, 18);

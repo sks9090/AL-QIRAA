@@ -10,7 +10,7 @@
  *    silently failed).
  *  - `ea:` ids stream from EveryAyah's free per-ayah archive.
  * One entry per person (97 reciters, 102 voices counting styles).
- * 43 voices are per-ayah; 54 are whole-surah files, labelled
+ * 48 voices are per-ayah; 54 are whole-surah files, labelled
  * "Whole surah" and played as one file per surah in the player.
  * Real licence-safe portraits are used wherever one exists
  * (credited in Credits & Licences); nobody is duplicated.
@@ -90,7 +90,7 @@ export const RECITERS: Reciter[] = [
   { id: 'ar.muhammadalmehysni', label: 'Muhammad al-Mehysni', arabic: 'محمد المحيسني', bitrate: 128, style: 'Whole surah', surahAudio: true },
   { id: 'ar.muhammadalsubayyil', label: 'Muhammad as-Subayyil', arabic: 'محمد السبيل', bitrate: 128, style: 'Whole surah', surahAudio: true },
   { id: 'ar.omaralkazabri', label: 'Omar al-Kazabri', arabic: 'عمر القزابري', bitrate: 128, style: 'Whole surah', surahAudio: true },
-  { id: 'ar.yahyahawwa', label: 'Yahya Hawwa', arabic: 'يحيى حوى', bitrate: 128, style: 'Whole surah', surahAudio: true },
+  { id: 'ar.yahyahawwa', label: 'Yahya Hawwa', arabic: 'يحيى حوى', bitrate: 128, style: 'Whole surah', surahAudio: true, photo: `${WM}/0/02/%D9%8A%D8%AD%D9%8A%D9%89_%D8%AD%D9%88%D9%89_%D8%A3%D8%AD%D9%85%D8%AF_%D8%B0%D9%88_%D8%A7%D9%84%D8%BA%D9%86%D9%89.jpg`, photoFocus: '25%' },
   { id: 'ar.laayounelkouchi', label: 'Laayoun el-Kouchi', arabic: 'العيون الكوشي', bitrate: 128, style: 'Whole surah', surahAudio: true, photo: `${WM}/5/5e/%D8%B5%D9%88%D8%B1%D8%A9_%D9%84%D9%84%D9%82%D8%A7%D8%B1%D8%A6_%D8%A7%D9%84%D8%B4%D9%8A%D8%AE_%D8%A7%D9%84%D8%B9%D9%8A%D9%88%D9%86_%D8%A7%D9%84%D9%83%D9%88%D8%B4%D9%8A.jpeg` },
   { id: 'ar.abdulwadoodhaneef', label: 'Abdul Wadood Haneef', arabic: 'عبد الودود حنيف', bitrate: 128, style: 'Whole surah', surahAudio: true },
   { id: 'ar.abdurrasheedsufiabialhaarithanalkasaaee', label: 'Abdur-Rasheed Sufi', arabic: 'عبد الرشيد صوفي', bitrate: 128, style: 'Whole surah', surahAudio: true },

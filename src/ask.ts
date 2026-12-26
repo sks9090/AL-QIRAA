@@ -79,7 +79,7 @@ export const ASK_TOPICS: AskTopic[] = [
     'What is said about intentions?'] },
 ];
 
-const STOP = new Set(('a an the and or of to in on for with is are was were be been am do does did '
+const STOP = new Set(('a an the and or of to in on for with is are was were be been am do does did before after new wearing '
   + 'what when where who whom why how which can could should would i me my we our you your he she '
   + 'they them it its this that these those there here about into from at by as if then than so '
   + 'say says said tell give show find verse verses ayah ayahs surah quran hadith dua duas please '
@@ -143,19 +143,77 @@ function keywords(question: string): string[] {
     if (!out.includes(w)) out.push(w);
     for (const s of SYNONYMS[w] ?? []) if (!out.includes(s)) out.push(s);
   }
-  return out;
+  return out.slice(0, 12);
 }
+
+const wordReCache = new Map<string, RegExp>();
+const wordRe = (w: string): RegExp => {
+  let re = wordReCache.get(w);
+  if (!re) {
+    if (wordReCache.size >= 256) wordReCache.clear();
+    re = new RegExp(`[^a-z]${w.replace(/[^a-z0-9'-]/g, '')}[^a-z]`);
+    wordReCache.set(w, re);
+  }
+  return re;
+};
 
 const hits = (text: string, words: string[]) => {
   const t = ` ${text.toLowerCase()} `;
   // Whole-word hits count fully; a stem inside a longer word
   // (patient -> patiently) counts half, so ranking favours the
-  // passage that actually uses the topic word.
+  // passage that actually uses the topic word. Regexes are compiled
+  // once per keyword, not once per keyword per passage.
   return words.reduce((n, w) => {
-    if (new RegExp(`[^a-z]${w}[^a-z]`).test(t)) return n + 1;
+    if (wordRe(w).test(t)) return n + 1;
     return n + (t.includes(w) ? 0.5 : 0);
   }, 0);
 };
+
+/* Cancellation + rate-limit state. A new question supersedes the
+ * previous one: its pipeline stops launching further searches
+ * instead of stacking overlapping work against free upstream APIs. */
+let activeAsk: AbortController | null = null;
+let activeAskKey = '';
+let activeAskPromise: Promise<AskAnswer> | null = null;
+let rateLimitedUntil = 0;
+
+const abortError = () => {
+  const e = new Error('aborted'); e.name = 'AbortError'; return e;
+};
+const throwIfAborted = (signal?: AbortSignal) => {
+  if (signal?.aborted) throw abortError();
+};
+/** True (and arms the cooldown) when an upstream said 429. The
+ *  Retry-After value is honoured when the error carries one. */
+const noteRateLimit = (e: unknown): boolean => {
+  const msg = e instanceof Error ? e.message : String(e ?? '');
+  if (!/\b429\b|rate.?limit|too many/i.test(msg)) return false;
+  const m = msg.match(/retry[- ]?after[^0-9]*(\d+)/i);
+  const secs = m ? Math.min(3600, Math.max(5, Number(m[1]))) : 60;
+  rateLimitedUntil = Date.now() + secs * 1000;
+  return true;
+};
+
+/* Quran search cache: re-asking (history/suggested chips) must not
+ * repeat up to 4 full-result searches. TTL + in-flight dedupe,
+ * bounded; failures are never cached. */
+type SearchMatches = Awaited<ReturnType<typeof searchQuran>>;
+const quranSearchCache = new Map<string, { at: number; value: SearchMatches }>();
+const quranSearchInFlight = new Map<string, Promise<SearchMatches>>();
+function cachedSearchQuran(query: string, translation: string): Promise<SearchMatches> {
+  const key = `${translation}\n${query.toLowerCase()}`;
+  const hit = quranSearchCache.get(key);
+  if (hit && Date.now() - hit.at < 10 * 60 * 1000) return Promise.resolve(hit.value);
+  const pending = quranSearchInFlight.get(key);
+  if (pending) return pending;
+  const job = searchQuran(query, translation).then(value => {
+    if (quranSearchCache.size >= 50) quranSearchCache.clear();
+    quranSearchCache.set(key, { at: Date.now(), value });
+    return value;
+  }).finally(() => { quranSearchInFlight.delete(key); });
+  quranSearchInFlight.set(key, job);
+  return job;
+}
 
 /** Bonus when several topic words appear together, in order. */
 const phraseBonus = (text: string, words: string[]) => {
@@ -184,7 +242,7 @@ function searchAdhkar(question: string, words: string[]): AskSource[] {
       if (q.includes('sleep') && cat.id === 'sleep') score += 6;
       if ((q.includes('wake') || q.includes('waking')) && cat.id === 'waking') score += 6;
       if (arabicQ && normalizeArabicForSearch(item.arabic).includes(arabicQ)) score += 8;
-      if (score < 4) continue;
+      if (score < 2) continue; // one whole-word hit is enough; rank decides
       scored.push({
         kind: 'dua',
         title: item.title,
@@ -209,11 +267,13 @@ function searchAdhkar(question: string, words: string[]): AskSource[] {
 /* ---------------- Quran ------------------------------------------- */
 
 async function searchQuranSources(
-  question: string, words: string[], translation: string,
+  question: string, words: string[], translation: string, signal?: AbortSignal,
 ): Promise<{ sources: AskSource[]; partial: boolean }> {
+  throwIfAborted(signal);
   // A direct reference ("2:255", "Al-Kahf 10") is answered exactly.
   try {
     const surahs = await fetchSurahs();
+    throwIfAborted(signal);
     const ref = parseReference(question, surahs);
     if (ref) {
       const { meta, ayahs } = await fetchSurah(ref.surah, translation);
@@ -231,7 +291,11 @@ async function searchQuranSources(
         };
       }
     }
-  } catch { /* fall through to keyword search */ }
+  } catch (e) {
+    if (signal?.aborted) throw abortError();
+    if (noteRateLimit(e)) return { sources: [], partial: true };
+    /* otherwise fall through to keyword search */
+  }
 
   const queries = isArabicQuery(question)
     ? [question.trim()]
@@ -239,8 +303,11 @@ async function searchQuranSources(
   const byRef = new Map<string, AskSource & { global: number }>();
   let partial = false;
   for (const query of queries) {
+    throwIfAborted(signal);
+    if (Date.now() < rateLimitedUntil) { partial = true; break; }
     try {
-      const { matches } = await searchQuran(query, translation);
+      const { matches } = await cachedSearchQuran(query, translation);
+      throwIfAborted(signal);
       for (const m of matches.slice(0, 60)) {
         const key = `${m.surahNumber}:${m.numberInSurah}`;
         const score = 6 + hits(m.text, words) * 2 + phraseBonus(m.text, words) - Math.min(3, m.text.length / 220);
@@ -256,25 +323,37 @@ async function searchQuranSources(
           score, global: m.number,
         });
       }
-    } catch { partial = true; }
+    } catch (e) {
+      if (signal?.aborted) throw abortError();
+      partial = true;
+      if (noteRateLimit(e)) break; // stop hammering a 429ing upstream
+    }
     if (byRef.size >= 40) break;
   }
   const top = [...byRef.values()].sort((a, b) => b.score - a.score).slice(0, 3);
   // Fill in the Arabic (or translation) for the winners.
-  await Promise.all(top.map(async s => {
-    if (s.arabic && s.text) return;
+  for (const s of top) {
+    if (s.arabic && s.text) continue;
+    if (signal?.aborted) throw abortError();
+    if (Date.now() < rateLimitedUntil) { partial = true; break; }
     try {
       const ayah = await fetchAyah(s.global, translation);
       s.arabic = s.arabic ?? ayah.arabic;
       s.text = s.text || ayah.translation;
-    } catch { partial = true; }
-  }));
+    } catch (e) {
+      if (signal?.aborted) throw abortError();
+      partial = true;
+      if (noteRateLimit(e)) break;
+    }
+  }
+  throwIfAborted(signal);
   return { sources: top.map(({ global: _g, ...s }) => s), partial };
 }
 
 /* ---------------- Hadith ------------------------------------------ */
 
-async function searchHadithSources(words: string[]): Promise<{ sources: AskSource[]; partial: boolean }> {
+async function searchHadithSources(words: string[], signal?: AbortSignal): Promise<{ sources: AskSource[]; partial: boolean }> {
+  throwIfAborted(signal);
   if (words.length === 0) return { sources: [], partial: false };
   let partial = false;
   // Small complete collections always; big collections only in the
@@ -284,6 +363,8 @@ async function searchHadithSources(words: string[]): Promise<{ sources: AskSourc
     { collection: 'qudsi', section: 1 },
   ];
   for (const id of ['bukhari', 'muslim']) {
+    throwIfAborted(signal);
+    if (Date.now() < rateLimitedUntil) { partial = true; break; }
     try {
       const sections = await fetchSections(id);
       sections
@@ -292,16 +373,22 @@ async function searchHadithSources(words: string[]): Promise<{ sources: AskSourc
         .sort((a, b) => b.score - a.score)
         .slice(0, 2)
         .forEach(x => jobs.push({ collection: id, section: x.sec.n }));
-    } catch { partial = true; }
+    } catch (e) {
+      if (signal?.aborted) throw abortError();
+      partial = true;
+      if (noteRateLimit(e)) break;
+    }
   }
+  throwIfAborted(signal);
   const nameOf = (id: string) => COLLECTIONS.find(c => c.id === id)?.name ?? id;
   const scored: AskSource[] = [];
   await Promise.all(jobs.map(async job => {
+    if (signal?.aborted || Date.now() < rateLimitedUntil) { partial = true; return; }
     try {
       const list = await fetchHadithSection(job.collection, job.section);
       for (const h of list) {
         const score = hits(h.text, words) * 2 + phraseBonus(h.text, words);
-        if (score < 4) continue;
+        if (score < 2) continue; // one whole-word hit is enough; rank decides
         scored.push({
           kind: 'hadith',
           title: nameOf(job.collection),
@@ -312,8 +399,9 @@ async function searchHadithSources(words: string[]): Promise<{ sources: AskSourc
           score,
         });
       }
-    } catch { partial = true; }
+    } catch (e) { partial = true; noteRateLimit(e); }
   }));
+  throwIfAborted(signal);
   const seen = new Set<string>();
   const sources = scored.sort((a, b) => b.score - a.score)
     .filter(s => !seen.has(s.citation) && seen.add(s.citation))
@@ -336,16 +424,17 @@ const FOLLOW_UPS: [RegExp, string[]][] = [
   [/knowledge|intention/i, ['Dua for knowledge', 'Verses about knowledge', 'What is said about intentions?']],
 ];
 
-export async function askAlqiraa(
-  question: string, translation: string, tafsirId: number,
+async function askAlqiraaInner(
+  question: string, translation: string, tafsirId: number, signal: AbortSignal,
 ): Promise<AskAnswer> {
-  const q = question.trim();
+  const q = question.trim().slice(0, 300);
   const words = keywords(q);
   const duas = searchAdhkar(q, words);
   const [quran, hadith] = await Promise.all([
-    searchQuranSources(q, words, translation),
-    searchHadithSources(words),
+    searchQuranSources(q, words, translation, signal),
+    searchHadithSources(words, signal),
   ]);
+  throwIfAborted(signal);
 
   const wantsDua = /\b(dua|say|recite|before|when|wearing|sleep|wake|eat|travel|enter|leave)\b/i.test(q);
   const ruling = /\b(haram|halal|permissible|allowed|forbidden|sin|fatwa|ruling)\b/i.test(q);
@@ -369,7 +458,7 @@ export async function askAlqiraa(
   // Tafsir for the leading verse, when we have one.
   const lead = sources.find(s => s.kind === 'quran');
   const refMatch = lead?.citation.match(/(\d+):(\d+)/);
-  if (lead && refMatch && !wantsDua) {
+  if (lead && refMatch && !wantsDua && !signal.aborted && Date.now() >= rateLimitedUntil) {
     try {
       const text = await fetchTafsir(Number(refMatch[1]), Number(refMatch[2]), tafsirId);
       const label = TAFSIRS.find(t => t.id === tafsirId)?.label ?? 'Tafsir';
@@ -382,7 +471,7 @@ export async function askAlqiraa(
           route: lead.route, score: 0,
         }];
       }
-    } catch { /* tafsir is a bonus, never a blocker */ }
+    } catch (e) { noteRateLimit(e); /* tafsir is a bonus, never a blocker */ }
   }
 
   const followUps = (FOLLOW_UPS.find(([re]) => re.test(q))?.[1]
@@ -407,4 +496,43 @@ export async function askAlqiraa(
       : 'Here are the closest passages I found, each with its source underneath. Tap any card to read it in context.';
 
   return { intro, sources, followUps, partial: quran.partial || hadith.partial };
+}
+
+/** Ask, superseding any question still in flight: the previous
+ *  pipeline is aborted (it stops launching new searches; a fetch
+ *  already on the wire in api/hadith cannot be recalled from here)
+ *  and an identical repeat joins the in-flight answer instead of
+ *  starting a second pipeline. An external signal (e.g. unmount /
+ *  "New question") cancels the same way. */
+/** Cancel the in-flight question, if any (New question / unmount). */
+export function cancelAskAlqiraa(): void {
+  activeAsk?.abort();
+}
+
+export function askAlqiraa(
+  question: string, translation: string, tafsirId: number,
+  externalSignal?: AbortSignal,
+): Promise<AskAnswer> {
+  const key = `${translation}\n${tafsirId}\n${question.trim().toLowerCase().slice(0, 300)}`;
+  if (activeAskPromise && activeAskKey === key && !activeAsk?.signal.aborted) {
+    return activeAskPromise;
+  }
+  activeAsk?.abort();
+  const controller = new AbortController();
+  activeAsk = controller;
+  activeAskKey = key;
+  const onExternalAbort = () => controller.abort();
+  if (externalSignal) {
+    if (externalSignal.aborted) controller.abort();
+    else externalSignal.addEventListener('abort', onExternalAbort, { once: true });
+  }
+  const job = askAlqiraaInner(question, translation, tafsirId, controller.signal)
+    .finally(() => {
+      externalSignal?.removeEventListener('abort', onExternalAbort);
+      if (activeAsk === controller) {
+        activeAsk = null; activeAskKey = ''; activeAskPromise = null;
+      }
+    });
+  activeAskPromise = job;
+  return job;
 }

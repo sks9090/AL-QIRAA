@@ -65,6 +65,14 @@ const clampInt = (v: unknown, min: number, max: number, fallback: number) => {
 };
 const cleanStr = (v: unknown, max: number) =>
   typeof v === 'string' ? v.slice(0, max) : '';
+/** Timestamps never in the future: a skewed/hostile clock must not
+ *  win last-write-wins (or keep a tombstone alive) forever. */
+const clampTs = (v: unknown) => clampInt(v, 0, Date.now(), 0);
+export const MAX_PLAYLISTS = 200;
+export const MAX_PLAYLIST_ITEMS = 500;
+/** Aggregate cap across all playlists, so 200x500 cannot bloat
+ *  storage / the sync payload without bound. */
+export const MAX_TOTAL_PLAYLIST_ITEMS = 10000;
 
 export function sanitizePlaylistItem(raw: unknown): PlaylistItem | null {
   if (!isRecord(raw)) return null;
@@ -85,13 +93,14 @@ export function sanitizePlaylists(raw: unknown): Playlist[] {
   if (!Array.isArray(raw)) return [];
   const seen = new Set<string>();
   const out: Playlist[] = [];
-  for (const r of raw) {
+  for (const r of raw.slice(0, MAX_PLAYLISTS * 5)) {
     if (!isRecord(r)) continue;
     const id = cleanStr(r.id, 80);
     if (!id || seen.has(id)) continue;
     seen.add(id);
     const items = Array.isArray(r.items)
-      ? r.items.map(sanitizePlaylistItem).filter((x): x is PlaylistItem => !!x).slice(0, 500)
+      ? r.items.slice(0, MAX_PLAYLIST_ITEMS).map(sanitizePlaylistItem)
+        .filter((x): x is PlaylistItem => !!x)
       : [];
     const itemSeen = new Set<string>();
     for (const it of items) {
@@ -113,14 +122,22 @@ export function sanitizePlaylists(raw: unknown): Playlist[] {
       icon: PLAYLIST_ICONS.includes(String(r.icon)) ? String(r.icon) : PLAYLIST_ICONS[0],
       reciterId: typeof r.reciterId === 'string' && r.reciterId ? r.reciterId.slice(0, 80) : null,
       items,
-      createdAt: clampInt(r.createdAt, 0, Number.MAX_SAFE_INTEGER, 0),
-      updatedAt: clampInt(r.updatedAt, 0, Number.MAX_SAFE_INTEGER, 0),
-      ...(clampInt(r.deletedAt, 0, Number.MAX_SAFE_INTEGER, 0)
-        ? { deletedAt: clampInt(r.deletedAt, 0, Number.MAX_SAFE_INTEGER, 0) } : {}),
+      createdAt: clampTs(r.createdAt),
+      updatedAt: clampTs(r.updatedAt),
+      ...(clampTs(r.deletedAt) ? { deletedAt: clampTs(r.deletedAt) } : {}),
     });
-    if (out.length >= 200) break;
+    if (out.length >= MAX_PLAYLISTS) break;
   }
-  return out.sort((a, b) => b.updatedAt - a.updatedAt);
+  out.sort((a, b) => b.updatedAt - a.updatedAt);
+  // Aggregate item cap: trim items from the oldest playlists first,
+  // so the most recently edited playlists keep theirs.
+  let total = out.reduce((n, pl) => n + pl.items.length, 0);
+  for (let i = out.length - 1; i >= 0 && total > MAX_TOTAL_PLAYLIST_ITEMS; i--) {
+    const excess = total - MAX_TOTAL_PLAYLIST_ITEMS;
+    const cut = Math.min(excess, out[i].items.length);
+    if (cut > 0) { out[i] = { ...out[i], items: out[i].items.slice(0, out[i].items.length - cut) }; total -= cut; }
+  }
+  return out;
 }
 
 /** Visible playlists (tombstones hidden), newest first. */
@@ -182,7 +199,13 @@ export function moveItem<T>(list: T[], index: number, dir: -1 | 1): T[] {
  * tombstones, so deletes stick. Cover photos are device-local: the
  * local cover survives a merge even when the remote copy wins.
  */
-export function mergePlaylists(local: Playlist[], remote: Playlist[]): Playlist[] {
+export function mergePlaylists(localIn: Playlist[], remoteIn: Playlist[]): Playlist[] {
+  // Sanitise BEFORE choosing winners: caps/string lengths apply to
+  // the inputs (not just the output), and a future updatedAt is
+  // clamped to now first so it cannot beat a legitimate newer edit
+  // (or keep a tombstone winning) forever.
+  const local = sanitizePlaylists(localIn);
+  const remote = sanitizePlaylists(remoteIn);
   const byId = new Map<string, Playlist>();
   for (const p of [...remote, ...local]) {
     const existing = byId.get(p.id);
@@ -196,12 +219,14 @@ export function mergePlaylists(local: Playlist[], remote: Playlist[]): Playlist[
   // Keep tombstones for a year so a long-offline device cannot
   // resurrect a deleted playlist; then they can finally go.
   const cutoff = Date.now() - 365 * 24 * 3600 * 1000;
-  return out
-    .filter(p => !p.deletedAt || p.deletedAt > cutoff)
-    .sort((a, b) => b.updatedAt - a.updatedAt)
-    .slice(0, 200);
+  const now = Date.now();
+  // Re-sanitise the merge result: caps, string lengths and
+  // not-in-the-future timestamps hold even if a caller handed us
+  // objects that never went through sanitizePlaylists.
+  return sanitizePlaylists(out
+    .filter(p => !p.deletedAt || Math.min(p.deletedAt, now) > cutoff));
 }
 
 /** What travels in sync: everything except the local cover path. */
 export const playlistsForSync = (list: Playlist[]): Playlist[] =>
-  list.map(({ coverUri: _cover, ...rest }) => rest);
+  sanitizePlaylists(list).map(({ coverUri: _cover, ...rest }) => rest);

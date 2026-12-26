@@ -10,7 +10,7 @@ import { ADHKAR_CATEGORIES, AdhkarCategory } from '../../src/adhkar';
 import { useColors } from '../../src/store';
 import { radius, space, type } from '../../src/theme';
 import {
-  FadeIn, Group, Header, Icon, IconTile, PressScale, SearchField, SectionHeader,
+  FadeIn, Group, ScreenSub, Icon, IconTile, PressScale, SearchField, SectionHeader,
   type ThemeColors,
 } from '../../src/ui';
 
@@ -142,9 +142,8 @@ export default function Adhkar() {
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: colors.bg }}
-      contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: 148 }}>
-      <Header title="Adhkar"
-        sub={totalDone > 0
+      contentContainerStyle={{ paddingTop: 8, paddingBottom: 148 }}>
+      <ScreenSub text={totalDone > 0
           ? `${totalDone} of ${totalItems} remembrances done today — keep going, gently`
           : period === 'morning'
             ? 'Begin the day remembering Allah'

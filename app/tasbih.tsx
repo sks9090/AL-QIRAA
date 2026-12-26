@@ -126,7 +126,7 @@ export default function Tasbih() {
       // reaching 33 is something you see — not an instant reset to 0.
       // count > target only happens after switching to a smaller
       // target mid-round; that round has not been counted yet.
-      if (curCount > cur.target) nextRounds = curRounds + 1;
+      if (curCount > cur.target) nextRounds = curRounds + Math.floor(curCount / cur.target);
       nextCount = 1;
     } else if (curCount + 1 >= cur.target) {
       nextCount = cur.target;

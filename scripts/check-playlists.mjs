@@ -72,9 +72,10 @@ need(sync.includes('mergePlaylists') && sync.includes('playlistsForSync'),
 /* Sharp press feedback */
 const ui = read('src/ui.tsx');
 const pressScale = ui.slice(ui.indexOf('export const PressScale'),
-  ui.indexOf('Islamic geometric'));
-need(!/transform|opacity:/.test(pressScale.replace(/\/\*[\s\S]*?\*\//g, '')),
-  'PressScale must not scale/fade content (blurry numbers)');
+  ui.indexOf('export const RiseIn'));
+need(!/transform/.test(pressScale.replace(/\/\*[\s\S]*?\*\//g, '')),
+  'PressScale must not transform content (blurry numbers)');
+need(pressScale.includes('hlStyle'), 'PressScale animated highlight missing');
 need(pressScale.includes('backgroundColor'), 'PressScale highlight missing');
 const animatedCount = ui.slice(ui.indexOf('export const AnimatedCount'),
   ui.indexOf('iOS large-title'));

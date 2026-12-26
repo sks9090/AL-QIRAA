@@ -5,7 +5,9 @@
 > Schema, RLS policies and `delete_user()` applied and verified.
 > Auth configured: email enabled, 6-digit OTP, site URL
 > `alqiraa://auth-callback`, redirect allow list
-> `alqiraa://auth-callback,exp://**/--/auth-callback`.
+> `alqiraa://auth-callback` plus (dev only) `exp://**/--/auth-callback` —
+> **remove the `exp://**` wildcard before public launch** (step 6):
+> any Expo Go project could otherwise receive auth callbacks.
 > App `.env` (git-ignored) carries the project URL + anon key, so the
 > app no longer shows "Accounts coming soon".
 >
@@ -77,8 +79,15 @@ Dashboard → **SQL Editor** → New query → paste all of this → **Run**:
 create table if not exists public.user_data (
   user_id    uuid primary key references auth.users (id) on delete cascade,
   data       jsonb not null default '{}'::jsonb,
-  updated_at timestamptz not null default now()
+  updated_at timestamptz not null default now(),
+  -- Per-account size cap: stops one account filling the free-tier DB
+  -- with a giant JSON blob via direct API calls. 256 KiB is far above
+  -- a legitimate library (bookmarks/settings/progress).
+  constraint user_data_size check (pg_column_size(data) <= 262144)
 );
+-- If the table already exists (live project), add the cap with:
+-- alter table public.user_data
+--   add constraint user_data_size check (pg_column_size(data) <= 262144);
 
 -- Row Level Security: the anon key can do nothing except what these
 -- policies allow, and each user can only ever touch their own row.
@@ -86,19 +95,23 @@ alter table public.user_data enable row level security;
 
 create policy "read own data"
   on public.user_data for select
+  to authenticated
   using (auth.uid() = user_id);
 
 create policy "insert own data"
   on public.user_data for insert
+  to authenticated
   with check (auth.uid() = user_id);
 
 create policy "update own data"
   on public.user_data for update
+  to authenticated
   using (auth.uid() = user_id)
   with check (auth.uid() = user_id);
 
 create policy "delete own data"
   on public.user_data for delete
+  to authenticated
   using (auth.uid() = user_id);
 
 -- In-app account deletion (App Store guideline 5.1.1(v) requires it).
@@ -118,6 +131,13 @@ $$;
 revoke all on function public.delete_user() from public;
 grant execute on function public.delete_user() to authenticated;
 ```
+
+> **Live project:** policies created before this revision lack
+> `to authenticated` (they still only match the owner's uid, so anon
+> gets nothing, but recreate them to match): drop each policy by name
+> (`drop policy "read own data" on public.user_data;` etc.) and re-run
+> the `create policy` statements above, plus the `alter table ... add
+> constraint user_data_size` line.
 
 What gets stored in `data`: profile name, settings (**precise GPS
 coordinates are stripped before upload** — only city/country sync),
@@ -190,10 +210,36 @@ alqiraa://auth-callback
 exp://**/--/auth-callback
 ```
 
+> ⚠️ **Wildcard warning:** `exp://**/--/auth-callback` matches ANY
+> Expo Go project, so a malicious Expo Go app could receive a victim's
+> auth callback. Keep it only while developing in Expo Go, and
+> **remove it from the redirect allow list before public launch /
+> store submission** (dev/production builds only need
+> `alqiraa://auth-callback`).
+
 The first is the real app (dev/production builds); the second lets it work
 in Expo Go during development. The app computes its redirect with
 `Linking.createURL('auth-callback')` (see `AUTH_REDIRECT_URL` in
 `src/auth.tsx`).
+
+## 6b. Auth hardening (dashboard, free — do before public launch)
+
+Dashboard → **Authentication → Sign In / Providers → Email** and
+**Authentication → Bot and Abuse Protection** / **Rate Limits**:
+
+- **Password policy:** minimum length at least 8 (10–12 preferred),
+  enable leaked-password protection if the plan allows, and enable
+  secure password change. Client-side checks alone are bypassable via
+  the public API.
+- **CAPTCHA:** enable hCaptcha or Cloudflare Turnstile (both free)
+  under Bot and Abuse Protection. NOTE: once enabled, the app must
+  pass `captchaToken` on sign-up / OTP / resend / password-reset
+  calls — enable it together with that app change, not before, or
+  sign-in breaks.
+- **OTP expiry & rate limits:** set mail OTP expiry short (e.g. 10
+  minutes) and review/tighten Auth rate limits (OTP sends/verifies,
+  sign-ups, email sends per hour) so the free SMTP quota cannot be
+  burned by scripted requests.
 
 ## 7. Google sign-in (free — needs Zakaria's Google account, ~10 min)
 

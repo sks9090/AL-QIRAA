@@ -97,8 +97,11 @@ export const FadeIn = memo(function FadeIn({ style, children, onLayout }: {
  * pixel-sharp, like UIKit's grouped-list highlight. Disabled dims
  * via the same layer. `haptic` defaults to a light impact.
  */
-export const PressScale = memo(function PressScale({ onPress, style, children, accessibilityLabel, accessibilityHint, accessibilityValue, role = 'button', disabled, busy, selected, hitSlop, haptic: hapticProp = true }: {
+export const PressScale = memo(function PressScale({ onPress, onPressIn, onPressOut, onLongPress, style, children, accessibilityLabel, accessibilityHint, accessibilityValue, role = 'button', disabled, busy, selected, hitSlop, haptic: hapticProp = true }: {
   onPress?: () => void;
+  onPressIn?: () => void;
+  onPressOut?: () => void;
+  onLongPress?: () => void;
   style?: StyleProp<ViewStyle>;
   children: React.ReactNode;
   accessibilityLabel?: string;
@@ -112,7 +115,13 @@ export const PressScale = memo(function PressScale({ onPress, style, children, a
   hitSlop?: number | { top?: number; bottom?: number; left?: number; right?: number };
   haptic?: boolean | 'light' | 'selection' | 'success';
 }) {
-  const [pressed, setPressed] = useState(false);
+  // Highlight lives on the UI thread: it eases in/out like UIKit's
+  // grouped-list highlight instead of snapping, and press state no
+  // longer re-renders the subtree. Only the wash animates — content
+  // never moves or fades, so text/numbers stay pixel-sharp.
+  const reduced = useReduceMotion();
+  const hl = useSharedValue(0);
+  const hlStyle = useAnimatedStyle(() => ({ opacity: hl.value }));
   const flat = StyleSheet.flatten(style) as ViewStyle | undefined;
   const radiusValue = typeof flat?.borderRadius === 'number' ? flat.borderRadius : 0;
   return (
@@ -121,8 +130,17 @@ export const PressScale = memo(function PressScale({ onPress, style, children, a
         if (hapticProp) haptic(hapticProp === true ? 'light' : hapticProp);
         safePress(onPress);
       }}
-      onPressIn={() => { if (!disabled) setPressed(true); }}
-      onPressOut={() => setPressed(false)}
+      onLongPress={onLongPress ? () => safePress(onLongPress) : undefined}
+      onPressIn={() => {
+        if (!disabled) {
+          hl.value = reduced ? 1 : withTiming(1, { duration: 70, easing: REasing.out(REasing.cubic) });
+        }
+        onPressIn?.();
+      }}
+      onPressOut={() => {
+        hl.value = reduced ? 0 : withTiming(0, { duration: 180, easing: REasing.out(REasing.cubic) });
+        onPressOut?.();
+      }}
       disabled={disabled}
       hitSlop={hitSlop}
       accessibilityRole={role}
@@ -136,16 +154,38 @@ export const PressScale = memo(function PressScale({ onPress, style, children, a
       }}
       style={style}>
       {children}
-      {(pressed || disabled) && flat?.opacity !== 0 && (
-        <View pointerEvents="none" style={{
+      {flat?.opacity !== 0 && (
+        <Reanimated.View pointerEvents="none" style={[{
           position: 'absolute', left: 0, right: 0, top: 0, bottom: 0,
           borderRadius: radiusValue,
           backgroundColor: disabled
             ? 'rgba(127,127,127,0.22)' : 'rgba(127,127,127,0.10)',
-        }} />
+        }, disabled ? { opacity: 1 } : hlStyle]} />
       )}
     </Pressable>
   );
+});
+
+/**
+ * Transform-only entrance: content rises a few points into place,
+ * fully opaque from the first frame. Unlike a fade it can never
+ * ghost over the screen beneath during a native push (v42), and
+ * nothing scales, so text stays sharp. Stagger with `delay`.
+ * Reduce Motion: renders in place immediately.
+ */
+export const RiseIn = memo(function RiseIn({ delay = 0, distance = 14, style, children }: {
+  delay?: number; distance?: number;
+  style?: StyleProp<ViewStyle>; children: React.ReactNode;
+}) {
+  const reduced = useReduceMotion();
+  const y = useSharedValue(reduced ? 0 : distance);
+  useEffect(() => {
+    if (reduced) { y.value = 0; return; }
+    y.value = withDelay(delay,
+      withTiming(0, { duration: 380, easing: REasing.out(REasing.cubic) }));
+  }, [delay, reduced, y]);
+  const anim = useAnimatedStyle(() => ({ transform: [{ translateY: y.value }] }));
+  return <Reanimated.View style={[style, anim]}>{children}</Reanimated.View>;
 });
 
 /* ------------------------------------------------------------------ */
@@ -665,7 +705,7 @@ export const IconTile = memo(function IconTile({ icon, color, size = 38, danger 
   // saturated colour keeps the chubby colourful tile; the gradient
   // was a whisper. iOS keeps the gradient.
   if (Platform.OS === 'android') {
-    return <View style={[tileStyle, { backgroundColor: pair[0] }]}>{glyph}</View>;
+    return <View style={[tileStyle, { backgroundColor: pair[1] }]}>{glyph}</View>; // dark stop: white glyph contrast on Android
   }
   return (
     <LinearGradient colors={[pair[0], pair[1]]} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }}

@@ -79,7 +79,7 @@ const DEFAULTS: Settings = {
   // Bigger, mushaf-page reading type by default (Zakaria, v6): 36pt
   // Arabic with ~2.0 line-height in the reader. Still fully adjustable
   // in the reader's Display sheet / settings.
-  translation: 'en.asad', reciter: 'ar.alafasy', arabicSize: 36, translationSize: 17,
+  translation: 'en.asad', reciter: 'ar.alafasy', arabicSize: 36, translationSize: 18,
   city: 'Dublin', country: 'Ireland', method: 3, theme: 'light', themePreference: 'system',
   showTransliteration: true,
   showTajweed: false,
@@ -184,6 +184,8 @@ type Ctx = {
   /** Replace the whole list (sync merge apply). */
   replacePlaylists: (list: Playlist[]) => void;
   upsertBookmark: (b: Bookmark) => void;
+  /** Replace the whole list (foreign-account sync apply). */
+  replaceBookmarks: (list: Bookmark[]) => void;
   isBookmarked: (s: number, a: number) => boolean;
   lastRead: LastRead; setLastRead: (l: LastRead) => void;
   streak: number; readToday: number; markRead: (n?: number) => void;
@@ -276,12 +278,15 @@ const clampNum = (v: unknown, fallback: number, min: number, max: number): numbe
   const n = typeof v === 'number' ? v : Number(v);
   return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
 };
-const strOr = (v: unknown, fallback: string): string =>
-  typeof v === 'string' && v.trim() ? v : fallback;
+const strOr = (v: unknown, fallback: string, max = 80): string =>
+  typeof v === 'string' && v.trim() ? v.slice(0, max) : fallback;
 const boolOr = (v: unknown, fallback: boolean): boolean =>
   typeof v === 'boolean' ? v : fallback;
+/* Stored coordinates are rounded to ~3dp (~110 m): plenty for
+ * prayer times/qibla/nearby, never a precise location trail. */
 const coordOr = (v: unknown, limit: number): number | null =>
-  typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= limit ? v : null;
+  typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= limit
+    ? Math.round(v * 1000) / 1000 : null;
 
 const PRAYER_NAMES = ['Fajr', 'Sunrise', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'] as const;
 const ALERT_PRAYERS = ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'] as const;
@@ -340,7 +345,8 @@ export function sanitizeSettings(raw: unknown, base: Settings = DEFAULTS): Setti
     latitude: 'latitude' in raw ? coordOr(raw.latitude, 90) : base.latitude,
     longitude: 'longitude' in raw ? coordOr(raw.longitude, 180) : base.longitude,
     timezone: 'timezone' in raw
-      ? (isValidTimeZone(raw.timezone) ? raw.timezone : null) : base.timezone,
+      ? (typeof raw.timezone === 'string' && raw.timezone.length <= 64
+        && isValidTimeZone(raw.timezone) ? raw.timezone : null) : base.timezone,
     countryCode: 'countryCode' in raw
       ? (typeof raw.countryCode === 'string' && /^[A-Za-z]{2}$/.test(raw.countryCode)
         ? raw.countryCode.toUpperCase() : null)
@@ -371,11 +377,12 @@ const intInRange = (v: unknown, min: number, max: number): number => {
   return Number.isInteger(n) && n >= min && n <= max ? n : 0;
 };
 
+export const MAX_BOOKMARKS = 6236; // every ayah in the Quran
 export function sanitizeBookmarks(raw: unknown): Bookmark[] {
   if (!Array.isArray(raw)) return [];
   const seen = new Set<string>();
   const out: Bookmark[] = [];
-  for (const b of raw) {
+  for (const b of raw.slice(0, MAX_BOOKMARKS * 2)) {
     if (!isRecord(b)) continue;
     const surah = intInRange(b.surah, 1, 114);
     const ayah = intInRange(b.ayah, 1, 286);
@@ -386,10 +393,12 @@ export function sanitizeBookmarks(raw: unknown): Bookmark[] {
     out.push({
       surah, ayah,
       surahName: strOr(b.surahName, `Surah ${surah}`),
-      arabic: typeof b.arabic === 'string' ? b.arabic : '',
+      arabic: typeof b.arabic === 'string' ? b.arabic.slice(0, 80) : '',
       ...(typeof b.note === 'string' && b.note ? { note: b.note.slice(0, 500) } : {}),
-      at: clampNum(b.at, 0, 0, Number.MAX_SAFE_INTEGER),
+      // Clamp to now: a future `at` would win note merges forever.
+      at: clampNum(b.at, 0, 0, Date.now()),
     });
+    if (out.length >= MAX_BOOKMARKS) break;
   }
   return out.sort((a, b) => b.at - a.at);
 }
@@ -410,10 +419,17 @@ export function sanitizeLastRead(raw: unknown): LastRead {
 export function sanitizeHistory(raw: unknown): Record<string, number> {
   if (!isRecord(raw)) return {};
   const out: Record<string, number> = {};
-  for (const [day, count] of Object.entries(raw)) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) continue;
-    const n = Math.round(clampNum(count, 0, 0, 100000));
-    if (n > 0) out[day] = n;
+  // Allow tomorrow for timezone travel; drop anything further out.
+  const maxDay = dayKey(new Date(Date.now() + 24 * 3600 * 1000));
+  let scanned = 0;
+  let kept = 0;
+  // Iterate without materialising every entry first, and stop at
+  // the caps: a hostile/corrupt blob must not force unbounded work.
+  for (const day in raw) {
+    if (++scanned > 8000 || kept >= 3660) break;
+    if (day.length !== 10 || !/^\d{4}-\d{2}-\d{2}$/.test(day) || day > maxDay) continue;
+    const n = Math.round(clampNum(raw[day], 0, 0, 10000));
+    if (n > 0) { out[day] = n; kept++; }
   }
   return out;
 }
@@ -440,6 +456,48 @@ export function computeStreak(history: Record<string, number>): number {
     d.setDate(d.getDate() - 1);
   }
   return streak;
+}
+
+/** Cap the nearby-places cache (keys embed rounded coords): keep the
+ *  newest 20 areas, drop anything older than a week. Called on
+ *  hydration; location-off deletes the whole cache (see update()). */
+export async function prunePlacesCache(deleteAll = false): Promise<void> {
+  try {
+    const keys = (await AsyncStorage.getAllKeys())
+      .filter(k => k.startsWith('alqiraa:places:'));
+    if (!keys.length) return;
+    if (deleteAll) { await AsyncStorage.multiRemove(keys); return; }
+    const stamped = await Promise.all(keys.slice(0, 500).map(async k => {
+      try {
+        const v = parseJson(await AsyncStorage.getItem(k));
+        return { k, t: isRecord(v) && typeof v.t === 'number' ? v.t : 0 };
+      } catch { return { k, t: 0 }; }
+    }));
+    const now = Date.now();
+    const cutoff = now - 7 * 24 * 3600 * 1000;
+    const drop = [
+      ...keys.slice(500),
+      // Future stamps are corrupt/hostile: they would otherwise
+      // sort newest and evade the age cutoff indefinitely.
+      ...stamped.filter(x => x.t < cutoff || x.t > now).map(x => x.k),
+      ...stamped.filter(x => x.t >= cutoff && x.t <= now)
+        .sort((a, b) => b.t - a.t).slice(20).map(x => x.k),
+    ];
+    if (drop.length) await AsyncStorage.multiRemove([...new Set(drop)]);
+  } catch { /* cache housekeeping is best-effort */ }
+}
+
+/* Account-switch wipe: sync.ts detects that the local library belongs
+ * to a different account and calls this before merging anything, so
+ * the previous account's data is never uploaded to (or shown to) the
+ * next account. The provider registers its in-memory reset here. */
+let libraryReset: (() => Promise<void>) | null = null;
+export async function resetLocalLibraryForAccountSwitch(): Promise<void> {
+  if (libraryReset) { await libraryReset(); return; }
+  await AsyncStorage.multiRemove([
+    'alqiraa:bookmarks', 'alqiraa:playlists', 'alqiraa:lastRead',
+    'alqiraa:history', 'alqiraa:readKeys:v1', 'alqiraa:readSeconds:v1',
+  ]).catch(() => {});
 }
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
@@ -500,7 +558,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       let uniqueToday = 0;
       const k = parseJson(keys);
       if (isRecord(k) && Array.isArray(k[todayKey()])) {
-        uniqueToday = new Set((k[todayKey()] as unknown[]).filter(x => typeof x === 'string')).size;
+        uniqueToday = new Set((k[todayKey()] as unknown[]).slice(0, MAX_BOOKMARKS).filter(x => typeof x === 'string' && x.length <= 12)).size;
       }
       const todayCount = Math.max(h[todayKey()] ?? 0, uniqueToday);
       setReadToday(todayCount);
@@ -552,6 +610,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           ? nextBookmarks.filter(x => !(x.surah === t.surah && x.ayah === t.ayah))
           : [{ ...t, at: Date.now() }, ...nextBookmarks];
       }
+      // Re-sanitise after replay so pre-hydration edits cannot push
+      // the list past the count/string/timestamp caps.
+      nextBookmarks = sanitizeBookmarks(nextBookmarks);
       const hadToggles = preHydrationBookmarkToggles.current.length > 0;
       preHydrationBookmarkToggles.current = [];
       setBookmarks(nextBookmarks);
@@ -563,6 +624,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       for (const edited of preHydrationPlaylists.current) {
         nextPlaylists = [edited, ...nextPlaylists.filter(x => x.id !== edited.id)];
       }
+      // Aggregate caps hold across the replay too (savePlaylist's
+      // per-save sanitising cannot see the not-yet-loaded list).
+      nextPlaylists = sanitizePlaylists(nextPlaylists);
       const hadPlaylistEdits = preHydrationPlaylists.current.length > 0;
       preHydrationPlaylists.current = [];
       setPlaylists(nextPlaylists);
@@ -575,6 +639,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         : sanitizeLastRead(parseJson(l)));
 
       hydratedRef.current = true;
+      void prunePlacesCache();
       await refreshReadingStats();
       if (!alive) return;
       setHydrated(true);
@@ -609,11 +674,33 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     return () => { clearTimeout(timer); sub.remove(); };
   }, [refreshReadingStats]);
 
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
   const update = useCallback((p: Partial<Settings>) => {
     // Legacy callers set `theme` directly: treat it as the preference.
-    const patch = p.theme && !p.themePreference
+    let patch = p.theme && !p.themePreference
       ? { ...p, themePreference: p.theme } : p;
-    if (!hydratedRef.current) preHydrationPatches.current.push(patch);
+    // Location switched off (and no manual place being saved in the
+    // same patch): delete the stored coordinates so they stop being
+    // used, and purge the places cache keyed by them. City/country
+    // names stay, so prayer times fall back to the named place.
+    // Also fires pre-hydration (ref still holds defaults), so the
+    // explicit off deletes coordinates loaded from storage when
+    // the patch is replayed. A manual
+    // place saved in the same patch carries both coordinates and
+    // is kept (rounded by sanitizeSettings).
+    if (patch.useLocation === false
+      && !(patch.latitude != null && patch.longitude != null)
+      && (settingsRef.current.useLocation
+        || settingsRef.current.latitude != null
+        || settingsRef.current.longitude != null
+        || !hydratedRef.current)) {
+      patch = { ...patch, latitude: null, longitude: null };
+      void prunePlacesCache(true);
+    }
+    if (!hydratedRef.current && preHydrationPatches.current.length < 100) {
+      preHydrationPatches.current.push(patch);
+    }
     setSettings(prev => {
       const next = sanitizeSettings(patch, prev);
       // Pre-hydration writes would overwrite the stored file with
@@ -634,7 +721,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setBookmarks(prev => {
       const exists = prev.some(x => x.surah === clean.surah && x.ayah === clean.ayah);
       const next = exists ? prev.filter(x => !(x.surah === clean.surah && x.ayah === clean.ayah))
-        : [clean, ...prev];
+        : [clean, ...prev].slice(0, MAX_BOOKMARKS);
       if (hydratedRef.current) {
         AsyncStorage.setItem('alqiraa:bookmarks', JSON.stringify(next)).catch(() => {});
       }
@@ -644,23 +731,33 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const upsertBookmark = useCallback((b: Bookmark) => {
     const clean = sanitizeBookmarks([b])[0]; if (!clean) return;
     setBookmarks(prev => {
-      const next = [clean, ...prev.filter(x => !(x.surah===clean.surah && x.ayah===clean.ayah))];
+      const next = [clean, ...prev.filter(x => !(x.surah===clean.surah && x.ayah===clean.ayah))].slice(0, MAX_BOOKMARKS);
       if (hydratedRef.current) AsyncStorage.setItem('alqiraa:bookmarks', JSON.stringify(next)).catch(()=>{});
       return next;
     });
   }, []);
   const savePlaylist = useCallback((p: Playlist) => {
-    const clean = sanitizePlaylists([{ ...p, updatedAt: Math.max(p.updatedAt, Date.now()) }])[0];
+    // Stamp now (never keep a future updatedAt); sanitising the whole
+    // list below enforces the playlist-count and aggregate-item caps.
+    const clean = sanitizePlaylists([{ ...p, updatedAt: Date.now() }])[0];
     if (!clean) return;
-    if (!hydratedRef.current) preHydrationPlaylists.current.push(clean);
+    if (!hydratedRef.current && preHydrationPlaylists.current.length < 200) {
+      preHydrationPlaylists.current.push(clean);
+    }
     setPlaylists(prev => {
-      const next = [clean, ...prev.filter(x => x.id !== clean.id)]
-        .sort((a, b) => b.updatedAt - a.updatedAt);
+      const next = sanitizePlaylists([clean, ...prev.filter(x => x.id !== clean.id)]);
       if (hydratedRef.current) {
         AsyncStorage.setItem('alqiraa:playlists', JSON.stringify(next)).catch(() => {});
       }
       return next;
     });
+  }, []);
+  const replaceBookmarks = useCallback((list: Bookmark[]) => {
+    const clean = sanitizeBookmarks(list);
+    setBookmarks(clean);
+    if (hydratedRef.current) {
+      AsyncStorage.setItem('alqiraa:bookmarks', JSON.stringify(clean)).catch(() => {});
+    }
   }, []);
   const replacePlaylists = useCallback((list: Playlist[]) => {
     const clean = sanitizePlaylists(list);
@@ -690,14 +787,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     void enqueueWrite(async () => {
       const raw = await AsyncStorage.getItem('alqiraa:history').catch(() => null);
       const h = sanitizeHistory(parseJson(raw));
-      h[todayKey()] = (h[todayKey()] ?? 0) + delta;
+      h[todayKey()] = Math.min(10000, (h[todayKey()] ?? 0) + delta);
       await AsyncStorage.setItem('alqiraa:history', JSON.stringify(h)).catch(() => {});
       setStreak(computeStreak(h));
     }).catch(() => {});
   }, [enqueueWrite]);
 
   const recordAyahsRead = useCallback((surah: number, ayahs: number[], seconds = 0) => {
-    const cleanAyahs = [...new Set(ayahs.map(a => intInRange(a, 1, 286)).filter(Boolean))];
+    const cleanAyahs = [...new Set(ayahs.slice(0, 286).map(a => intInRange(a, 1, 286)).filter(Boolean))];
     const cleanSurah = intInRange(surah, 1, 114);
     const cleanSeconds = clampNum(seconds, 0, 0, 3600);
     if ((cleanAyahs.length === 0 || cleanSurah < 1) && cleanSeconds <= 0) return;
@@ -712,9 +809,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         const parsedKeys = parseJson(keysRaw);
         const keys: Record<string, string[]> = {};
         if (isRecord(parsedKeys)) {
-          for (const [day, list] of Object.entries(parsedKeys)) {
-            if (Array.isArray(list)) {
-              keys[day] = list.filter((x): x is string => typeof x === 'string');
+          for (const [day, list] of Object.entries(parsedKeys).slice(0, 400)) {
+            if (Array.isArray(list) && /^\d{4}-\d{2}-\d{2}$/.test(day)) {
+              keys[day] = list.slice(0, MAX_BOOKMARKS)
+                .filter((x): x is string => typeof x === 'string' && x.length <= 12);
             }
           }
         }
@@ -726,17 +824,18 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         Object.keys(keys).forEach(k => { if (k < dayKey(cutoff)) delete keys[k]; });
 
         const h = sanitizeHistory(parseJson(histRaw));
-        h[today] = Math.max(h[today] ?? 0, seen.size);
+        h[today] = Math.min(10000, Math.max(h[today] ?? 0, seen.size));
 
         const parsedSecs = parseJson(secsRaw);
         const secs: Record<string, number> = {};
         if (isRecord(parsedSecs)) {
-          for (const [day, v] of Object.entries(parsedSecs)) {
+          for (const [day, v] of Object.entries(parsedSecs).slice(0, 4000)) {
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) continue;
             const n = clampNum(v, 0, 0, 24 * 3600);
             if (n > 0) secs[day] = n;
           }
         }
-        if (cleanSeconds > 0) secs[today] = (secs[today] ?? 0) + Math.round(cleanSeconds);
+        if (cleanSeconds > 0) secs[today] = Math.min(24 * 3600, (secs[today] ?? 0) + Math.round(cleanSeconds));
 
         await Promise.all([
           AsyncStorage.setItem('alqiraa:readKeys:v1', JSON.stringify(keys)),
@@ -777,6 +876,35 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setReadingSecondsToday(0); setSettings(DEFAULTS);
   }, []);
 
+  // In-memory + persisted wipe for an account switch (see
+  // resetLocalLibraryForAccountSwitch). Device preferences that are
+  // not account data (language, appearance) survive; place, library
+  // and reading data do not.
+  useEffect(() => {
+    libraryReset = async () => {
+      wipeGen.current++;
+      preHydrationPatches.current = [];
+      preHydrationBookmarkToggles.current = [];
+      preHydrationPlaylists.current = [];
+      preHydrationLastRead.current = { set: true, value: null };
+      const keep = settingsRef.current;
+      const nextSettings: Settings = {
+        ...DEFAULTS, uiLanguage: keep.uiLanguage,
+        themePreference: keep.themePreference, theme: keep.theme,
+      };
+      setBookmarks([]); setPlaylists([]); setLastReadState(null);
+      setReadToday(0); setStreak(0); setReadingSecondsToday(0);
+      setSettings(nextSettings);
+      await AsyncStorage.multiRemove([
+        'alqiraa:bookmarks', 'alqiraa:playlists', 'alqiraa:lastRead',
+        'alqiraa:history', 'alqiraa:readKeys:v1', 'alqiraa:readSeconds:v1',
+      ]).catch(() => {});
+      await AsyncStorage.setItem('alqiraa:settings', JSON.stringify(nextSettings)).catch(() => {});
+      void prunePlacesCache(true);
+    };
+    return () => { libraryReset = null; };
+  }, []);
+
   const resolvedTheme: 'dark' | 'light' =
     settings.themePreference === 'system'
       ? (systemScheme === 'dark' ? 'dark' : 'light')
@@ -787,13 +915,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const exposedSettings = useMemo(
     () => ({ ...settings, theme: resolvedTheme }), [settings, resolvedTheme]);
   const value = useMemo<Ctx>(() => ({
-    settings: exposedSettings, update, bookmarks, toggleBookmark, upsertBookmark, isBookmarked,
+    settings: exposedSettings, update, bookmarks, toggleBookmark, upsertBookmark, replaceBookmarks, isBookmarked,
     playlists, savePlaylist, replacePlaylists,
     lastRead, setLastRead, streak, readToday, markRead, recordAyahsRead,
     readingSecondsToday, clearAll, hydrated,
     colors: resolvedTheme === 'dark' ? DARK : LIGHT,
     resolvedTheme,
-  }), [exposedSettings, update, bookmarks, toggleBookmark, upsertBookmark, isBookmarked, playlists, savePlaylist, replacePlaylists, lastRead, setLastRead, streak, readToday, markRead, recordAyahsRead, readingSecondsToday, clearAll, hydrated, resolvedTheme]);
+  }), [exposedSettings, update, bookmarks, toggleBookmark, upsertBookmark, replaceBookmarks, isBookmarked, playlists, savePlaylist, replacePlaylists, lastRead, setLastRead, streak, readToday, markRead, recordAyahsRead, readingSecondsToday, clearAll, hydrated, resolvedTheme]);
 
   const themeValue = useMemo<ThemeCtxValue>(() => ({
     colors: resolvedTheme === 'dark' ? DARK : LIGHT, resolvedTheme,

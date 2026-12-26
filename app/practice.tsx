@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Text } from '../src/TText';
 import {
-  Pressable, ScrollView, StyleSheet, View,
+  AppState, Pressable, ScrollView, StyleSheet, View,
 } from 'react-native';
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { File } from 'expo-file-system';
+import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   AudioPlayer, createAudioPlayer, RecordingPresets, requestRecordingPermissionsAsync,
@@ -35,6 +36,20 @@ import { arabicText, ErrorBox, haptic, Icon, PressScale, SkeletonRows } from '..
  */
 /** Practice is ayah-by-ayah; whole-surah voices have no per-ayah
  *  files, so practice honestly uses the first per-ayah voice. */
+/** Hard cap on one take: well beyond the longest ayah recited
+ *  slowly, so a forgotten recording cannot capture ambient audio
+ *  (or grow a voice file) without limit. */
+const MAX_RECORDING_MS = 5 * 60 * 1000;
+
+/** Delete a practice take from disk. Recordings are voice data:
+ *  replaced/abandoned takes must not linger in the cache dir
+ *  relying on OS eviction. */
+function deleteRecordingFile(uri: string | null | undefined) {
+  if (!uri) return;
+  try { const f = new File(uri); if (f.exists) f.delete(); } catch { /* already gone */ }
+}
+
+/** Practice uses the first per-ayah voice (see above). */
 function practiceReciterId(id: string): string {
   return findReciter(id)?.surahAudio ? RECITERS[0].id : id;
 }
@@ -60,6 +75,8 @@ export default function Practice() {
   const [myUri, setMyUri] = useState<string | null>(null);
   const [mySeconds, setMySeconds] = useState(0);
 
+  const myUriRef = useRef<string | null>(null);
+  const stoppingRef = useRef(false);
   const reciterRef = useRef<AudioPlayer | null>(null);
   const mineRef = useRef<AudioPlayer | null>(null);
   const ownerRef = useRef(nextAudioOwner('practice'));
@@ -96,6 +113,7 @@ export default function Practice() {
   // Fresh ayah = fresh attempt.
   useEffect(() => {
     setMarks(words.map(() => 'unmarked'));
+    deleteRecordingFile(myUriRef.current); myUriRef.current = null;
     setMyUri(null); setMySeconds(0); setFollowWord(null);
     stopPlayers();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -107,7 +125,12 @@ export default function Practice() {
     killPlayer(reciterRef.current);
     killPlayer(mineRef.current);
     forgetAudioClaims({ owner: ownerRef.current });
-    if (recorder.isRecording) recorder.stop().catch(() => {});
+    deleteRecordingFile(myUriRef.current); myUriRef.current = null;
+    if (recorder.isRecording) {
+      recorder.stop()
+        .then(() => deleteRecordingFile(recorder.uri))
+        .catch(() => deleteRecordingFile(recorder.uri));
+    }
   }, [recorder]);
 
   function stopPlayers() {
@@ -120,7 +143,11 @@ export default function Practice() {
     reciterRef.current = null;
     mineRef.current = null;
     forgetAudioClaims({ owner: ownerRef.current });
-    if (recorder.isRecording) recorder.stop().catch(() => {});
+    if (recorder.isRecording) {
+      recorder.stop()
+        .then(() => deleteRecordingFile(recorder.uri))
+        .catch(() => deleteRecordingFile(recorder.uri));
+    }
     setReciterPlaying(false); setMinePlaying(false); setFollowWord(null);
   }
 
@@ -163,19 +190,47 @@ export default function Practice() {
     setReciterPlaying(true);
   }, [ayah, ayahNo, reciterPlaying, settings.reciter, surahNo, words.length]);
 
+  /** Stop and keep the take (manual stop, duration cap and
+   *  backgrounding all land here); any previous take is deleted. */
+  const finishRecording = useCallback(async () => {
+    if (stoppingRef.current || !recorder.isRecording) return;
+    stoppingRef.current = true;
+    try {
+      await recorder.stop();
+      const uri = recorder.uri;
+      if (myUriRef.current && myUriRef.current !== uri) {
+        deleteRecordingFile(myUriRef.current);
+      }
+      myUriRef.current = uri;
+      setMyUri(uri);
+      setMySeconds(Math.round(recorderState.durationMillis / 1000));
+      haptic('success');
+    } catch {
+      setNotice('Recording could not be saved. Please try again.');
+    } finally {
+      stoppingRef.current = false;
+    }
+  }, [recorder, recorderState.durationMillis]);
+  const finishRef = useRef(finishRecording);
+  finishRef.current = finishRecording;
+
+  // Duration cap + never record while backgrounded.
+  useEffect(() => {
+    if (!recording) return;
+    const cap = setTimeout(() => { finishRef.current(); }, MAX_RECORDING_MS);
+    const sub = AppState.addEventListener('change', state => {
+      if (state !== 'active') finishRef.current();
+    });
+    return () => { clearTimeout(cap); sub.remove(); };
+  }, [recording]);
+
+  // Covered by another screen = not practising: stop capturing
+  // (the take is kept for comparison on return, as on background).
+  useFocusEffect(useCallback(() => () => { finishRef.current(); }, []));
+
   const toggleRecord = useCallback(async () => {
     setNotice(null);
-    if (recording) {
-      try {
-        await recorder.stop();
-        setMyUri(recorder.uri);
-        setMySeconds(Math.round(recorderState.durationMillis / 1000));
-        haptic('success');
-      } catch {
-        setNotice('Recording could not be saved. Please try again.');
-      }
-      return;
-    }
+    if (recording) { await finishRecording(); return; }
     stopPlayers();
     const perm = await requestRecordingPermissionsAsync().catch(() => null);
     if (!perm?.granted) {
@@ -185,19 +240,27 @@ export default function Practice() {
     }
     try {
       await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: true, shouldPlayInBackground: false });
+      // Recording again replaces the old take — delete it from disk,
+      // not just from state.
+      deleteRecordingFile(myUriRef.current); myUriRef.current = null;
+      setMyUri(null); setMySeconds(0);
       await recorder.prepareToRecordAsync();
       // Recording is audio too: claim it so background recitation
       // stops instead of bleeding into the take, and a later claim
       // stops the recording rather than overlapping it.
       claimAudio(() => {
-        if (recorder.isRecording) recorder.stop().catch(() => {});
+        if (recorder.isRecording) {
+          recorder.stop()
+            .then(() => deleteRecordingFile(recorder.uri))
+            .catch(() => deleteRecordingFile(recorder.uri));
+        }
       }, { owner: ownerRef.current });
       recorder.record();
       haptic('light');
     } catch {
       setNotice('Recording could not start on this device.');
     }
-  }, [recording, recorder, recorderState.durationMillis]);
+  }, [recording, recorder, finishRecording]);
 
   const playMine = useCallback(() => {
     if (!myUri) return;

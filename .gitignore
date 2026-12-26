@@ -8,3 +8,26 @@ google-play-service-account.json
 
 # Reference screenshots for design study — not shipped, not ours
 design-refs/
+
+# Secrets / signing material — never commit
+.env.*
+!.env.example
+*.jks
+*.keystore
+*.p8
+*.p12
+*.mobileprovision
+*.pem
+*.key
+*service-account*.json
+credentials.json
+secrets.json
+google-services.json
+GoogleService-Info.plist
+.eas/
+android/local.properties
+keystore.properties
+# Root .npmrc is committed (ignore-scripts only — never put
+# credentials in it); any other .npmrc stays ignored.
+.npmrc
+!/.npmrc

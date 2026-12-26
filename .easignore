@@ -1,0 +1,26 @@
+# Never upload secrets / signing material to EAS build servers
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+*.p8
+*.p12
+*.mobileprovision
+*.pem
+*.key
+*service-account*.json
+credentials.json
+secrets.json
+google-play-service-account.json
+.eas/
+# Local-only / not needed for builds
+node_modules/
+.expo/
+dist/
+*.log
+.DS_Store
+design-refs/
+.git/
+keystore.properties
+# Root .npmrc ships to EAS (ignore-scripts only, no credentials)

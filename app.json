@@ -12,9 +12,13 @@
         "POST_NOTIFICATIONS",
         "VIBRATE",
         "ACCESS_COARSE_LOCATION",
-        "ACCESS_FINE_LOCATION",
         "FOREGROUND_SERVICE",
         "FOREGROUND_SERVICE_MEDIA_PLAYBACK"
+      ],
+      "blockedPermissions": [
+        "android.permission.CAMERA",
+        "android.permission.ACTIVITY_RECOGNITION",
+        "android.permission.ACCESS_FINE_LOCATION"
       ]
     },
     "icon": "./assets/alqiraa-icon.png",
@@ -48,7 +52,7 @@
         {
           "enableBackgroundPlayback": true,
           "recordAudioAndroid": true,
-          "microphonePermission": "ALQIRAA uses the microphone only when you tap record, so you can practise recitation and ask by voice. Recordings stay on your device."
+          "microphonePermission": "ALQIRAA uses the microphone only when you tap record, so you can practise recitation. Recordings stay on your device."
         }
       ],
       [
@@ -61,7 +65,8 @@
             "./assets/adhan/adhan_beautiful.wav",
             "./assets/adhan/adhan_azeez.wav",
             "./assets/adhan/adhan_fajr.wav"
-          ]
+          ],
+          "enableRemoteNotifications": false
         }
       ],
       "expo-font",
@@ -76,7 +81,8 @@
         "expo-image-picker",
         {
           "photosPermission": "ALQIRAA uses your photo library only so you can choose a profile picture. Photos never leave your device.",
-          "microphonePermission": false
+          "microphonePermission": false,
+          "cameraPermission": false
         }
       ],
       [
@@ -116,14 +122,7 @@
       ],
       "expo-image",
       "expo-secure-store",
-      "expo-localization",
-      [
-        "expo-speech-recognition",
-        {
-          "microphonePermission": "ALQIRAA uses the microphone only when you tap the mic, so you can ask by voice.",
-          "speechRecognitionPermission": "ALQIRAA uses speech recognition only to turn your spoken question into text on this device."
-        }
-      ]
+      "expo-localization"
     ],
     "scheme": "alqiraa",
     "slug": "alqiraa",
@@ -133,7 +132,7 @@
       "resizeMode": "contain"
     },
     "userInterfaceStyle": "automatic",
-    "version": "2.32.6",
+    "version": "2.33.0",
     "web": {
       "bundler": "metro",
       "favicon": "./assets/alqiraa-favicon.png"

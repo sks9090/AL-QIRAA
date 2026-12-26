@@ -166,7 +166,13 @@ export default function HadithReader() {
       onToggleSave={toggleSave} onShare={share} />
   ), [meta?.name, savedKeys, collection, colors, settings.arabicSize, settings.translationSize, toggleSave, share]);
 
-  const sub = [title, hadiths.length
+  // Deep-link param, never trusted raw: cap it and strip control /
+  // bidi-override characters that could spoof the subtitle.
+  const safeTitle = typeof title === 'string'
+    ? title.replace(/[\u0000-\u001F\u007F-\u009F\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/g, '')
+      .trim().slice(0, 80)
+    : '';
+  const sub = [safeTitle, hadiths.length
     ? (query.trim() ? `${visible.length} of ${hadiths.length} hadith` : `${hadiths.length} hadith`)
     : ''].filter(Boolean).join(' · ');
 

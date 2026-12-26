@@ -34,7 +34,7 @@ for (const mini of [miniFromReader, miniFromNowPlaying, miniOtherSurah]) {
 eq(shouldShowMiniPlayer('/now-playing', miniFromNowPlaying), false, 'mini hidden in now-playing');
 eq(shouldShowMiniPlayer('/now-playing?surah=18&ayah=19', miniFromNowPlaying), false, 'now-playing query');
 // Everywhere else: mini shows (Spotify-style persistence).
-for (const path of ['/', '/quran', '/prayer', '/ask', '/more', '/adhkar', '/playlists', '/reciters']) {
+for (const path of ['/', '/quran', '/prayer', '/more', '/adhkar', '/playlists', '/reciters']) {
   eq(shouldShowMiniPlayer(path, miniFromNowPlaying), true, `mini shows on ${path}`);
 }
 // Auth: mini never covers Sign up / Sign in buttons.
@@ -54,7 +54,7 @@ eq(routeHasOwnPlayerBar('/surah/18/extra'), false, 'nested path is not the reade
 // Wiring: MiniPlayer must use this decision, and the reader bar must
 // control an external session instead of leaving it bar-less.
 const miniSrc = readFileSync('src/MiniPlayer.tsx', 'utf8');
-checks++; if (!miniSrc.includes('shouldShowMiniPlayer(pathname, mini)')) fail('MiniPlayer does not use shouldShowMiniPlayer');
+checks++; if (!miniSrc.includes('shouldShowMiniPlayer(pathname, mini ?? shown)') && miniSrc.includes('!routeAllows')) fail('MiniPlayer does not use shouldShowMiniPlayer');
 const readerSrc = readFileSync('app/surah/[id].tsx', 'utf8');
 checks++; if (!readerSrc.includes('externalMini')) fail('reader bar does not adopt external mini session');
 

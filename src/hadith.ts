@@ -20,29 +20,76 @@ export type Hadith = { number: number; arabicNumber: number; text: string; arabi
 export const isCollectionId = (id: unknown): id is string =>
   typeof id === 'string' && COLLECTIONS.some(c => c.id === id);
 
-async function cachedJson(key: string, url: string): Promise<any> {
+/** Cached payloads expire: a poisoned/wrong response must not be
+ *  served forever. Entries are envelopes { t, v }; anything else
+ *  (legacy raw JSON, corrupt, future-stamped, wrong shape) is
+ *  evicted and refetched, never trusted. */
+const CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+const MAX_CACHED_CHARS = 8_000_000;
+
+const isRecord = (v: unknown): v is Record<string, any> =>
+  !!v && typeof v === 'object' && !Array.isArray(v);
+
+async function cachedJson(
+  key: string, url: string, validate: (v: unknown) => boolean,
+): Promise<any> {
+  let stale: unknown;
   const raw = await AsyncStorage.getItem(key).catch(() => null);
   if (raw) {
     try {
-      return JSON.parse(raw);
+      const entry: unknown = JSON.parse(raw);
+      if (isRecord(entry) && typeof entry.t === 'number'
+        && entry.t <= Date.now() && validate(entry.v)) {
+        if (Date.now() - entry.t < CACHE_TTL_MS) return entry.v;
+        stale = entry.v; // validated but expired: refetch, fall back offline
+      } else {
+        await AsyncStorage.removeItem(key).catch(() => {});
+      }
     } catch {
       // A corrupt cache entry used to fail every load forever (the
       // parse threw before any refetch could happen). Evict + refetch.
       await AsyncStorage.removeItem(key).catch(() => {});
     }
   }
-  const res = await fetchWithTimeout(url, { timeoutMs: 20000 });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const json = await res.json();
+  let json: unknown;
+  try {
+    const res = await fetchWithTimeout(url, { timeoutMs: 20000 });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    json = await res.json();
+  } catch (e) {
+    if (stale !== undefined) return stale;
+    throw e;
+  }
+  // Never cache (or serve) a payload whose shape is wrong: a
+  // compromised/misbehaving CDN response would otherwise stick.
+  if (!validate(json)) {
+    if (stale !== undefined) return stale;
+    throw new Error('Unexpected hadith data');
+  }
   // Very large sections can exceed AsyncStorage limits on Android;
   // a failed cache write just means refetching next time.
-  AsyncStorage.setItem(key, JSON.stringify(json)).catch(() => {});
+  const packed = JSON.stringify({ t: Date.now(), v: json });
+  if (packed.length <= MAX_CACHED_CHARS) {
+    AsyncStorage.setItem(key, packed).catch(() => {});
+  }
   return json;
 }
 
+const validInfo = (collection: string) => (v: unknown): boolean => {
+  if (!isRecord(v)) return false;
+  const sections = v[collection]?.metadata?.sections;
+  return isRecord(sections)
+    && Object.values(sections).every(x => typeof x === 'string');
+};
+
+const validSection = (v: unknown): boolean =>
+  isRecord(v) && Array.isArray(v.hadiths)
+  && v.hadiths.every((h: unknown) => isRecord(h)
+    && (typeof h.text === 'string' || typeof h.hadithnumber === 'number'));
+
 export async function fetchSections(collection: string): Promise<{ n: number; title: string }[]> {
   if (!isCollectionId(collection)) throw new Error('unknown collection');
-  const info = await cachedJson('alqiraa:hadith:info', `${BASE}/info.json`);
+  const info = await cachedJson('alqiraa:hadith:info', `${BASE}/info.json`, validInfo(collection));
   const sections = info?.[collection]?.metadata?.sections ?? {};
   if (!sections || typeof sections !== 'object') return [];
   return Object.entries(sections)
@@ -64,9 +111,9 @@ export async function fetchHadithSection(collection: string, section: number): P
   }
   const [en, ar] = await Promise.all([
     cachedJson(`alqiraa:hadith:${collection}:${section}:en`,
-      `${BASE}/editions/eng-${collection}/sections/${section}.min.json`),
+      `${BASE}/editions/eng-${collection}/sections/${section}.min.json`, validSection),
     cachedJson(`alqiraa:hadith:${collection}:${section}:ar`,
-      `${BASE}/editions/ara-${collection}/sections/${section}.min.json`).catch(() => null),
+      `${BASE}/editions/ara-${collection}/sections/${section}.min.json`, validSection).catch(() => null),
   ]);
   const arList = Array.isArray(ar?.hadiths) ? ar.hadiths : [];
   const arMap = new Map<number, string>(
