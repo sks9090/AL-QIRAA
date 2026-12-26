@@ -281,6 +281,14 @@ export type WhatsNewRelease = {
  */
 export const WHATS_NEW_RELEASES: WhatsNewRelease[] = [
   {
+    version: '2.32.5',
+    title: "What's New",
+    intro: 'Every reciter, his own artwork.',
+    items: [
+      { icon: 'person.crop.circle.fill', title: '97 artworks, no two alike', body: 'Every one of the 97 reciters now has his own artwork — his own colours and pattern. Real faces stay where we have them, inside his own artwork ring; nobody shares artwork with anyone else.' },
+    ],
+  },
+  {
     version: '2.32.4',
     title: "What's New",
     intro: 'Your playlist name sticks.',

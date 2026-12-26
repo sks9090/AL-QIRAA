@@ -15,7 +15,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import Reanimated, { useAnimatedStyle, useSharedValue, withSpring, withTiming, withDelay, Easing as REasing, cancelAnimation } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
-import Svg, { Defs, Path, Pattern, Rect } from 'react-native-svg';
+import Svg, { Circle, Defs, G, Path, Pattern, Rect } from 'react-native-svg';
+import { reciterArtwork, type ReciterArtwork } from './reciterArtwork';
 import { useStore, useColors, useTheme } from './store';
 import { useOnline } from './net';
 import { ARABIC_FONT, ARABIC_LINE_HEIGHT, motion, radius, shadow, space } from './theme';
@@ -918,111 +919,177 @@ export const SecondaryButton = memo(function SecondaryButton({ label, onPress, i
 });
 
 
-/** Every reciter has a picture. Where a licence-safe portrait exists
- *  it is shown; everyone else gets unique generated medallion art —
- *  seeded by reciter id, so no two of the 46 ever look alike:
- *  jewel gradient x pattern variant x Arabic initial. Never broken. */
-const RECITER_GRADIENTS: [string, string][] = [
-  ['#0A5C3F', '#00BF62'], ['#14532D', '#2E7D5B'], ['#7A5F1E', '#C9A227'],
-  ['#0B3D5C', '#1B7A8A'], ['#4A2C6D', '#7B4FA6'], ['#6D2C2C', '#A64F4F'],
-  ['#0F4C4C', '#1F8A70'], ['#5C3A0B', '#B07D2B'], ['#1E3A5F', '#3E6FA3'],
-  ['#3F6212', '#84CC16'], ['#701A3A', '#B23A6B'], ['#134E4A', '#14B8A6'],
-  ['#7C2D12', '#EA8C55'], ['#312E81', '#6366F1'], ['#713F12', '#EAB308'],
-  ['#064E3B', '#10B981'],
-];
-/* v32: portraits display at <=96px but Wikimedia originals run to
- * hundreds of KB. The 250px thumbnail (verified 200 for all 25) is
- * ~24x smaller on the wire and in decode; original stays as fallback. */
+/** Every reciter has his OWN artwork (see src/reciterArtwork.ts):
+ *  a one-of-one jewel palette + geometric pattern + rotation +
+ *  motif/dot counts, identical on Android and iPhone. Where a
+ *  licence-safe portrait exists the real face is shown inside his
+ *  own artwork ring; everyone else gets the full artwork medallion
+ *  with his Arabic initial. No two of the 97 ever look alike —
+ *  check-reciters proves every signature distinct. Never broken. */
 function reciterThumb(photo: string): string {
   const m = photo.match(/^(https:\/\/upload\.wikimedia\.org\/wikipedia\/commons)\/([0-9a-f]\/[0-9a-f]{2})\/(.+)$/);
   return m ? `${m[1]}/thumb/${m[2]}/${m[3]}/250px-${m[3]}` : photo;
 }
+
+/** The geometric pattern layer of a reciter's artwork. Twelve
+ *  families, drawn in his accent/ivory at low opacity over his
+ *  gradient; rotation + motif count make each one his own. */
+function ReciterArtworkPattern({ art, size, opacity }: { art: ReciterArtwork; size: number; opacity: number }) {
+  const c = size / 2;
+  const stroke = 'rgba(255,255,255,0.9)';
+  const sw = Math.max(0.8, size * 0.014);
+  const shapes: React.ReactNode[] = [];
+  const m = art.motifs;
+  switch (art.pattern) {
+    case 0: // nested pointed arches
+      for (let k = 0; k < m; k++) {
+        const f = 0.86 - k * 0.15;
+        shapes.push(<Path key={k} d={`M${c - size * f / 2},${size} L${c - size * f / 2},${size * 0.46} Q${c - size * f / 2},${size * 0.2} ${c},${c - size * f / 2} Q${c + size * f / 2},${size * 0.2} ${c + size * f / 2},${size * 0.46} L${c + size * f / 2},${size}`} fill="none" stroke={stroke} strokeWidth={sw} />);
+      }
+      break;
+    case 1: // concentric rings
+      for (let k = 0; k < m + 1; k++) {
+        shapes.push(<Circle key={k} cx={c} cy={c} r={size * (0.46 - k * 0.085)} fill="none" stroke={stroke} strokeWidth={sw} />);
+      }
+      break;
+    case 2: // diamond lattice
+      for (let k = -m; k <= m; k++) {
+        shapes.push(<Path key={`a${k}`} d={`M${c + k * size * 0.18 - size / 2},${size} L${c + k * size * 0.18 + size / 2},0`} stroke={stroke} strokeWidth={sw * 0.8} />);
+        shapes.push(<Path key={`b${k}`} d={`M${c + k * size * 0.18 - size / 2},0 L${c + k * size * 0.18 + size / 2},${size}`} stroke={stroke} strokeWidth={sw * 0.8} />);
+      }
+      break;
+    case 3: // chevrons
+      for (let k = 0; k < m + 2; k++) {
+        const y = size * (0.14 + k * 0.15);
+        shapes.push(<Path key={k} d={`M${size * 0.08},${y + size * 0.12} L${c},${y} L${size * 0.92},${y + size * 0.12}`} fill="none" stroke={stroke} strokeWidth={sw} />);
+      }
+      break;
+    case 4: // scallop arcs
+      for (let row = 0; row < m; row++) {
+        for (let col = 0; col < 4; col++) {
+          const x = size * (0.125 + col * 0.25) + (row % 2 ? size * 0.125 : 0);
+          const y = size * (0.16 + row * 0.2);
+          shapes.push(<Path key={`${row}-${col}`} d={`M${x - size * 0.125},${y} a${size * 0.125},${size * 0.125} 0 0,1 ${size * 0.25},0`} fill="none" stroke={stroke} strokeWidth={sw} />);
+        }
+      }
+      break;
+    case 5: // rays from the centre
+      for (let k = 0; k < m * 4; k++) {
+        const a = (k / (m * 4)) * Math.PI * 2;
+        shapes.push(<Path key={k} d={`M${c + Math.cos(a) * size * 0.16},${c + Math.sin(a) * size * 0.16} L${c + Math.cos(a) * size * 0.52},${c + Math.sin(a) * size * 0.52}`} stroke={stroke} strokeWidth={sw * 0.9} />);
+      }
+      break;
+    case 6: // interlaced circles
+      for (let row = 0; row < 3; row++) {
+        for (let col = 0; col < 3; col++) {
+          shapes.push(<Circle key={`${row}-${col}`} cx={size * (0.25 + col * 0.25)} cy={size * (0.25 + row * 0.25)} r={size * (0.1 + m * 0.012)} fill="none" stroke={stroke} strokeWidth={sw} />);
+        }
+      }
+      break;
+    case 7: // waves
+      for (let k = 0; k < m + 2; k++) {
+        const y = size * (0.14 + k * 0.14);
+        shapes.push(<Path key={k} d={`M0,${y} Q${size * 0.25},${y - size * 0.09} ${c},${y} T${size},${y}`} fill="none" stroke={stroke} strokeWidth={sw} />);
+      }
+      break;
+    case 8: // rotated tile squares
+      for (let k = 0; k < m; k++) {
+        const f = 0.8 - k * 0.16;
+        shapes.push(<Rect key={k} x={c - size * f / 2} y={c - size * f / 2} width={size * f} height={size * f} fill="none" stroke={stroke} strokeWidth={sw} transform={`rotate(${k % 2 ? 45 : 0} ${c} ${c})`} />);
+      }
+      break;
+    case 9: // mihrab arch with inner arch
+      shapes.push(<Path key="o" d={`M${size * 0.2},${size} L${size * 0.2},${size * 0.42} Q${size * 0.2},${size * 0.14} ${c},${size * 0.06} Q${size * 0.8},${size * 0.14} ${size * 0.8},${size * 0.42} L${size * 0.8},${size}`} fill="none" stroke={stroke} strokeWidth={sw * 1.2} />);
+      shapes.push(<Path key="i" d={`M${size * 0.32},${size} L${size * 0.32},${size * 0.46} Q${size * 0.32},${size * 0.24} ${c},${size * 0.17} Q${size * 0.68},${size * 0.24} ${size * 0.68},${size * 0.46} L${size * 0.68},${size}`} fill="none" stroke={art.accent} strokeWidth={sw} />);
+      break;
+    case 10: // diagonal weave
+      for (let k = -m - 2; k <= m + 2; k++) {
+        shapes.push(<Path key={k} d={`M${k * size * 0.16},${size} L${k * size * 0.16 + size},0`} stroke={stroke} strokeWidth={sw * 0.85} />);
+      }
+      break;
+    default: // rosette: circles around the centre
+      for (let k = 0; k < m + 4; k++) {
+        const a = (k / (m + 4)) * Math.PI * 2;
+        shapes.push(<Circle key={k} cx={c + Math.cos(a) * size * 0.3} cy={c + Math.sin(a) * size * 0.3} r={size * 0.13} fill="none" stroke={stroke} strokeWidth={sw} />);
+      }
+      shapes.push(<Circle key="core" cx={c} cy={c} r={size * 0.17} fill="none" stroke={art.accent} strokeWidth={sw} />);
+  }
+  // Perimeter dots — his own count, in his accent.
+  const dots = Array.from({ length: art.dots }, (_, k) => {
+    const a = (k / art.dots) * Math.PI * 2;
+    return <Circle key={`d${k}`} cx={c + Math.cos(a) * size * 0.455} cy={c + Math.sin(a) * size * 0.455} r={Math.max(1, size * 0.016)} fill={art.accent} />;
+  });
+  return (
+    <Svg width={size} height={size} style={StyleSheet.absoluteFill} opacity={opacity}>
+      <G transform={`rotate(${art.rotation} ${c} ${c})`}>{shapes}</G>
+      {dots}
+    </Svg>
+  );
+}
+
 export const ReciterAvatar = memo(function ReciterAvatar({ id, label, arabic, size = 40, photo, focus }: {
   id?: string; label: string; arabic?: string; size?: number; photo?: string; focus?: string;
 }) {
-  const colors = useColors();
   const [broken, setBroken] = useState(false);
   const [thumbBroken, setThumbBroken] = useState(false);
-  const seedStr = id ?? `${label}|${arabic ?? ''}`;
-  let hash = 2166136261;
-  for (const ch of seedStr) { hash ^= ch.charCodeAt(0); hash = Math.imul(hash, 16777619) >>> 0; }
-  const [g1, g2] = RECITER_GRADIENTS[hash % RECITER_GRADIENTS.length];
-  const variant = (hash >> 4) % 4;
-  const angle = (hash >> 6) % 360;
+  const art = reciterArtwork(id, label, arabic);
+  const rad = (art.angle * Math.PI) / 180;
+  const gx = 0.5 + Math.cos(rad) / 2, gy = 0.5 + Math.sin(rad) / 2;
   const parts = label.replace(/\(.*?\)/g, '').trim().split(/\s+/).filter(Boolean);
   const initials = ((parts[0]?.[0] ?? '') + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase();
   const arabicInitial = (arabic ?? '').replace(/^ال/, '').charAt(0);
+  const artwork = (
+    <>
+      <LinearGradient colors={[art.deep, art.mid, art.bright]} locations={[0, 0.55, 1]}
+        start={{ x: 1 - gx, y: 1 - gy }} end={{ x: gx, y: gy }}
+        style={StyleSheet.absoluteFill} />
+      <ReciterArtworkPattern art={art} size={size} opacity={photo && !broken ? 0.55 : 0.3} />
+    </>
+  );
   if (photo && !broken) {
-    return (
-      <ExpoImage source={{ uri: thumbBroken ? photo : reciterThumb(photo) }} accessible={false} cachePolicy="memory-disk"
-        recyclingKey={id ?? label}
-        onError={() => (thumbBroken ? setBroken(true) : setThumbBroken(true))} contentFit="cover" contentPosition={{ top: '6%', left: (focus ?? '50%') as `${number}%` }}
-        style={{
-          width: size, height: size, borderRadius: size / 2,
-          borderWidth: 1.5, borderColor: colors.gold, backgroundColor: g1,
-        }} />
-    );
-  }
-  // Android list rows: gradient + SVG pattern per avatar is a heavy
-  // per-row draw while scrolling the reciter list/rails. Flat jewel
-  // colour + the same initial reads the same at avatar size.
-  if (Platform.OS === 'android') {
+    // Real face, kept — inside his own artwork ring.
+    const ring = Math.max(3, size * 0.1);
+    const inner = size - ring * 2;
     return (
       <View accessible={false} style={{
         width: size, height: size, borderRadius: size / 2, overflow: 'hidden',
-        borderWidth: 1.5, borderColor: colors.gold, backgroundColor: g1,
+        borderWidth: 1.5, borderColor: art.accent, backgroundColor: art.deep,
+        alignItems: 'center', justifyContent: 'center',
+      }}>
+        {artwork}
+        <ExpoImage source={{ uri: thumbBroken ? photo : reciterThumb(photo) }} accessible={false} cachePolicy="memory-disk"
+          recyclingKey={id ?? label}
+          onError={() => (thumbBroken ? setBroken(true) : setThumbBroken(true))} contentFit="cover" contentPosition={{ top: '6%', left: (focus ?? '50%') as `${number}%` }}
+          style={{
+            width: inner, height: inner, borderRadius: inner / 2,
+            borderWidth: 1, borderColor: 'rgba(255,255,255,0.55)', backgroundColor: art.mid,
+          }} />
+      </View>
+    );
+  }
+  return (
+    <View accessible={false} style={{
+      width: size, height: size, borderRadius: size / 2, overflow: 'hidden',
+      borderWidth: 1.5, borderColor: art.accent, backgroundColor: art.deep,
+      alignItems: 'center', justifyContent: 'center',
+    }}>
+      {artwork}
+      <View style={{
+        width: size * 0.62, height: size * 0.62, borderRadius: size * 0.31,
+        backgroundColor: 'rgba(0,0,0,0.22)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)',
         alignItems: 'center', justifyContent: 'center',
       }}>
         <Text maxFontSizeMultiplier={1.1} style={{
           color: '#FFFFFF', fontFamily: ARABIC_FONT,
-          fontSize: size * (arabicInitial ? 0.44 : 0.36), fontWeight: '700',
-          lineHeight: size * 0.52,
+          fontSize: size * (arabicInitial ? 0.36 : 0.3), fontWeight: '700',
+          lineHeight: size * 0.44, textShadowColor: 'rgba(0,0,0,0.35)', textShadowRadius: 3,
         }}>{arabicInitial || initials}</Text>
-        {size >= 48 && !!arabicInitial && (
+        {size >= 56 && !!arabicInitial && (
           <Text maxFontSizeMultiplier={1.1} style={{
-            color: 'rgba(255,255,255,0.85)', fontSize: size * 0.16, fontWeight: '700', letterSpacing: 1.2, marginTop: -size * 0.06,
+            color: art.accent, fontSize: size * 0.15, fontWeight: '800', letterSpacing: 1.4, marginTop: -size * 0.05,
           }}>{initials}</Text>
         )}
       </View>
-    );
-  }
-  const rad = (angle * Math.PI) / 180;
-  const gx = 0.5 + Math.cos(rad) / 2, gy = 0.5 + Math.sin(rad) / 2;
-  return (
-    <View accessible={false} style={{
-      width: size, height: size, borderRadius: size / 2, overflow: 'hidden',
-      borderWidth: 1.5, borderColor: colors.gold,
-      alignItems: 'center', justifyContent: 'center',
-    }}>
-      <LinearGradient colors={[g1, g2]} start={{ x: 1 - gx, y: 1 - gy }} end={{ x: gx, y: gy }}
-        style={StyleSheet.absoluteFill} />
-      <Svg width={size} height={size} style={StyleSheet.absoluteFill} opacity={0.28}>
-        {variant === 0 && [0.32, 0.52, 0.72].map(f => (
-          <Path key={f} d={`M${size * (0.5 - f / 2)},${size} L${size * (0.5 - f / 2)},${size * 0.45} Q${size * (0.5 - f / 2)},${size * 0.2} ${size / 2},${size * (0.5 - f / 2)} Q${size * (0.5 + f / 2)},${size * 0.2} ${size * (0.5 + f / 2)},${size * 0.45} L${size * (0.5 + f / 2)},${size}`}
-            fill="none" stroke="#FFFFFF" strokeWidth={1.1} />
-        ))}
-        {variant === 1 && [0.18, 0.3, 0.42].map(f => (
-          <Path key={f} d={`M${size / 2 - size * f},${size / 2} a${size * f},${size * f} 0 1,0 ${size * f * 2},0 a${size * f},${size * f} 0 1,0 ${-size * f * 2},0`}
-            fill="none" stroke="#FFFFFF" strokeWidth={1.1} />
-        ))}
-        {variant === 2 && [-0.5, -0.25, 0, 0.25, 0.5].map(f => (
-          <Path key={f} d={`M${size * f},${size} L${size * (f + 1)},0 M${size * f},0 L${size * (f + 1)},${size}`}
-            fill="none" stroke="#FFFFFF" strokeWidth={0.8} />
-        ))}
-        {variant === 3 && [0.25, 0.5, 0.75].flatMap(y => [0.25, 0.5, 0.75].map(x => (
-          <Path key={`${x}-${y}`} d={`M${size * x},${size * y - 2.2} l2.2,2.2 l-2.2,2.2 l-2.2,-2.2 Z`} fill="#FFFFFF" />
-        )))}
-      </Svg>
-      <Text maxFontSizeMultiplier={1.1} style={{
-        color: '#FFFFFF', fontFamily: ARABIC_FONT,
-        fontSize: size * (arabicInitial ? 0.44 : 0.36), fontWeight: '700',
-        lineHeight: size * 0.52, textShadowColor: 'rgba(0,0,0,0.35)', textShadowRadius: 3,
-      }}>{arabicInitial || initials}</Text>
-      {size >= 48 && !!arabicInitial && (
-        <Text maxFontSizeMultiplier={1.1} style={{
-          color: 'rgba(255,255,255,0.85)', fontSize: size * 0.16, fontWeight: '700', letterSpacing: 1.2, marginTop: -size * 0.06,
-        }}>{initials}</Text>
-      )}
     </View>
   );
 });
