@@ -1,15 +1,12 @@
 #!/usr/bin/env node
-/** Every reciter has a unique picture AND his own artwork:
- *  - real photo URLs must not repeat, one entry per person
- *  - all 97 artwork signatures + palettes distinct (compiled from
- *    the real src/reciterArtwork.ts, not a copy of its logic)
- *  - the avatar renders that artwork on Android too (no flat
- *    colour+initial fallback — that shared artwork between 20
- *    reciters) and real faces sit inside their own artwork ring. */
-import { readFileSync, mkdtempSync } from 'node:fs';
-import { execSync } from 'node:child_process';
-import { createRequire } from 'node:module';
-import { tmpdir } from 'node:os';
+/** Just faces (Zakaria, 2026-12-26): every reciter's real face where
+ *  a licence-safe portrait exists — plain, full-bleed, no artwork
+ *  ring or background treatment. Photo URLs must not repeat, one
+ *  entry per person, and no decorative artwork may stand in for a
+ *  face: where no licence-safe portrait exists, the avatar is a
+ *  plain neutral initial circle, honestly not a face. The count
+ *  printed here is the honest face count. */
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const root = new URL('..', import.meta.url).pathname;
@@ -34,37 +31,16 @@ for (const e of entries) {
   }
 }
 
-/* Compile the real artwork module and prove one-of-one artwork. */
-const out = mkdtempSync(join(tmpdir(), 'alqiraa-artwork-'));
-execSync(`./node_modules/.bin/tsc src/reciterArtwork.ts --ignoreConfig --module commonjs --target es2020 --skipLibCheck --outDir ${out}`,
-  { cwd: root, stdio: 'pipe' });
-const { artworkForIndex, reciterArtwork } = createRequire(import.meta.url)(join(out, 'reciterArtwork.js'));
-const signatures = new Map(); const palettes = new Map(); const patterns = new Set();
-entries.forEach((e, i) => {
-  const art = artworkForIndex(i);
-  if (signatures.has(art.signature)) fail.push(`shared artwork signature: ${e.label} = ${signatures.get(art.signature)}`);
-  signatures.set(art.signature, e.label);
-  const palette = [art.deep, art.mid, art.bright, art.accent].join('|');
-  if (palettes.has(palette)) fail.push(`shared artwork palette: ${e.label} = ${palettes.get(palette)}`);
-  palettes.set(palette, e.label);
-  patterns.add(art.pattern);
-  // Lookup by id (and by label, as the mini-player does) must land
-  // on the same artwork — a reciter looks like himself everywhere.
-  if (reciterArtwork(e.id).signature !== art.signature) fail.push(`artwork lookup by id mismatch for ${e.label}`);
-  if (reciterArtwork(undefined, e.label).signature !== art.signature) fail.push(`artwork lookup by label mismatch for ${e.label}`);
-});
-if (patterns.size < 12) fail.push(`expected 12 artwork pattern families, found ${patterns.size}`);
-
-/* The avatar must actually render the artwork, both platforms. */
+/* The avatar must be just the face — no artwork treatment. */
 const ui = readFileSync(join(root, 'src/ui.tsx'), 'utf8');
 const avatar = ui.slice(ui.indexOf('export const ReciterAvatar'), ui.indexOf('/** Hairline divider'));
-if (!ui.includes("from './reciterArtwork'")) fail.push('ui.tsx does not use reciterArtwork');
-if (!avatar.includes('ReciterArtworkPattern')) fail.push('ReciterAvatar does not render the artwork pattern');
-if (avatar.includes("Platform.OS === 'android'")) fail.push('ReciterAvatar has an Android-only fallback (shared flat artwork)');
-if (!avatar.includes('art.accent')) fail.push('ReciterAvatar ring is not the reciter\'s own accent');
+for (const banned of ['ReciterArtwork', 'reciterArtwork', 'LinearGradient', 'Pattern', 'artwork']) {
+  if (avatar.includes(banned)) fail.push(`ReciterAvatar contains artwork treatment (${banned}) — just faces`);
+}
+if (!avatar.includes('ExpoImage')) fail.push('ReciterAvatar does not render the real face photo');
 
 const withPhoto = entries.filter(e => e.photo).length;
 const surahAudio = (src.match(/surahAudio: true/g) || []).length;
-console.log(`reciters: ${entries.length} persons · real photos: ${withPhoto} · own artwork: ${signatures.size}/${entries.length} unique · patterns: ${patterns.size} · whole-surah voices: ${surahAudio}`);
+console.log(`reciters: ${entries.length} persons · real faces: ${withPhoto}/${entries.length} · no licence-safe face yet: ${entries.length - withPhoto} (plain initials, no artwork) · whole-surah voices: ${surahAudio}`);
 if (fail.length) { console.error(fail.join('\n')); process.exit(1); }
-console.log('check:reciters ✓ every reciter has his own artwork, no two alike');
+console.log('check:reciters ✓ just faces, no artwork treatment, honest count');

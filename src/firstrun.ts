@@ -281,11 +281,11 @@ export type WhatsNewRelease = {
  */
 export const WHATS_NEW_RELEASES: WhatsNewRelease[] = [
   {
-    version: '2.32.5',
+    version: '2.32.6',
     title: "What's New",
-    intro: 'Every reciter, his own artwork.',
+    intro: 'Just faces, no artwork.',
     items: [
-      { icon: 'person.crop.circle.fill', title: '97 artworks, no two alike', body: 'Every one of the 97 reciters now has his own artwork — his own colours and pattern. Real faces stay where we have them, inside his own artwork ring; nobody shares artwork with anyone else.' },
+      { icon: 'person.crop.circle.fill', title: 'Real faces, plain', body: 'Reciters with a freely-shareable portrait now show just their real face — no artwork ring, no background treatment. Where no such portrait exists, a plain initial stands in instead of decorative artwork.' },
     ],
   },
   {
