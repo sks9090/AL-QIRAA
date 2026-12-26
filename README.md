@@ -43,15 +43,62 @@ between devices — never as a gate.
 
 Real screens from the app on a real phone — no mock-ups.
 
+### 📖 Read
+
 <table>
   <tr>
-    <td align="center"><img src="./docs/screenshots/quran-reader.svg" alt="Quran reader showing an ayah with word-by-word meanings and tafsir choices" width="190" /><br /><sub><b>Quran reader</b><br />Word by word &amp; tafsir</sub></td>
-    <td align="center"><img src="./docs/screenshots/ask-alqiraa.svg" alt="Ask ALQIRAA tab with topic chips and example questions" width="190" /><br /><sub><b>Ask ALQIRAA</b><br />Answers with sources</sub></td>
-    <td align="center"><img src="./docs/screenshots/my-reminders.svg" alt="My Reminders screen for creating a reminder by prayer or by clock" width="190" /><br /><sub><b>My Reminders</b><br />Your own times</sub></td>
-    <td align="center"><img src="./docs/screenshots/more-library.svg" alt="More tab showing the library: adhkar, hifz memorisation, notes and prayer tracker" width="190" /><br /><sub><b>More</b><br />Your library &amp; settings</sub></td>
+    <td align="center"><img src="./docs/screenshots/home-verse.svg" alt="Home — Verse of the day" width="170" /><br /><sub><b>Home</b><br />Verse of the day</sub></td>
+    <td align="center"><img src="./docs/screenshots/quran-list.svg" alt="Quran — 114 surahs, search & jump" width="170" /><br /><sub><b>Quran</b><br />114 surahs, search & jump</sub></td>
+    <td align="center"><img src="./docs/screenshots/surah-reader.svg" alt="Surah reader — Play the whole surah" width="170" /><br /><sub><b>Surah reader</b><br />Play the whole surah</sub></td>
+    <td align="center"><img src="./docs/screenshots/mushaf-page.svg" alt="Mushaf pages — 604-page Madani layout" width="170" /><br /><sub><b>Mushaf pages</b><br />604-page Madani layout</sub></td>
+    <td align="center"><img src="./docs/screenshots/quran-reader.svg" alt="Ayah detail — Word by word & tafsir" width="170" /><br /><sub><b>Ayah detail</b><br />Word by word & tafsir</sub></td>
   </tr>
 </table>
 
+### 🎧 Listen
+
+<table>
+  <tr>
+    <td align="center"><img src="./docs/screenshots/now-playing.svg" alt="Now Playing — Continuous recitation" width="170" /><br /><sub><b>Now Playing</b><br />Continuous recitation</sub></td>
+    <td align="center"><img src="./docs/screenshots/reciters.svg" alt="Reciters — Tap a face and listen" width="170" /><br /><sub><b>Reciters</b><br />Tap a face and listen</sub></td>
+    <td align="center"><img src="./docs/screenshots/playlist-player.svg" alt="Your playlist — Playlists you create" width="170" /><br /><sub><b>Your playlist</b><br />Playlists you create</sub></td>
+    <td align="center"><img src="./docs/screenshots/downloads-library.svg" alt="Downloads & Library — Offline, no account needed" width="170" /><br /><sub><b>Downloads & Library</b><br />Offline, no account needed</sub></td>
+  </tr>
+</table>
+
+### 🕌 Pray & Remember
+
+<table>
+  <tr>
+    <td align="center"><img src="./docs/screenshots/prayer-times-dark.svg" alt="Prayer times — Dark mode" width="170" /><br /><sub><b>Prayer times</b><br />Dark mode</sub></td>
+    <td align="center"><img src="./docs/screenshots/home-next-prayer.svg" alt="Next prayer — At a glance on Home" width="170" /><br /><sub><b>Next prayer</b><br />At a glance on Home</sub></td>
+    <td align="center"><img src="./docs/screenshots/my-reminders.svg" alt="My Reminders — Your own times" width="170" /><br /><sub><b>My Reminders</b><br />Your own times</sub></td>
+    <td align="center"><img src="./docs/screenshots/morning-adhkar.svg" alt="Morning adhkar — With counters" width="170" /><br /><sub><b>Morning adhkar</b><br />With counters</sub></td>
+    <td align="center"><img src="./docs/screenshots/tasbih.svg" alt="Tasbih — Digital dhikr counter" width="170" /><br /><sub><b>Tasbih</b><br />Digital dhikr counter</sub></td>
+  </tr>
+</table>
+
+### 💬 Ask & Explore
+
+<table>
+  <tr>
+    <td align="center"><img src="./docs/screenshots/ask-alqiraa.svg" alt="Ask ALQIRAA — Topics & questions" width="170" /><br /><sub><b>Ask ALQIRAA</b><br />Topics & questions</sub></td>
+    <td align="center"><img src="./docs/screenshots/ask-answer.svg" alt="Ask answers — With sources, never a guess" width="170" /><br /><sub><b>Ask answers</b><br />With sources, never a guess</sub></td>
+    <td align="center"><img src="./docs/screenshots/more-library.svg" alt="More — Your library & settings" width="170" /><br /><sub><b>More</b><br />Your library & settings</sub></td>
+  </tr>
+</table>
+
+### 👤 Yours
+
+<table>
+  <tr>
+    <td align="center"><img src="./docs/screenshots/profile.svg" alt="Profile — Your reading & streak" width="170" /><br /><sub><b>Profile</b><br />Your reading & streak</sub></td>
+    <td align="center"><img src="./docs/screenshots/edit-profile.svg" alt="Edit profile — Name, photo & goal" width="170" /><br /><sub><b>Edit profile</b><br />Name, photo & goal</sub></td>
+    <td align="center"><img src="./docs/screenshots/settings.svg" alt="Settings — Language, athans & more" width="170" /><br /><sub><b>Settings</b><br />Language, athans & more</sub></td>
+    <td align="center"><img src="./docs/screenshots/app-logo.svg" alt="The logo — ALQIRAA" width="170" /><br /><sub><b>The logo</b><br />ALQIRAA</sub></td>
+    <td align="center"><img src="./docs/screenshots/icon-tiles.svg" alt="Icon tiles — Colourful, everywhere" width="170" /><br /><sub><b>Icon tiles</b><br />Colourful, everywhere</sub></td>
+  </tr>
+</table>
 ---
 
 ## ✨ At a Glance
