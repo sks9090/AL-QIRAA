@@ -1,5 +1,8 @@
 export const K = {
   "ar": {
+    "The whole Quran, one tap offline.": "القرآن كله، بضغطة واحدة دون اتصال.",
+    "Complete Quran pack": "حزمة القرآن كاملًا",
+    "Downloads now starts with a Complete Quran pack — all 114 surahs, text and recitation, in one tap. Already-saved surahs are skipped, so it resumes where it left off.": "تبدأ التنزيلات الآن بحزمة القرآن كاملًا — 114 سورة كلها، النص والتلاوة، بضغطة واحدة. تُتخطى السور المحفوظة بالفعل، لذا تستأنف من حيث توقفت.",
     "Backup buttons, the same size.": "أزرار النسخ الاحتياطي، بالحجم نفسه.",
     "Save and Restore, equal": "حفظ واستعادة، متساويان",
     "The Save backup and Restore backup buttons are now exactly the same size — same pill, same text, same icon.": "زرا حفظ النسخة الاحتياطية واستعادة النسخة الاحتياطية الآن بالحجم نفسه تمامًا — الحبة نفسها، والنص نفسه، والأيقونة نفسها.",
@@ -27,6 +30,9 @@ export const K = {
     "On newer Android, ALQIRAA asks for exact-alarm permission so prayer alerts are never silently delayed.": "في أندرويد الأحدث، يطلب القراءة إذن المنبه الدقيق حتى لا تتأخر تنبيهات الصلاة بصمت أبدًا.",
   },
   "ur": {
+    "The whole Quran, one tap offline.": "پورا قرآن، ایک ٹیپ میں آف لائن۔",
+    "Complete Quran pack": "مکمل قرآن پیک",
+    "Downloads now starts with a Complete Quran pack — all 114 surahs, text and recitation, in one tap. Already-saved surahs are skipped, so it resumes where it left off.": "ڈاؤن لوڈز اب مکمل قرآن پیک سے شروع ہوتے ہیں — تمام 114 سورتیں، متن اور تلاوت، ایک ٹیپ میں۔ پہلے سے محفوظ سورتیں چھوڑ دی جاتی ہیں، لہٰذا یہ وہیں سے جاری رہتا ہے جہاں رکا تھا۔",
     "Backup buttons, the same size.": "بیک اپ بٹن، ایک ہی سائز کے۔",
     "Save and Restore, equal": "محفوظ اور بحال، برابر",
     "The Save backup and Restore backup buttons are now exactly the same size — same pill, same text, same icon.": "بیک اپ محفوظ کریں اور بیک اپ بحال کریں کے بٹن اب بالکل ایک ہی سائز کے ہیں — ایک ہی گولی، ایک ہی متن، ایک ہی آئیکن۔",
@@ -54,6 +60,9 @@ export const K = {
     "On newer Android, ALQIRAA asks for exact-alarm permission so prayer alerts are never silently delayed.": "نئے Android پر القراءة درست الارم کی اجازت مانگتا ہے تاکہ نماز کے الرٹ کبھی خاموشی سے مؤخر نہ ہوں۔",
   },
   "fr": {
+    "The whole Quran, one tap offline.": "Tout le Coran, hors ligne en un toucher.",
+    "Complete Quran pack": "Pack Coran complet",
+    "Downloads now starts with a Complete Quran pack — all 114 surahs, text and recitation, in one tap. Already-saved surahs are skipped, so it resumes where it left off.": "Les téléchargements commencent désormais par le pack Coran complet — les 114 sourates, texte et récitation, en un toucher. Les sourates déjà enregistrées sont ignorées, donc il reprend où il s'était arrêté.",
     "Backup buttons, the same size.": "Les boutons de sauvegarde, à la même taille.",
     "Save and Restore, equal": "Enregistrer et restaurer, à égalité",
     "The Save backup and Restore backup buttons are now exactly the same size — same pill, same text, same icon.": "Les boutons Enregistrer la sauvegarde et Restaurer la sauvegarde ont maintenant exactement la même taille — même pastille, même texte, même icône.",
@@ -81,6 +90,9 @@ export const K = {
     "On newer Android, ALQIRAA asks for exact-alarm permission so prayer alerts are never silently delayed.": "Sur Android récent, ALQIRAA demande l'autorisation d'alarme exacte pour que les alertes de prière ne soient jamais retardées.",
   },
   "es": {
+    "The whole Quran, one tap offline.": "Todo el Corán, sin conexión con un toque.",
+    "Complete Quran pack": "Paquete Corán completo",
+    "Downloads now starts with a Complete Quran pack — all 114 surahs, text and recitation, in one tap. Already-saved surahs are skipped, so it resumes where it left off.": "Las descargas empiezan ahora con el paquete Corán completo: las 114 suras, texto y recitación, con un toque. Las suras ya guardadas se omiten, así que continúa donde se quedó.",
     "Backup buttons, the same size.": "Botones de copia, del mismo tamaño.",
     "Save and Restore, equal": "Guardar y restaurar, iguales",
     "The Save backup and Restore backup buttons are now exactly the same size — same pill, same text, same icon.": "Los botones Guardar copia y Restaurar copia ahora tienen exactamente el mismo tamaño: misma pastilla, mismo texto, mismo icono.",
@@ -108,6 +120,9 @@ export const K = {
     "On newer Android, ALQIRAA asks for exact-alarm permission so prayer alerts are never silently delayed.": "En Android nuevo, ALQIRAA pide permiso de alarma exacta para que las alertas de oración nunca se retrasen en silencio.",
   },
   "tr": {
+    "The whole Quran, one tap offline.": "Kur'an'ın tamamı, tek dokunuşla çevrimdışı.",
+    "Complete Quran pack": "Kur'an'ın Tamamı Paketi",
+    "Downloads now starts with a Complete Quran pack — all 114 surahs, text and recitation, in one tap. Already-saved surahs are skipped, so it resumes where it left off.": "İndirmeler artık Kur'an'ın Tamamı paketiyle başlıyor — 114 surenin hepsi, metin ve tilavet, tek dokunuşla. Zaten kaydedilmiş sureler atlanır, böylece kaldığı yerden devam eder.",
     "Backup buttons, the same size.": "Yedek düğmeleri, aynı boyutta.",
     "Save and Restore, equal": "Kaydet ve geri yükle, eşit",
     "The Save backup and Restore backup buttons are now exactly the same size — same pill, same text, same icon.": "Yedeği kaydet ve Yedeği geri yükle düğmeleri artık tam olarak aynı boyutta — aynı hap, aynı metin, aynı simge.",
@@ -135,6 +150,9 @@ export const K = {
     "On newer Android, ALQIRAA asks for exact-alarm permission so prayer alerts are never silently delayed.": "Yeni Android'de ALQIRAA, namaz uyarıları sessizce gecikmesin diye tam alarm izni ister.",
   },
   "id": {
+    "The whole Quran, one tap offline.": "Seluruh Al-Qur'an, offline dalam satu ketukan.",
+    "Complete Quran pack": "Paket Al-Qur'an Lengkap",
+    "Downloads now starts with a Complete Quran pack — all 114 surahs, text and recitation, in one tap. Already-saved surahs are skipped, so it resumes where it left off.": "Unduhan kini dimulai dengan paket Al-Qur'an Lengkap — semua 114 surah, teks dan tilawah, dalam satu ketukan. Surah yang sudah tersimpan dilewati, jadi dilanjutkan dari tempat berhenti.",
     "Backup buttons, the same size.": "Tombol cadangan, ukuran yang sama.",
     "Save and Restore, equal": "Simpan dan pulihkan, setara",
     "The Save backup and Restore backup buttons are now exactly the same size — same pill, same text, same icon.": "Tombol Simpan cadangan dan Pulihkan cadangan kini berukuran persis sama — pil yang sama, teks yang sama, ikon yang sama.",
@@ -162,6 +180,9 @@ export const K = {
     "On newer Android, ALQIRAA asks for exact-alarm permission so prayer alerts are never silently delayed.": "Di Android baru, ALQIRAA meminta izin alarm tepat agar peringatan salat tidak pernah tertunda diam-diam.",
   },
   "ms": {
+    "The whole Quran, one tap offline.": "Seluruh Al-Quran, luar talian dengan satu ketikan.",
+    "Complete Quran pack": "Pek Al-Quran Lengkap",
+    "Downloads now starts with a Complete Quran pack — all 114 surahs, text and recitation, in one tap. Already-saved surahs are skipped, so it resumes where it left off.": "Muat turun kini bermula dengan pek Al-Quran Lengkap — kesemua 114 surah, teks dan bacaan, dengan satu ketikan. Surah yang sudah disimpan dilangkau, jadi ia bersambung dari tempat ia berhenti.",
     "Backup buttons, the same size.": "Butang sandaran, saiz yang sama.",
     "Save and Restore, equal": "Simpan dan pulihkan, setara",
     "The Save backup and Restore backup buttons are now exactly the same size — same pill, same text, same icon.": "Butang Simpan sandaran dan Pulihkan sandaran kini bersaiz tepat sama — pil yang sama, teks yang sama, ikon yang sama.",
@@ -189,6 +210,9 @@ export const K = {
     "On newer Android, ALQIRAA asks for exact-alarm permission so prayer alerts are never silently delayed.": "Pada Android baharu, ALQIRAA meminta kebenaran penggera tepat supaya amaran solat tidak pernah tertunda secara senyap.",
   },
   "so": {
+    "The whole Quran, one tap offline.": "Qur'aanka oo dhan, hal taabasho offline.",
+    "Complete Quran pack": "Xirmada Qur'aanka oo Dhan",
+    "Downloads now starts with a Complete Quran pack — all 114 surahs, text and recitation, in one tap. Already-saved surahs are skipped, so it resumes where it left off.": "Soo dejintu hadda waxay ku bilaabataa xirmada Qur'aanka oo Dhan — 114-ka suurad oo dhan, qoraalka iyo akhriska, hal taabasho. Suuradaha hore u kaydsan waa la dhaafaa, sidaas darteed waxay ka sii socotaa meeshii ay joogsatay.",
     "Backup buttons, the same size.": "Badhamada kaydka, isku cabbir.",
     "Save and Restore, equal": "Keydi iyo soo celi, isle'eg",
     "The Save backup and Restore backup buttons are now exactly the same size — same pill, same text, same icon.": "Badhamada Keydi kaydka iyo Soo celi kaydka hadda waa isku cabbir sax ah — kaniini isku mid ah, qoraal isku mid ah, astaanta isku mid ah.",

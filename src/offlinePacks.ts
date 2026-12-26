@@ -1,6 +1,6 @@
 /**
  * Offline packs: curated surah sets downloaded in one tap (text +
- * recitation audio for your chosen reciter), so a journey, a
+ * recitation audio for your chosen reciter), so the whole Quran, a journey, a
  * Ramadan night or a flight is covered without picking through
  * 114 rows. Packs are just lists — the files land in the same
  * per-surah store as everything else, so deleting a surah below
@@ -19,6 +19,16 @@ const range = (from: number, to: number): number[] =>
   Array.from({ length: to - from + 1 }, (_, i) => from + i);
 
 export const OFFLINE_PACKS: OfflinePack[] = [
+  {
+    // First, and biggest: Zakaria, 2026-12-26 — users must be able
+    // to install EVERYTHING as one obvious package, not hunt for
+    // separate download-all buttons further down the screen.
+    id: 'complete',
+    title: 'Complete Quran',
+    subtitle: 'Every surah — the whole Quran, text and recitation, ready offline',
+    icon: 'book.pages.fill',
+    surahs: range(1, 114),
+  },
   {
     id: 'juz-amma',
     title: 'Juz Amma',
