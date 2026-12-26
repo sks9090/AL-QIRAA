@@ -2,7 +2,7 @@
 
 <img src="./assets/logo.svg" alt="ALQIRAA logo" width="120" />
 
-# ALQIRAA
+# AL-QIRAA
 
 **القراءة** · *“The Reading”*
 
@@ -339,7 +339,7 @@ remain under their own terms, credited above.
 
 <div align="center">
 
-**ALQIRAA** · Made by **Zakaria**
+**AL-QIRAA** · Made by **Zakaria**
 
 *Free for the ummah, forever. May it be a sadaqah jariyah for everyone who
 builds, shares and reads with it.* 🤲
