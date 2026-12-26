@@ -1,5 +1,8 @@
 export const K = {
   "ar": {
+    "Backup buttons, the same size.": "أزرار النسخ الاحتياطي، بالحجم نفسه.",
+    "Save and Restore, equal": "حفظ واستعادة، متساويان",
+    "The Save backup and Restore backup buttons are now exactly the same size — same pill, same text, same icon.": "زرا حفظ النسخة الاحتياطية واستعادة النسخة الاحتياطية الآن بالحجم نفسه تمامًا — الحبة نفسها، والنص نفسه، والأيقونة نفسها.",
     "Beautiful Android icons, redrawn.": "أيقونات أندرويد جميلة، أُعيد رسمها.",
     "Every Android icon redrawn": "كل أيقونة أندرويد أُعيد رسمها",
     "All Android icons have been redrawn to match the iPhone shapes, weights and sizes — cleaner, bolder and more consistent everywhere.": "أُعيد رسم كل أيقونات أندرويد لتطابق أشكال آيفون وأوزانها وأحجامها — أنظف وأوضح وأكثر اتساقًا في كل مكان.",
@@ -24,6 +27,9 @@ export const K = {
     "On newer Android, ALQIRAA asks for exact-alarm permission so prayer alerts are never silently delayed.": "في أندرويد الأحدث، يطلب القراءة إذن المنبه الدقيق حتى لا تتأخر تنبيهات الصلاة بصمت أبدًا.",
   },
   "ur": {
+    "Backup buttons, the same size.": "بیک اپ بٹن، ایک ہی سائز کے۔",
+    "Save and Restore, equal": "محفوظ اور بحال، برابر",
+    "The Save backup and Restore backup buttons are now exactly the same size — same pill, same text, same icon.": "بیک اپ محفوظ کریں اور بیک اپ بحال کریں کے بٹن اب بالکل ایک ہی سائز کے ہیں — ایک ہی گولی، ایک ہی متن، ایک ہی آئیکن۔",
     "Beautiful Android icons, redrawn.": "خوبصورت اینڈرائیڈ آئیکنز، نئے سرے سے بنائے گئے۔",
     "Every Android icon redrawn": "ہر اینڈرائیڈ آئیکن نئے سرے سے بنایا گیا",
     "All Android icons have been redrawn to match the iPhone shapes, weights and sizes — cleaner, bolder and more consistent everywhere.": "تمام اینڈرائیڈ آئیکنز آئی فون کی شکلوں، وزن اور سائز سے ملانے کے لیے نئے سرے سے بنائے گئے ہیں — ہر جگہ صاف، نمایاں اور یکساں۔",
@@ -48,6 +54,9 @@ export const K = {
     "On newer Android, ALQIRAA asks for exact-alarm permission so prayer alerts are never silently delayed.": "نئے Android پر القراءة درست الارم کی اجازت مانگتا ہے تاکہ نماز کے الرٹ کبھی خاموشی سے مؤخر نہ ہوں۔",
   },
   "fr": {
+    "Backup buttons, the same size.": "Les boutons de sauvegarde, à la même taille.",
+    "Save and Restore, equal": "Enregistrer et restaurer, à égalité",
+    "The Save backup and Restore backup buttons are now exactly the same size — same pill, same text, same icon.": "Les boutons Enregistrer la sauvegarde et Restaurer la sauvegarde ont maintenant exactement la même taille — même pastille, même texte, même icône.",
     "Beautiful Android icons, redrawn.": "De belles icônes Android, redessinées.",
     "Every Android icon redrawn": "Chaque icône Android redessinée",
     "All Android icons have been redrawn to match the iPhone shapes, weights and sizes — cleaner, bolder and more consistent everywhere.": "Toutes les icônes Android ont été redessinées pour correspondre aux formes, graisses et tailles de l'iPhone — plus nettes, plus marquées et plus cohérentes partout.",
@@ -72,6 +81,9 @@ export const K = {
     "On newer Android, ALQIRAA asks for exact-alarm permission so prayer alerts are never silently delayed.": "Sur Android récent, ALQIRAA demande l'autorisation d'alarme exacte pour que les alertes de prière ne soient jamais retardées.",
   },
   "es": {
+    "Backup buttons, the same size.": "Botones de copia, del mismo tamaño.",
+    "Save and Restore, equal": "Guardar y restaurar, iguales",
+    "The Save backup and Restore backup buttons are now exactly the same size — same pill, same text, same icon.": "Los botones Guardar copia y Restaurar copia ahora tienen exactamente el mismo tamaño: misma pastilla, mismo texto, mismo icono.",
     "Beautiful Android icons, redrawn.": "Iconos de Android bonitos, redibujados.",
     "Every Android icon redrawn": "Cada icono de Android redibujado",
     "All Android icons have been redrawn to match the iPhone shapes, weights and sizes — cleaner, bolder and more consistent everywhere.": "Todos los iconos de Android se han redibujado para coincidir con las formas, pesos y tamaños del iPhone: más limpios, marcados y coherentes en todas partes.",
@@ -96,6 +108,9 @@ export const K = {
     "On newer Android, ALQIRAA asks for exact-alarm permission so prayer alerts are never silently delayed.": "En Android nuevo, ALQIRAA pide permiso de alarma exacta para que las alertas de oración nunca se retrasen en silencio.",
   },
   "tr": {
+    "Backup buttons, the same size.": "Yedek düğmeleri, aynı boyutta.",
+    "Save and Restore, equal": "Kaydet ve geri yükle, eşit",
+    "The Save backup and Restore backup buttons are now exactly the same size — same pill, same text, same icon.": "Yedeği kaydet ve Yedeği geri yükle düğmeleri artık tam olarak aynı boyutta — aynı hap, aynı metin, aynı simge.",
     "Beautiful Android icons, redrawn.": "Güzel Android simgeleri, yeniden çizildi.",
     "Every Android icon redrawn": "Her Android simgesi yeniden çizildi",
     "All Android icons have been redrawn to match the iPhone shapes, weights and sizes — cleaner, bolder and more consistent everywhere.": "Tüm Android simgeleri iPhone şekilleri, kalınlıkları ve boyutlarıyla eşleşecek şekilde yeniden çizildi — her yerde daha temiz, belirgin ve tutarlı.",
@@ -120,6 +135,9 @@ export const K = {
     "On newer Android, ALQIRAA asks for exact-alarm permission so prayer alerts are never silently delayed.": "Yeni Android'de ALQIRAA, namaz uyarıları sessizce gecikmesin diye tam alarm izni ister.",
   },
   "id": {
+    "Backup buttons, the same size.": "Tombol cadangan, ukuran yang sama.",
+    "Save and Restore, equal": "Simpan dan pulihkan, setara",
+    "The Save backup and Restore backup buttons are now exactly the same size — same pill, same text, same icon.": "Tombol Simpan cadangan dan Pulihkan cadangan kini berukuran persis sama — pil yang sama, teks yang sama, ikon yang sama.",
     "Beautiful Android icons, redrawn.": "Ikon Android yang indah, digambar ulang.",
     "Every Android icon redrawn": "Setiap ikon Android digambar ulang",
     "All Android icons have been redrawn to match the iPhone shapes, weights and sizes — cleaner, bolder and more consistent everywhere.": "Semua ikon Android telah digambar ulang agar sesuai dengan bentuk, ketebalan, dan ukuran iPhone — lebih bersih, tegas, dan konsisten di mana pun.",
@@ -144,6 +162,9 @@ export const K = {
     "On newer Android, ALQIRAA asks for exact-alarm permission so prayer alerts are never silently delayed.": "Di Android baru, ALQIRAA meminta izin alarm tepat agar peringatan salat tidak pernah tertunda diam-diam.",
   },
   "ms": {
+    "Backup buttons, the same size.": "Butang sandaran, saiz yang sama.",
+    "Save and Restore, equal": "Simpan dan pulihkan, setara",
+    "The Save backup and Restore backup buttons are now exactly the same size — same pill, same text, same icon.": "Butang Simpan sandaran dan Pulihkan sandaran kini bersaiz tepat sama — pil yang sama, teks yang sama, ikon yang sama.",
     "Beautiful Android icons, redrawn.": "Ikon Android yang cantik, dilukis semula.",
     "Every Android icon redrawn": "Setiap ikon Android dilukis semula",
     "All Android icons have been redrawn to match the iPhone shapes, weights and sizes — cleaner, bolder and more consistent everywhere.": "Semua ikon Android telah dilukis semula untuk sepadan dengan bentuk, ketebalan dan saiz iPhone — lebih bersih, menyerlah dan konsisten di mana-mana.",
@@ -168,6 +189,9 @@ export const K = {
     "On newer Android, ALQIRAA asks for exact-alarm permission so prayer alerts are never silently delayed.": "Pada Android baharu, ALQIRAA meminta kebenaran penggera tepat supaya amaran solat tidak pernah tertunda secara senyap.",
   },
   "so": {
+    "Backup buttons, the same size.": "Badhamada kaydka, isku cabbir.",
+    "Save and Restore, equal": "Keydi iyo soo celi, isle'eg",
+    "The Save backup and Restore backup buttons are now exactly the same size — same pill, same text, same icon.": "Badhamada Keydi kaydka iyo Soo celi kaydka hadda waa isku cabbir sax ah — kaniini isku mid ah, qoraal isku mid ah, astaanta isku mid ah.",
     "Beautiful Android icons, redrawn.": "Icons Android oo qurux badan, dib loo sawirray.",
     "Every Android icon redrawn": "Icon kasta oo Android dib loo sawirray",
     "All Android icons have been redrawn to match the iPhone shapes, weights and sizes — cleaner, bolder and more consistent everywhere.": "Dhammaan icons-ka Android dib ayaa loo sawirray si ay ula mid noqdaan qaababka, culeyska iyo cabbirka iPhone — nadiif, muuqda oo isku mid ah meel kasta.",

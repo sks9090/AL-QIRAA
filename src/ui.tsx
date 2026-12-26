@@ -1023,10 +1023,18 @@ export const Chip = memo(function Chip({ label, active, onPress, accessibilityLa
   );
 });
 
-export const PrimaryButton = memo(function PrimaryButton({ label, onPress, icon, disabled, loading, style }: {
+export const PrimaryButton = memo(function PrimaryButton({ label, onPress, icon, disabled, loading, style, fixedLabelSize, fixedIconSize, fixedPaddingHorizontal }: {
   label: string; onPress: () => void; icon?: string; disabled?: boolean; loading?: boolean; style?: StyleProp<ViewStyle>;
+  /** Equal-pair buttons (Save/Restore backup): one shared fixed label
+   *  size, icon size and padding, and NO adjustsFontSizeToFit — the
+   *  auto-shrink is what made the longer "Restore backup" label render
+   *  smaller than "Save backup" (Zakaria, 2026-12-26). Long labels in
+   *  other languages wrap to a second line at the same size instead
+   *  of shrinking. Guarded by scripts/check-backup-buttons.mjs. */
+  fixedLabelSize?: number; fixedIconSize?: number; fixedPaddingHorizontal?: number;
 }) {
   const colors = useColors();
+  const fixed = fixedLabelSize != null;
   return (
     <PressScale onPress={onPress} haptic="light" busy={!!loading}
       accessibilityLabel={loading ? `${label}, loading` : label} disabled={disabled || loading}
@@ -1034,11 +1042,14 @@ export const PrimaryButton = memo(function PrimaryButton({ label, onPress, icon,
         backgroundColor: colors.primary, shadowColor: colors.primary,
         shadowOpacity: 0.22, ...shadow.button,
         ...(Platform.OS === 'android' ? { borderRadius: 16, elevation: 2 } : null),
+        ...(fixedPaddingHorizontal != null ? { paddingHorizontal: fixedPaddingHorizontal, gap: 6 } : null),
       }, style]}>
       {loading
         ? <ActivityIndicator color={colors.onPrimary} size="small" />
-        : !!icon && <Icon name={icon} size={17} color={colors.onPrimary} weight="semibold" />}
-      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[s.primaryBtnLabel, { color: colors.onPrimary }]}>{label}</Text>
+        : !!icon && <Icon name={icon} size={fixedIconSize ?? 17} color={colors.onPrimary} weight="semibold" />}
+      {fixed
+        ? <Text numberOfLines={2} style={[s.primaryBtnLabel, { color: colors.onPrimary, fontSize: fixedLabelSize, lineHeight: fixedLabelSize + 5 }]}>{label}</Text>
+        : <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[s.primaryBtnLabel, { color: colors.onPrimary }]}>{label}</Text>}
     </PressScale>
   );
 });

@@ -281,6 +281,14 @@ export type WhatsNewRelease = {
  */
 export const WHATS_NEW_RELEASES: WhatsNewRelease[] = [
   {
+    version: '2.41.0',
+    title: "What's New",
+    intro: 'Backup buttons, the same size.',
+    items: [
+      { icon: 'checkmark.seal.fill', title: 'Save and Restore, equal', body: 'The Save backup and Restore backup buttons are now exactly the same size — same pill, same text, same icon.' },
+    ],
+  },
+  {
     version: '2.40.0',
     title: "What's New",
     intro: 'Beautiful Android icons, redrawn.',

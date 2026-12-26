@@ -112,6 +112,11 @@ const SurahDownloadRow = memo(function SurahDownloadRow({
   );
 });
 
+/* Save/Restore backup: identical metrics for both buttons, by
+ * construction. Never give one button its own size. */
+const BACKUP_BUTTON_METRICS = { fixedLabelSize: 14, fixedIconSize: 16, fixedPaddingHorizontal: 12 } as const;
+const BACKUP_BUTTON_STYLE = { flex: 1, minHeight: 58, paddingVertical: 10 } as const;
+
 export default function Downloads() {
   const { colors, resolvedTheme } = useTheme();
   const { settings } = useSettings();
@@ -725,15 +730,21 @@ export default function Downloads() {
               Restoring merges — newer edits win, nothing is overwritten blindly.
               A backup contains your notes and highlights — share it only where you trust.
             </Text>
-            {/* Save and Restore are equals: same size, side by side. */}
+            {/* Save and Restore are equals: same pill, same text size,
+                same icon size, side by side. ONE shared metrics object
+                spread into both, fixed size with no auto-shrink — the
+                shrink made "Restore backup" smaller than "Save backup"
+                (Zakaria, 2026-12-26). 14pt fits "Restore backup" on one
+                line in a half-width pill; longer translations wrap to
+                two lines at the same 14pt in the same 58pt pill. */}
             <View style={{ flexDirection: 'row', gap: space.md, marginTop: space.lg, alignItems: 'stretch' }}>
               <View style={{ flex: 1 }}>
                 <PrimaryButton icon="square.and.arrow.up" label="Save backup" onPress={exportLibrary}
-                  style={{ flex: 1 }} />
+                  {...BACKUP_BUTTON_METRICS} style={BACKUP_BUTTON_STYLE} />
               </View>
               <View style={{ flex: 1 }}>
                 <PrimaryButton icon="square.and.arrow.down" label="Restore backup" onPress={importFromFile}
-                  style={{ flex: 1 }} />
+                  {...BACKUP_BUTTON_METRICS} style={BACKUP_BUTTON_STYLE} />
               </View>
             </View>
             <Pressable onPress={() => setShowImport(v => !v)}
