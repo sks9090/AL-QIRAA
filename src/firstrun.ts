@@ -281,6 +281,14 @@ export type WhatsNewRelease = {
  */
 export const WHATS_NEW_RELEASES: WhatsNewRelease[] = [
   {
+    version: '2.43.0',
+    title: "What's New",
+    intro: 'Your memorisation, your plan.',
+    items: [
+      { icon: 'graduationcap.fill', title: 'Plan your own Hifz', body: 'Name your plan, pick your goal surahs or the whole Quran, choose where to start, and set any pace, study days, revision spacing and target date — the plan is yours.' },
+    ],
+  },
+  {
     version: '2.42.0',
     title: "What's New",
     intro: 'The whole Quran, one tap offline.',

@@ -71,6 +71,11 @@ const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const translateCache = new Map<string, string>();
 export function translate(lang: UiLanguage | undefined, text: string): string {
   if (!lang || lang === 'en' || !text || !/[A-Za-z]/.test(text)) return text;
+  // Exact dictionary hits always translate, however long the UI
+  // string (What's New bodies). Quoted source text is never a
+  // dictionary key, so this cannot corrupt a quotation.
+  const exact = DICT[lang]?.[text.trim()];
+  if (exact) return exact;
   // Quoted source text (Quran/hadith translations) is long; UI strings
   // are short. Never phrase-substitute inside a quotation.
   if (text.length > 160) return text;

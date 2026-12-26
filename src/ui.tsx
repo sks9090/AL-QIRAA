@@ -13,6 +13,7 @@ import Reanimated, { useAnimatedStyle, useSharedValue, withSpring, withTiming, w
 import * as Haptics from 'expo-haptics';
 import Svg, { Defs, Path, Pattern, Rect } from 'react-native-svg';
 import { useStore, useColors, useTheme } from './store';
+import { tr } from './i18n';
 import { useOnline } from './net';
 import { ARABIC_FONT, ARABIC_LINE_HEIGHT, motion, radius, shadow, space } from './theme';
 
@@ -149,7 +150,7 @@ export const PressScale = memo(function PressScale({ onPress, onPressIn, onPress
       disabled={disabled}
       hitSlop={hitSlop}
       accessibilityRole={role}
-      accessibilityLabel={accessibilityLabel}
+      accessibilityLabel={accessibilityLabel ? tr(accessibilityLabel) : accessibilityLabel}
       accessibilityHint={accessibilityHint}
       accessibilityValue={accessibilityValue}
       accessibilityState={{
@@ -884,7 +885,7 @@ export const Row = memo(function Row({ icon, iconBg, leading, title, subtitle, v
     <Pressable
       onPress={() => { haptic('selection'); safePress(onPress); }}
       accessibilityRole="button"
-      accessibilityLabel={[title, subtitle, value].filter(Boolean).join(', ')}
+      accessibilityLabel={tr([title, subtitle, value].filter(Boolean).join(', '))}
       style={({ pressed }) => pressed && { backgroundColor: colors.pressed }}>
       {inner}
     </Pressable>
