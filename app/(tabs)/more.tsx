@@ -1,5 +1,5 @@
 import { androidFrozen } from '../../src/FreezeTab';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Text, TextInput } from '../../src/TText';
 import { Alert } from '../../src/alert';
 import { Image as ExpoImage } from 'expo-image';
@@ -99,6 +99,10 @@ function Picker<T extends string | number>({ icon, title, options, value, open, 
   const expandKey = `${session}:${query}`;
   const expanded = expandedKey === expandKey;
   const current = options.find(o => o.id === value);
+  const chevron = useMemo(() => (
+    <Icon name={open ? 'chevron.down' : 'chevron.right'} size={12}
+      color={colors.muted} weight="semibold" />
+  ), [open, colors]);
   const shown = query.trim()
     ? options.filter(o => `${o.label} ${o.arabic ?? ''}`.toLowerCase().includes(query.trim().toLowerCase()))
     : options;
@@ -115,10 +119,7 @@ function Picker<T extends string | number>({ icon, title, options, value, open, 
           would otherwise squeeze the title against the chevron. */}
       <Row icon={icon} title={title} subtitle={current?.label}
         last={last && !open} onPress={onToggle}
-        right={(
-          <Icon name={open ? 'chevron.down' : 'chevron.right'} size={12}
-            color={colors.muted} weight="semibold" />
-        )} />
+        right={chevron} />
       {open && (
         <View accessibilityRole="radiogroup" accessibilityLabel={title}>
           {options.length > 12 && (
@@ -192,6 +193,28 @@ function Picker<T extends string | number>({ icon, title, options, value, open, 
     </>
   );
 }
+
+/** One switch row. Memoised with stable onChange callbacks from
+ * More, so a tab-switch re-render bails instead of rebuilding the
+ * row + Switch. */
+const SwitchRow = memo(function SwitchRow({ icon, title, subtitle, value, onChange, last }: {
+  icon: string; title: string; subtitle?: string;
+  value: boolean; onChange: (on: boolean) => void; last?: boolean;
+}) {
+  const colors = useColors();
+  const trackColor = useMemo(
+    () => ({ true: colors.primary, false: colors.surface2 }), [colors]);
+  return (
+    <Row icon={icon} title={title} subtitle={subtitle} last={last}
+      right={(
+        <Switch value={value}
+          onValueChange={on => { haptic('selection'); onChange(on); }}
+          trackColor={trackColor}
+          ios_backgroundColor={colors.surface2}
+          accessibilityLabel={title} />
+      )} />
+  );
+});
 
 function More() {
   const { colors, settings, update, bookmarks, toggleBookmark, clearAll, streak, readToday } = useStore();
@@ -297,6 +320,74 @@ function More() {
   const togglePicker = useCallback((id: PickerId) => {
     setOpenPicker(prev => (prev === id ? null : id));
   }, []);
+
+  // Row is memoised, but an inline `onPress={() => ...}`
+  // is a new function identity on every render, so every row
+  // re-rendered whenever More did (e.g. on tab switch/unfreeze).
+  // Cache one stable handler per route / picker id instead.
+  const routerRef = useRef(router);
+  routerRef.current = router;
+  const navCacheRef = useRef(new Map<string, () => void>());
+  const navTo = (route: string) => {
+    let fn = navCacheRef.current.get(route);
+    if (!fn) {
+      fn = () => routerRef.current.push(route as never);
+      navCacheRef.current.set(route, fn);
+    }
+    return fn;
+  };
+  const toggleCacheRef = useRef(new Map<PickerId, () => void>());
+  const togglePickerFor = (id: PickerId) => {
+    let fn = toggleCacheRef.current.get(id);
+    if (!fn) {
+      fn = () => togglePicker(id);
+      toggleCacheRef.current.set(id, fn);
+    }
+    return fn;
+  };
+  const selectTranslation = useCallback((id: string) => {
+    update({ translation: id }); setOpenPicker(null);
+  }, [update]);
+  const selectReciter = useCallback((id: string) => {
+    stopPreview(); update({ reciter: id }); setOpenPicker(null);
+  }, [stopPreview, update]);
+  const toggleReciterPicker = useCallback(() => {
+    if (openPicker === 'reciter') stopPreview();
+    togglePicker('reciter');
+  }, [openPicker, stopPreview, togglePicker]);
+  const selectLanguage = useCallback((id: string) => {
+    update({ uiLanguage: id as UiLanguage }); setOpenPicker(null);
+  }, [update]);
+  const selectMethod = useCallback((id: number) => {
+    const next = { ...settings, method: id, methodAuto: false };
+    update({ method: id, methodAuto: false });
+    syncPrayerNotifications(next, placeFromSettings(next), true).catch(() => {});
+    setOpenPicker(null);
+  }, [settings, update]);
+  const setShowTranslation = useCallback((on: boolean) => {
+    update({ showTranslation: on });
+  }, [update]);
+  const setShowTransliteration = useCallback((on: boolean) => {
+    update({ showTransliteration: on });
+  }, [update]);
+  const setMethodAuto = useCallback((on: boolean) => {
+    const method = on
+      ? suggestedMethodForPlace({
+        countryCode: settings.countryCode, country: settings.country,
+        latitude: settings.latitude, longitude: settings.longitude,
+      })
+      : settings.method;
+    const next = { ...settings, methodAuto: on, method };
+    update({ methodAuto: on, method });
+    syncPrayerNotifications(next, placeFromSettings(next), true).catch(() => {});
+  }, [settings, update]);
+  const toggleShowAllBookmarks = useCallback(() => {
+    setShowAllBookmarks(v => !v);
+  }, []);
+  // Stable option-list identities (were re-mapped every render).
+  const reciterOptions = useMemo(() => RECITERS.map(r => ({ ...r })), []);
+  const languageOptions = useMemo(
+    () => UI_LANGUAGES.map(l => ({ id: l.id, label: `${l.native} · ${l.label}` })), []);
 
   /**
    * "Use my location": foreground permission only. On grant we take one
@@ -448,6 +539,10 @@ function More() {
   const visibleBookmarks = useMemo(
     () => (showAllBookmarks ? bookmarks : bookmarks.slice(0, 3)),
     [bookmarks, showAllBookmarks]);
+  const bookmarksChevron = useMemo(() => (
+    <Icon name={showAllBookmarks ? 'chevron.up' : 'chevron.down'} size={12}
+      color={colors.muted} weight="semibold" />
+  ), [showAllBookmarks, colors]);
   // One identity for every switch on the screen, not a fresh object
   // per row per render.
   const switchTrack = useMemo(
@@ -456,20 +551,6 @@ function More() {
   const profileSub = auth.user
     ? 'Signed in'
     : 'Sign in optional — everything works without an account';
-
-  const switchRow = (
-    icon: string, title: string, subtitle: string | undefined,
-    value: boolean, onChange: (on: boolean) => void, last?: boolean,
-  ) => (
-    <Row icon={icon} title={title} subtitle={subtitle} last={last}
-      right={(
-        <Switch value={value}
-          onValueChange={on => { haptic('selection'); onChange(on); }}
-          trackColor={switchTrack}
-          ios_backgroundColor={colors.surface2}
-          accessibilityLabel={title} />
-      )} />
-  );
 
   return (
     <ScrollView ref={scrollRef as never} style={{ flex: 1, backgroundColor: colors.bg }}
@@ -522,11 +603,11 @@ function More() {
         <Group>
           <Row icon="music.note.list" title="Your Playlists"
             subtitle="Your surahs, your order, your picture — fully editable"
-            onPress={() => router.push('/playlists')} />
-          <Row icon="hands.sparkles.fill" title="Adhkar" subtitle="Morning, evening and daily duas with counters" onPress={() => router.push('/adhkar')} />
+            onPress={navTo('/playlists')} />
+          <Row icon="hands.sparkles.fill" title="Adhkar" subtitle="Morning, evening and daily duas with counters" onPress={navTo('/adhkar')} />
           <Row icon="graduationcap.fill" title="Hifz memorisation"
             subtitle="Daily portion and spaced revision, at your pace"
-            onPress={() => router.push('/hifz')} />
+            onPress={navTo('/hifz')} />
           {bookmarks.length === 0 ? (
             <Row icon="bookmark.fill" title="No bookmarks yet" last
               subtitle="Tap any ayah while reading and choose Bookmark." />
@@ -561,11 +642,8 @@ function More() {
               ))}
               {bookmarks.length > 3 && (
                 <Row title={showAllBookmarks ? 'Show fewer bookmarks' : `Show all ${bookmarks.length} bookmarks`}
-                  last onPress={() => setShowAllBookmarks(v => !v)}
-                  right={(
-                    <Icon name={showAllBookmarks ? 'chevron.up' : 'chevron.down'} size={12}
-                      color={colors.muted} weight="semibold" />
-                  )} />
+                  last onPress={toggleShowAllBookmarks}
+                  right={bookmarksChevron} />
               )}
             </>
           )}
@@ -574,32 +652,32 @@ function More() {
         <Group style={{ marginTop: space.lg }}>
           <Row icon="note.text" title="Notes & collections"
             subtitle="Highlights, collections and backup"
-            onPress={() => router.push('/downloads?tab=library')} />
+            onPress={navTo('/downloads?tab=library')} />
           <Row icon="checkmark.circle" title="Prayer tracker"
-            subtitle="Log prayers and fasts, gently" onPress={() => router.push('/tracker')} />
+            subtitle="Log prayers and fasts, gently" onPress={navTo('/tracker')} />
           <Row icon="book.closed.fill" title="Hadith"
-            subtitle="Collections and saved hadith" onPress={() => router.push('/hadith')} />
+            subtitle="Collections and saved hadith" onPress={navTo('/hadith')} />
           <Row icon="sparkles" title="99 Names of Allah"
-            subtitle="Asma ul-Husna" onPress={() => router.push('/names')} />
+            subtitle="Asma ul-Husna" onPress={navTo('/names')} />
           <Row icon="calendar" title="Hijri calendar"
-            subtitle="Months and prayer times" onPress={() => router.push('/calendar')} />
+            subtitle="Months and prayer times" onPress={navTo('/calendar')} />
           <Row icon="circle.dotted" title="Tasbih counter"
-            subtitle="Digital dhikr counter" onPress={() => router.push('/tasbih')} />
+            subtitle="Digital dhikr counter" onPress={navTo('/tasbih')} />
           <Row icon="text.bubble.fill" title="Ask ALQIRAA"
             subtitle="Answers from the Quran, hadith and duas, with sources"
-            onPress={() => router.push('/ask')} />
+            onPress={navTo('/ask')} />
           <Row icon="moon.stars.fill" title="Ramadan"
             subtitle="Suhoor, iftar, taraweeh and your Quran goal"
-            onPress={() => router.push('/ramadan')} />
+            onPress={navTo('/ramadan')} />
           <Row icon="star.fill" title="Kids"
             subtitle="Letters, short surahs and duas with stars"
-            onPress={() => router.push('/kids')} />
+            onPress={navTo('/kids')} />
           <Row icon="bell.badge.fill" title="My reminders"
             subtitle="Adhkar, Quran goal, or anything — by clock or prayer"
-            onPress={() => router.push('/reminders')} />
+            onPress={navTo('/reminders')} />
           <Row icon="building.columns.fill" title="Mosques & Halal" last
             subtitle="Nearby masjids and halal food"
-            onPress={() => router.push('/places')} />
+            onPress={navTo('/places')} />
         </Group>
         <GroupFootnote>
           Everything here is free and works without an account — bookmarks and notes stay on this device unless you sign in to sync.
@@ -613,12 +691,13 @@ function More() {
           <Picker icon="character.book.closed.fill" title="Translation"
             options={TRANSLATIONS} value={settings.translation}
             open={openPicker === 'translation'}
-            onToggle={() => togglePicker('translation')}
-            onSelect={id => { update({ translation: id }); setOpenPicker(null); }} />
-          {switchRow('text.book.closed', 'Show translation', undefined,
-            settings.showTranslation, on => update({ showTranslation: on }))}
-          {switchRow('character', 'Show transliteration', 'Pronunciation under the Arabic',
-            settings.showTransliteration, on => update({ showTransliteration: on }))}
+            onToggle={togglePickerFor('translation')}
+            onSelect={selectTranslation} />
+          <SwitchRow icon="text.book.closed" title="Show translation"
+            value={settings.showTranslation} onChange={setShowTranslation} />
+          <SwitchRow icon="character" title="Show transliteration"
+            subtitle="Pronunciation under the Arabic"
+            value={settings.showTransliteration} onChange={setShowTransliteration} />
           <View style={[s.chipRow, {
             borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.separator,
           }]}>
@@ -687,11 +766,11 @@ function More() {
         <SectionHeader grouped title="Audio" />
         <Group>
           <Picker icon="waveform" title="Reciter" avatars
-            options={RECITERS.map(r => ({ ...r }))} value={findReciter(settings.reciter)?.id ?? settings.reciter}
+            options={reciterOptions} value={findReciter(settings.reciter)?.id ?? settings.reciter}
             open={openPicker === 'reciter'}
-            onToggle={() => { if (openPicker === 'reciter') stopPreview(); togglePicker('reciter'); }}
+            onToggle={toggleReciterPicker}
             onPreview={togglePreview} previewingId={previewingReciter}
-            onSelect={id => { stopPreview(); update({ reciter: id }); setOpenPicker(null); }} />
+            onSelect={selectReciter} />
           {(() => { const sel = findReciter(settings.reciter); return sel?.styles ? (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 16, paddingVertical: 10 }}>
               {sel.styles.map(st => (
@@ -701,7 +780,7 @@ function More() {
             </View>) : null; })()}
           <Row icon="arrow.down.circle.fill" title="Downloads" last
             subtitle={`Offline Quran text and ${reciterLabel ?? 'recitation'} audio`}
-            onPress={() => router.push('/downloads')} />
+            onPress={navTo('/downloads')} />
         </Group>
         <GroupFootnote>
           Downloaded recitation plays offline and never expires. Tap the play button beside a reciter to hear a preview.
@@ -784,42 +863,27 @@ function More() {
           <Picker icon="moon.stars.fill" title="Calculation method"
             options={METHODS} value={settings.method}
             open={openPicker === 'method'}
-            onToggle={() => togglePicker('method')}
-            onSelect={id => {
-              const next = { ...settings, method: id, methodAuto: false };
-              update({ method: id, methodAuto: false });
-              syncPrayerNotifications(next, placeFromSettings(next), true).catch(() => {});
-              setOpenPicker(null);
-            }} />
-          {switchRow('globe', 'Auto method for my region',
-            settings.methodAuto
+            onToggle={togglePickerFor('method')}
+            onSelect={selectMethod} />
+          <SwitchRow icon="globe" title="Auto method for my region"
+            subtitle={settings.methodAuto
               ? 'On — follows the convention where you are'
-              : 'Off — your chosen method stays everywhere',
-            settings.methodAuto, on => {
-              const method = on
-                ? suggestedMethodForPlace({
-                  countryCode: settings.countryCode, country: settings.country,
-                  latitude: settings.latitude, longitude: settings.longitude,
-                })
-                : settings.method;
-              const next = { ...settings, methodAuto: on, method };
-              update({ methodAuto: on, method });
-              syncPrayerNotifications(next, placeFromSettings(next), true).catch(() => {});
-            })}
+              : 'Off — your chosen method stays everywhere'}
+            value={settings.methodAuto} onChange={setMethodAuto} />
           <Row icon="bell.badge.fill" title="My reminders"
             subtitle="Your own reminders — by clock or by prayer"
-            onPress={() => router.push('/reminders')} />
+            onPress={navTo('/reminders')} />
           <Row icon="app.badge" title="Widgets & watch"
             subtitle="Next prayer on your Home and Lock Screen"
-            onPress={() => router.push('/widgets')} />
+            onPress={navTo('/widgets')} />
           <Row icon="speaker.wave.2.fill" title="Adhan"
             subtitle="Voice, Fajr voice, volume and each prayer"
             value={settings.adhanEnabled ? 'On' : 'Off'}
-            onPress={() => router.push('/adhan')} />
+            onPress={navTo('/adhan')} />
           <Row icon="bell.fill" title="Notifications & prayer settings" last
             subtitle="Alerts, Asr madhab, time format and adjustments"
             value={settings.notifications ? 'On' : 'Off'}
-            onPress={() => router.push('/prayer')} />
+            onPress={navTo('/prayer')} />
         </Group>
         <GroupFootnote>
           The calculation method sets Fajr and Isha angles for your region. Auto picks the convention most masjids where you are publish; choosing one yourself turns auto off. Changes reschedule alerts and reminders straight away.
@@ -831,11 +895,11 @@ function More() {
         <SectionHeader grouped title={t(settings.uiLanguage,'appearance')} />
         <Group>
           <Picker icon="globe" title={t(settings.uiLanguage,'language')} last
-            options={UI_LANGUAGES.map(l=>({id:l.id,label:`${l.native} · ${l.label}`}))}
+            options={languageOptions}
             value={settings.uiLanguage}
             open={openPicker === 'language'}
-            onToggle={() => togglePicker('language')}
-            onSelect={id => { update({ uiLanguage: id as UiLanguage }); setOpenPicker(null); }} />
+            onToggle={togglePickerFor('language')}
+            onSelect={selectLanguage} />
         </Group>
         <View style={s.themePreviews}>
           {([
@@ -906,16 +970,16 @@ function More() {
           <Row icon="envelope.fill" title="Send feedback"
             subtitle="Bugs, ideas, corrections — we read it all" onPress={openFeedback} />
           <Row icon="sparkles" title="What’s new" last
-            subtitle="Latest features and improvements" onPress={() => router.push('/whats-new')} />
+            subtitle="Latest features and improvements" onPress={navTo('/whats-new')} />
         </Group>
 
         <Group style={{ marginTop: space.lg }}>
           <Row icon="lock.shield.fill" title="Privacy policy"
-            onPress={() => router.push('/legal?page=privacy')} />
+            onPress={navTo('/legal?page=privacy')} />
           <Row icon="doc.text.fill" title="Terms of use"
-            onPress={() => router.push('/legal?page=terms')} />
+            onPress={navTo('/legal?page=terms')} />
           <Row icon="info.circle.fill" title="Credits & licences"
-            onPress={() => router.push('/legal?page=credits')} />
+            onPress={navTo('/legal?page=credits')} />
           <Row icon="app.badge" title="Version" last
             value={Constants.expoConfig?.version ?? '1.0.0'} />
         </Group>

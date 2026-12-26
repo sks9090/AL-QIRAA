@@ -7,7 +7,7 @@ import {
 } from 'react-native';
 import { localeTag } from '../../src/i18n';
 import type { LayoutChangeEvent, NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect, useIsFocused, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '../../src/storage';
 import { countdown, fetchPrayer, fetchQibla, PRAYERS, PrayerData } from '../../src/api';
@@ -221,6 +221,74 @@ const HIGH_LATITUDE_OPTIONS: { key: HighLatitudeSetting; label: string }[] = [
 ];
 const TOMORROW_PRAYERS = PRAYERS.filter(p => p !== 'Sunrise');
 
+/* Scroll/viewport feed for the Qibla gate below. The root
+ * ScrollView's handlers write these fields and ping `notify`;
+ * they never setState at the root. */
+type CompassGate = {
+  scrollY: number;
+  viewportH: number;
+  notify: (() => void) | null;
+};
+
+/* Qibla section owns the compassActive flag. It used to live at
+ * the Prayer root, so every focus/blur (and scroll crossing the
+ * visibility band) flipped root state and re-rendered the whole
+ * screen during the tab switch. Now the flip re-renders only this
+ * memoised section; Prayer re-renders skip it entirely unless
+ * qibla/city/coords actually change (primitives + the stable gate
+ * object). Sensor gating is unchanged: active only while focused
+ * AND near the viewport, same band maths as before. */
+const QiblaSection = memo(function QiblaSection({ qibla, city, latitude, longitude, gate }: {
+  qibla: number | null;
+  city: string;
+  latitude: number;
+  longitude: number;
+  gate: CompassGate;
+}) {
+  const [compassActive, setCompassActive] = useState(false);
+  const compassActiveRef = useRef(false);
+  const compassY = useRef<number | null>(null);
+  // Seeded from useIsFocused: this section mounts only once
+  // `today` loads, which can be while the tab is already focused.
+  const focusedRef = useRef(useIsFocused());
+  const updateCompassActive = useCallback(() => {
+    const y = compassY.current;
+    const visible = focusedRef.current && y !== null && gate.viewportH > 0
+      && y < gate.scrollY + gate.viewportH + 700
+      && y + 700 > gate.scrollY - 700;
+    if (visible !== compassActiveRef.current) {
+      compassActiveRef.current = visible;
+      setCompassActive(visible);
+    }
+  }, [gate]);
+  // Registered in an effect (not render) so freeze-thaw effect
+  // disconnect/reconnect clears and restores it with the subtree.
+  useEffect(() => {
+    gate.notify = updateCompassActive;
+    updateCompassActive();
+    return () => { if (gate.notify === updateCompassActive) gate.notify = null; };
+  }, [gate, updateCompassActive]);
+  useFocusEffect(useCallback(() => {
+    focusedRef.current = true;
+    updateCompassActive();
+    return () => { focusedRef.current = false; updateCompassActive(); };
+  }, [updateCompassActive]));
+  const onCompassLayout = useCallback((e: LayoutChangeEvent) => {
+    compassY.current = e.nativeEvent.layout.y;
+    updateCompassActive();
+  }, [updateCompassActive]);
+  const coords = useMemo(() => ({ latitude, longitude }), [latitude, longitude]);
+  return (
+    <View onLayout={onCompassLayout}>
+      <FadeIn delay={230}>
+        <SectionHeader grouped title="Qibla" />
+        <QiblaCompass qibla={qibla} city={city} active={compassActive}
+          coords={coords} />
+      </FadeIn>
+    </View>
+  );
+});
+
 function Prayer() {
   const colors = useColors();
   const { settings, update } = useSettings();
@@ -290,7 +358,22 @@ function Prayer() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [settings.city, settings.country, settings.method, settings.madhab,
     settings.highLatitude, adjustmentsKey, useLocation, update]);
-  useEffect(() => { load(); }, [load]);
+  // Freeze-thaw guard: react-freeze disconnects/reconnects a hidden
+  // tab's effects, so an unguarded effect re-ran the whole load
+  // (location resolve + 2x prayer fetch + qibla + 30-day
+  // notification top-up, then a setState wave) on EVERY return to
+  // this tab — the Android tab-switch hang. load's identity already
+  // encodes exactly the inputs that should reload (city/country/
+  // method/madhab/high-latitude/adjustments/useLocation primitives
+  // + the stable store update), so run each identity once. Direct
+  // load() calls (pull-refresh, retry, date-rollover and midnight
+  // via loadRef below) bypass this on purpose.
+  const ranForRef = useRef<unknown>(null);
+  useEffect(() => {
+    if (ranForRef.current === load) return;
+    ranForRef.current = load;
+    load();
+  }, [load]);
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -464,41 +547,19 @@ function Prayer() {
     updateAndResync({ adjustments: { ...adjustments, [name]: value } });
   }, [updateAndResync]);
 
-  /* Compass runs only while focused AND near the viewport. Scroll and
-   * layout handlers write refs; setState fires only on the boolean flip. */
-  const [compassActive, setCompassActive] = useState(false);
-  const compassActiveRef = useRef(false);
-  const compassY = useRef<number | null>(null);
-  const viewportH = useRef(0);
-  const scrollY = useRef(0);
-  const focusedRef = useRef(false);
-  const updateCompassActive = useCallback(() => {
-    const y = compassY.current;
-    const visible = focusedRef.current && y !== null && viewportH.current > 0
-      && y < scrollY.current + viewportH.current + 700
-      && y + 700 > scrollY.current - 700;
-    if (visible !== compassActiveRef.current) {
-      compassActiveRef.current = visible;
-      setCompassActive(visible);
-    }
-  }, []);
-  useFocusEffect(useCallback(() => {
-    focusedRef.current = true;
-    updateCompassActive();
-    return () => { focusedRef.current = false; updateCompassActive(); };
-  }, [updateCompassActive]));
+  /* Compass runs only while focused AND near the viewport; the
+   * flag itself lives in QiblaSection (above) so its flips don't
+   * re-render this screen. These handlers only write the shared
+   * gate fields and ping the section. */
+  const compassGateRef = useRef<CompassGate>({ scrollY: 0, viewportH: 0, notify: null });
   const onScroll = useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    scrollY.current = e.nativeEvent.contentOffset.y;
-    updateCompassActive();
-  }, [updateCompassActive]);
+    compassGateRef.current.scrollY = e.nativeEvent.contentOffset.y;
+    compassGateRef.current.notify?.();
+  }, []);
   const onViewportLayout = useCallback((e: LayoutChangeEvent) => {
-    viewportH.current = e.nativeEvent.layout.height;
-    updateCompassActive();
-  }, [updateCompassActive]);
-  const onCompassLayout = useCallback((e: LayoutChangeEvent) => {
-    compassY.current = e.nativeEvent.layout.y;
-    updateCompassActive();
-  }, [updateCompassActive]);
+    compassGateRef.current.viewportH = e.nativeEvent.layout.height;
+    compassGateRef.current.notify?.();
+  }, []);
 
   const switchTrack = useMemo(
     () => ({ false: colors.surface2, true: colors.primary }), [colors]);
@@ -661,13 +722,10 @@ function Prayer() {
             </FadeIn>
           )}
 
-          <View onLayout={onCompassLayout}>
-            <FadeIn delay={230}>
-              <SectionHeader grouped title="Qibla" />
-              <QiblaCompass qibla={qibla} city={place.city} active={compassActive}
-                coords={coords ?? { latitude: today.latitude, longitude: today.longitude }} />
-            </FadeIn>
-          </View>
+          <QiblaSection qibla={qibla} city={place.city}
+            latitude={coords?.latitude ?? today.latitude}
+            longitude={coords?.longitude ?? today.longitude}
+            gate={compassGateRef.current} />
 
           <FadeIn delay={290}>
             <SectionHeader grouped title="Location & reminders" />

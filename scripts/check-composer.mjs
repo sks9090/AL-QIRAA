@@ -41,8 +41,15 @@ check(ask.includes('behavior="padding" keyboardVerticalOffset={0}'),
 check(/keyboardWillShow/.test(ask) && /keyboardWillHide/.test(ask),
   'ask: iOS keyboardUp tracking must stay (drops tab clearance while typing)');
 // Android keyboard overlays the tab bar; window resizes to it.
-check(tabs.includes('tabBarHideOnKeyboard: true'),
-  'tabs: keyboard must hide the Android custom tab pill');
+// v53: the pill collapses while staying mounted (never unmounted),
+// so the flush pads above are unchanged — space.md above the
+// keyboard, space.sm above the in-flow pill when it is back.
+check(!tabs.includes('tabBarHideOnKeyboard'),
+  'tabs: tabBarHideOnKeyboard unmounts the Android pill — collapse it mounted instead (v53)');
+check(!tabs.includes('if (keyboardUp) return null'),
+  'tabs: keyboard must collapse the Android pill, not unmount it (v53)');
+check(tabs.includes('keyboardUp'),
+  'tabs: Android pill must still track the keyboard so it can collapse mounted (v53)');
 check(appJson.expo.android.softwareKeyboardLayoutMode === 'resize',
   'app.json: Android softwareKeyboardLayoutMode must be "resize"');
 // Normal tabs, always visible (the gap is measured against them).

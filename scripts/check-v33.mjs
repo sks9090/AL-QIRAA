@@ -71,8 +71,8 @@ const widgets = read('app/widgets.tsx');
 ok(widgets.includes('IS_REAL_BUILD'), 'widgets: must be honest about Expo Go vs store build');
 ok(!widgets.includes('Expo Go cannot host'), 'widgets: internal runtime must not be named to users');
 const more = read('app/(tabs)/more.tsx');
-ok(more.includes("router.push('/hifz')"), 'more: Hifz entry missing');
-ok(more.includes("router.push('/widgets')"), 'more: Widgets entry missing');
+ok(more.includes("navTo('/hifz')"), 'more: Hifz entry missing');
+ok(more.includes("navTo('/widgets')"), 'more: Widgets entry missing');
 
 /* --- tasbih count stability --- */
 const tasbih = read('app/tasbih.tsx');

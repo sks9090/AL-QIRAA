@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { I18nManager, Keyboard, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../../src/TText';
 import { Tabs } from 'expo-router';
@@ -39,13 +39,57 @@ import { t } from '../../src/i18n';
  * which made unselected tabs look spindly next to the tiles.
  */
 
+// v53: per-tab optical sizes — the glyphs' ink bounds differ, so a
+// uniform 23 made clock/ellipsis discs look oversized next to the
+// house/book. Sizes tuned so visible ink lands at ~17 units each.
 const ANDROID_TABS = [
-  { name: 'index', icon: 'house.fill', label: 'home' },
-  { name: 'quran', icon: 'book.fill', label: 'quran' },
-  { name: 'ask', icon: 'text.bubble.fill', label: 'ask' },
-  { name: 'prayer', icon: 'clock.fill', label: 'prayer' },
-  { name: 'more', icon: 'ellipsis.circle.fill', label: 'more' },
+  { name: 'index', icon: 'house.fill', label: 'home', size: 23 },
+  { name: 'quran', icon: 'book.fill', label: 'quran', size: 24 },
+  { name: 'ask', icon: 'text.bubble.fill', label: 'ask', size: 23 },
+  { name: 'prayer', icon: 'clock.fill', label: 'prayer', size: 22 },
+  { name: 'more', icon: 'ellipsis.circle.fill', label: 'more', size: 22 },
 ] as const;
+
+type TabButtonProps = {
+  icon: typeof ANDROID_TABS[number]['icon'];
+  label: string;
+  selected: boolean;
+  primary: string;
+  muted: string;
+  index: number;
+  routeKey: string | undefined;
+  size: number;
+  onPressIn: (index: number, selected: boolean) => void;
+  onPress: (index: number, selected: boolean, routeKey: string | undefined) => void;
+  onPressOut: (index: number) => void;
+};
+
+/** v53: memoised on primitive props + stable parent handlers, so a
+ * tab switch re-renders only the previously/next selected buttons
+ * instead of remapping all five (fresh closures, inline styles,
+ * routes.find and t() per button on every navigation render). */
+const TabButton = memo(function TabButton({
+  icon, label, selected, primary, muted, index, routeKey, size,
+  onPressIn, onPress, onPressOut,
+}: TabButtonProps) {
+  const color = selected ? primary : muted;
+  return (
+    <Pressable accessibilityRole="tab" accessibilityLabel={label}
+      accessibilityState={{ selected }}
+      onPressIn={() => onPressIn(index, selected)}
+      onPress={() => onPress(index, selected, routeKey)}
+      onPressOut={() => onPressOut(index)}
+      style={styles.androidTab}>
+      <View style={styles.androidCapsule}>
+        <Icon name={icon} size={size} color={color} weight="bold" solid />
+      </View>
+      <Text numberOfLines={1} maxFontSizeMultiplier={1.25}
+        style={[styles.androidLabel, { color, fontWeight: '600' }]}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+});
 
 /** v46: Android-only custom tab bar modelled on iPhone: floating
  * glass pill, filled glyphs, tiny semibold labels, selected capsule.
@@ -63,8 +107,9 @@ function AndroidTabBar({ state, emitter, navigateToTab }: any) {
     const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboardUp(false));
     return () => { show.remove(); hide.remove(); };
   }, []);
+  const selectedName = state.routes[state.index]?.name;
   const selectedIndex = Math.max(0,
-    ANDROID_TABS.findIndex(tab => tab.name === state.routes[state.index]?.name));
+    ANDROID_TABS.findIndex(tab => tab.name === selectedName));
   const tabW = barW > 12 ? (barW - 12) / ANDROID_TABS.length : 0;
   const capsuleX = useSharedValue(0);
   const placed = useRef(false);
@@ -73,6 +118,18 @@ function AndroidTabBar({ state, emitter, navigateToTab }: any) {
   // navigation re-renders — that double-start made the capsule
   // pause then crawl, the perceived tab lag.
   const glidingTo = useRef(-1);
+  const prevTabW = useRef(0);
+  // v53: latest-value refs so the button handlers below stay stable
+  // across navigation renders (emitter/navigateToTab/state identities
+  // may change per render; the memoised buttons must not).
+  const emitterRef = useRef(emitter);
+  const navigateRef = useRef(navigateToTab);
+  const selectedIndexRef = useRef(selectedIndex);
+  emitterRef.current = emitter;
+  navigateRef.current = navigateToTab;
+  selectedIndexRef.current = selectedIndex;
+  // Index whose onPress actually navigated, for onPressOut below.
+  const navigatedRef = useRef(-1);
   const glideTo = useCallback((index: number, animate = true) => {
     if (!tabW) return;
     const visual = I18nManager.isRTL ? ANDROID_TABS.length - 1 - index : index;
@@ -85,69 +142,109 @@ function AndroidTabBar({ state, emitter, navigateToTab }: any) {
       : withTiming(target, { duration: 180, easing: Easing.out(Easing.cubic) });
   }, [tabW, reduced, capsuleX]);
   useEffect(() => {
-    // Only glide from the effect when selection changed without a
-    // press-in glide already heading there (deep link, back, a11y).
-    if (glidingTo.current !== selectedIndex) glideTo(selectedIndex, placed.current);
-    if (tabW) placed.current = true;
+    if (!tabW) return;
+    if (prevTabW.current && prevTabW.current !== tabW) {
+      // v53: width changed (rotation/resize) — re-place the capsule
+      // snapped to the new geometry even when it already targets the
+      // selected tab; the glidingTo guard previously left it stranded
+      // at the old width's offset.
+      glideTo(glidingTo.current >= 0 ? glidingTo.current : selectedIndex, false);
+    } else if (glidingTo.current !== selectedIndex) {
+      // Only glide from the effect when selection changed without a
+      // press-in glide already heading there (deep link, back, a11y).
+      glideTo(selectedIndex, placed.current);
+    }
+    prevTabW.current = tabW;
+    placed.current = true;
   }, [selectedIndex, tabW, glideTo]);
   const capsuleStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: capsuleX.value }],
   }));
+  const labels = useMemo(
+    () => ANDROID_TABS.map(tab => t(settings.uiLanguage, tab.label)),
+    [settings.uiLanguage]);
+  const routeKeys = useMemo(() => {
+    const keys: Record<string, string | undefined> = {};
+    for (const route of state.routes) keys[route.name] = route.key;
+    return keys;
+  }, [state.routes]);
+  const handlePressIn = useCallback((index: number) => {
+    navigatedRef.current = -1;
+    // v52: capsule moves on touch-down, not release. v53: also glide
+    // when the selected tab is tapped while the capsule is stranded
+    // elsewhere (cancelled press) — glidingTo !== index covers both.
+    if (glidingTo.current !== index) glideTo(index);
+  }, [glideTo]);
+  const handlePress = useCallback((index: number, selected: boolean, routeKey: string | undefined) => {
+    // expo-router SDK 58 custom tabBar props are
+    // { state, descriptors, emitter, navigateToTab,
+    // insets } — there is NO navigation prop (device
+    // log: "navigate of undefined", v46 bug). Mirror
+    // the default BottomTabBar exactly.
+    const event = emitterRef.current.emit({ type: 'tabPress', target: routeKey, canPreventDefault: true });
+    if (!selected && !event.defaultPrevented && routeKey) {
+      navigatedRef.current = index;
+      if (glidingTo.current !== index) glideTo(index);
+      haptic('selection');
+      navigateRef.current(routeKey);
+    }
+  }, [glideTo]);
+  const handlePressOut = useCallback((index: number) => {
+    // v53: a cancelled press (finger slides off / gesture taken over)
+    // never fires onPress, so the press-in glide stranded the capsule
+    // on an unselected tab. Pressable fires onPressOut then onPress
+    // synchronously on a normal release, so deferring one microtask
+    // lets a navigating onPress mark itself first; if it didn't, glide
+    // back to the still-selected tab.
+    void Promise.resolve().then(() => {
+      if (navigatedRef.current === index) { navigatedRef.current = -1; return; }
+      if (selectedIndexRef.current !== index) {
+        glideTo(selectedIndexRef.current);
+        glidingTo.current = -1;
+      }
+    });
+  }, [glideTo]);
+  const onBarLayout = useCallback((e: any) => {
+    const width = e.nativeEvent.layout.width;
+    setBarW(prev => (prev === width ? prev : width));
+  }, []);
+  const wrapStyle = useMemo(() => [styles.androidWrap, {
+    paddingBottom: androidBottomReserve(insets.bottom), backgroundColor: colors.bg,
+  }, keyboardUp ? styles.androidWrapCollapsed : null],
+  [insets.bottom, colors.bg, keyboardUp]);
+  const barStyle = useMemo(() => [styles.androidBar, {
+    backgroundColor: dark ? '#1B231E' : '#FFFFFF', // v52 opaque: translucent pill forced overdraw every frame
+    borderColor: colors.border,
+  }], [dark, colors.border]);
   // IN FLOW, never absolute: bottom-tabs gives the custom tabBar a
   // container whose height is the bar's own height. An absolutely
   // positioned pill overflows that collapsed container, and Android
   // does not deliver touches outside a parent's bounds — the pill
   // rendered beautifully and ignored every tap (v46 bug). Padding
   // here creates the floating look inside real, tappable bounds.
-  if (keyboardUp) return null;
+  // v53: keyboard keeps the pill MOUNTED but collapsed to height 0
+  // (returning null unmounted pill + 5 SVG icons and resized the
+  // scene every keyboard cycle). Height 0 preserves the layout: the
+  // Ask composer sits flush above the keyboard when open and above
+  // the tabs when closed.
   return (
-    <View style={[styles.androidWrap, {
-      paddingBottom: androidBottomReserve(insets.bottom), backgroundColor: colors.bg,
-    }]}>
-      <View onLayout={e => setBarW(e.nativeEvent.layout.width)}
-        style={[styles.androidBar, {
-        backgroundColor: dark ? '#1B231E' : '#FFFFFF', // v52 opaque: translucent pill forced overdraw every frame
-        borderColor: colors.border,
-      }]}>
+    <View style={wrapStyle}
+      pointerEvents={keyboardUp ? 'none' : 'auto'}
+      accessibilityElementsHidden={keyboardUp}
+      importantForAccessibility={keyboardUp ? 'no-hide-descendants' : 'auto'}>
+      <View onLayout={onBarLayout} style={barStyle}>
         {tabW > 0 && (
           <Reanimated.View pointerEvents="none" style={[styles.androidGlide,
             { backgroundColor: colors.primarySoft }, capsuleStyle]} />
         )}
-        {ANDROID_TABS.map((tab, index) => {
-          const route = state.routes.find((r: any) => r.name === tab.name);
-          const selected = state.routes[state.index]?.name === tab.name;
-          const label = t(settings.uiLanguage, tab.label);
-          return (
-            <Pressable key={tab.name} accessibilityRole="tab" accessibilityLabel={label}
-              accessibilityState={{ selected }}
-              onPressIn={() => {
-                // v52: capsule moves on touch-down, not release.
-                if (!selected) glideTo(index);
-              }}
-              onPress={() => {
-                // expo-router SDK 58 custom tabBar props are
-                // { state, descriptors, emitter, navigateToTab,
-                // insets } — there is NO navigation prop (device
-                // log: "navigate of undefined", v46 bug). Mirror
-                // the default BottomTabBar exactly.
-                const event = emitter.emit({ type: 'tabPress', target: route?.key, canPreventDefault: true });
-                if (!selected && !event.defaultPrevented && route) {
-                  if (glidingTo.current !== index) glideTo(index);
-                  haptic('selection');
-                  navigateToTab(route.key);
-                }
-              }}
-              style={styles.androidTab}>
-              <View style={styles.androidCapsule}>
-                <Icon name={tab.icon} size={23} color={selected ? colors.primary : colors.muted} weight="bold" solid />
-              </View>
-              <Text numberOfLines={1} maxFontSizeMultiplier={1.25}
-                style={[styles.androidLabel, { color: selected ? colors.primary : colors.muted, fontWeight: '600' }]}>
-                {label}
-              </Text>
-            </Pressable>
-          );
-        })}
+        {ANDROID_TABS.map((tab, index) => (
+          <TabButton key={tab.name} icon={tab.icon} label={labels[index]}
+            selected={selectedName === tab.name}
+            primary={colors.primary} muted={colors.muted}
+            index={index} routeKey={routeKeys[tab.name]} size={tab.size}
+            onPressIn={handlePressIn} onPress={handlePress}
+            onPressOut={handlePressOut} />
+        ))}
       </View>
     </View>
   );
@@ -155,11 +252,15 @@ function AndroidTabBar({ state, emitter, navigateToTab }: any) {
 
 const styles = StyleSheet.create({
   androidWrap: { paddingHorizontal: 14, paddingTop: 6 },
+  // v53: keyboard-up collapse (pill stays mounted, height 0).
+  androidWrapCollapsed: {
+    height: 0, paddingTop: 0, paddingBottom: 0, opacity: 0, overflow: 'hidden',
+  },
   androidBar: {
+    // v53: flat pill (drop-shadow redraw cost every frame); the
+    // opaque ground + hairline border already separate the pill.
     height: ANDROID_TAB_BAR_HEIGHT, flexDirection: 'row', alignItems: 'stretch',
     borderRadius: 32, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 6,
-    shadowColor: '#000', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.18,
-    shadowRadius: 14, elevation: 4,
   },
   androidTab: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 1, minWidth: 0 },
   androidCapsule: { width: 46, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
@@ -174,6 +275,14 @@ export default function TabsLayout() {
   const { settings } = useSettings();
   const lang = settings.uiLanguage;
   const dark = resolvedTheme === 'dark';
+  // v53: stable identities — inline screenOptions/tabBar recreated
+  // both on every TabsLayout render, re-rendering the navigator.
+  const screenOptions = useMemo(() => ({
+    headerShown: false, animation: 'none' as const, lazy: true,
+    sceneStyle: { backgroundColor: colors.bg },
+  }), [colors.bg]);
+  const renderTabBar = useCallback(
+    (props: any) => <AndroidTabBar {...props} />, []);
   if (Platform.OS === 'android') {
     return (
       // v50 (video proof on 2.34, worse after v49): ghosting =
@@ -187,8 +296,7 @@ export default function TabsLayout() {
       // vendored bottom-tabs) — the real freeze lives in
       // src/FreezeTab.tsx wrapping each tab screen. Here: opaque
       // scene ground, lazy mount, animation:'none' instant swap.
-      <Tabs screenOptions={{ headerShown: false, tabBarHideOnKeyboard: true, animation: 'none', lazy: true, sceneStyle: { backgroundColor: colors.bg } }}
-        tabBar={(props: any) => <AndroidTabBar {...props} />}>
+      <Tabs screenOptions={screenOptions} tabBar={renderTabBar}>
         {ANDROID_TABS.map(tab => <Tabs.Screen key={tab.name} name={tab.name} />)}
       </Tabs>
     );

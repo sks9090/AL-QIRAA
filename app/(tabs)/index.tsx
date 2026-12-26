@@ -211,7 +211,22 @@ function Home() {
     settings.highLatitude, JSON.stringify(settings.adjustments),
     settings.translation, useLocation, update]);
 
-  useEffect(() => { load(); }, [load]);
+  // Freeze-thaw guard: react-freeze disconnects/reconnects a hidden
+  // tab's effects, so an unguarded effect re-ran the whole load
+  // (location resolve + 2x prayer fetch + verse/surahs + 30-day
+  // notification top-up, then a setState wave) on EVERY return to
+  // this tab — the Android tab-switch hang. load's identity already
+  // encodes exactly the inputs that should reload (city/country/
+  // method/madhab/high-latitude/adjustments/translation/useLocation
+  // primitives + the stable store update), so run each identity
+  // once. Direct load() calls (pull-refresh, retry, date-rollover
+  // and midnight via loadRef/load below) bypass this on purpose.
+  const ranForRef = useRef<unknown>(null);
+  useEffect(() => {
+    if (ranForRef.current === load) return;
+    ranForRef.current = load;
+    load();
+  }, [load]);
 
   // Tabs stay mounted: coming back tomorrow (or after a timezone
   // change) must not keep yesterday's date, verse and Fajr. The

@@ -285,6 +285,9 @@ function Ask() {
   const [busy, setBusy] = useState(false);
   const [topic, setTopic] = useState<string | null>(null);
   const [history, setHistory] = useState<string[]>([]);
+  // Raw stored string the in-memory history was built from.
+  // undefined = never loaded; null = no stored history.
+  const historyRawRef = useRef<string | null | undefined>(undefined);
   // iOS only: while the keyboard is up the composer drops its
   // tab-bar clearance and sits on the keyboard instead. Android
   // needs no such state — see the layout note below.
@@ -298,11 +301,16 @@ function Ask() {
 
   // Reload on every focus, not just mount: Clear All Data (More
   // tab) deletes the stored history, and a stale in-memory copy
-  // would resurrect it on the next question's write.
+  // would resurrect it on the next question's write. But only
+  // setHistory when the stored string actually changed: an
+  // unconditional new array identity on every focus busts the
+  // memoised AskHome and re-renders the topic rail + shelf rows
+  // mid tab-switch, even though nothing changed.
   useFocusEffect(useCallback(() => {
     let alive = true;
     AsyncStorage.getItem(HISTORY_KEY).then(raw => {
-      if (!alive) return;
+      if (!alive || raw === historyRawRef.current) return;
+      historyRawRef.current = raw;
       if (!raw) { setHistory([]); return; }
       try {
         const saved = JSON.parse(raw);
@@ -336,7 +344,9 @@ function Ask() {
     setHistory(h => {
       const next = [question, ...h.filter(x => x.toLowerCase() !== question.toLowerCase())]
         .slice(0, MAX_HISTORY);
-      AsyncStorage.setItem(HISTORY_KEY, JSON.stringify(next)).catch(() => {});
+      const raw = JSON.stringify(next);
+      historyRawRef.current = raw;
+      AsyncStorage.setItem(HISTORY_KEY, raw).catch(() => {});
       return next;
     });
     setTurns(t => [...t, { id: gen, question }].slice(-MAX_TURNS));
@@ -362,6 +372,7 @@ function Ask() {
     askGenRef.current++; busyRef.current = false; setBusy(false); setTurns([]); setTopic(null);
   }, []);
   const onClearHistory = useCallback(() => {
+    historyRawRef.current = null;
     setHistory([]);
     AsyncStorage.removeItem(HISTORY_KEY).catch(() => {});
   }, []);

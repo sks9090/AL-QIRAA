@@ -110,9 +110,33 @@ for (const file of [...walk(join(root, 'app')), ...walk(join(root, 'src'))]) {
   }
 }
 
+// v53: Android icons still looked messy next to iPhone (Zakaria's
+// v52 verdict). clock.fill must be the filled clock glyph, not the
+// outline clock; SVG Mask stays banned (broken/expensive on
+// Android — evenodd knockouts only); the ellipsis.circle.fill disc
+// must not balloon past the iPhone disc radius.
+if (!glyphSrc.includes('const clockFill = [C(12, 12, 8.8)')) {
+  errors.push('src/IosGlyph.tsx: clockFill must be a filled disc C(12, 12, 8.8), not a renamed outline (v53)');
+}
+if (!/'clock\.fill':\s*clockFill\b/.test(glyphSrc)) {
+  errors.push("src/IosGlyph.tsx: 'clock.fill' must map to clockFill (v53)");
+}
+if (/'clock\.fill':\s*clock(?![A-Za-z])/.test(glyphSrc)) {
+  errors.push("src/IosGlyph.tsx: 'clock.fill' must not map to the outline clock (v53)");
+}
+if (/<Mask|mask=\{/.test(glyphSrc)) {
+  errors.push('src/IosGlyph.tsx: SVG Mask icons are banned on Android; use evenodd knockouts');
+}
+const ellipsisDisc = glyphSrc.match(/'ellipsis\.circle\.fill':\s*\[C\(12,\s*12,\s*([\d.]+)\)/);
+if (!ellipsisDisc) {
+  errors.push("src/IosGlyph.tsx: could not parse 'ellipsis.circle.fill' disc radius C(12, 12, r) (v53)");
+} else if (Number(ellipsisDisc[1]) > 8.8) {
+  errors.push(`src/IosGlyph.tsx: 'ellipsis.circle.fill' disc radius ${ellipsisDisc[1]} must be <= 8.8 (v53)`);
+}
+
 if (errors.length) {
   console.error('check:icons FAILED');
   for (const e of errors) console.error(' -', e);
   process.exit(1);
 }
-console.log(`check:icons OK — ${map.size} icons, Android iOS-style glyphs cover all, no Material rendering`);
+console.log(`check:icons OK — ${map.size} icons, Android iOS-style glyphs cover all, no Material rendering, clock.fill filled + ellipsis disc <= 8.8`);

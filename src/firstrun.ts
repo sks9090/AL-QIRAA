@@ -281,6 +281,15 @@ export type WhatsNewRelease = {
  */
 export const WHATS_NEW_RELEASES: WhatsNewRelease[] = [
   {
+    version: '2.39.0',
+    title: "What's New",
+    intro: 'Smoother Android tabs, cleaner icons.',
+    items: [
+      { icon: 'bolt.fill', title: 'Smoother Android tab switching', body: 'Moving between Home, Quran, Ask, Prayer and More on Android should feel smoother and more responsive.' },
+      { icon: 'checkmark.seal.fill', title: 'Cleaner Android icons', body: 'Android icons have been cleaned up to match the iPhone shapes more consistently.' },
+    ],
+  },
+  {
     version: '2.38.0',
     title: "What's New",
     intro: 'Android, smooth at last.',

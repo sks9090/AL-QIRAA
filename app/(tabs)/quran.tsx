@@ -242,33 +242,68 @@ function Quran() {
       if (seq === loadSeqRef.current) setLoading(false);
     } finally { if (seq === loadSeqRef.current) setLoading(false); }
   }, []);
-  useEffect(() => { load(); }, [load]);
+  // Freeze-thaw guard: react-freeze disconnects/reconnects a hidden
+  // tab's effects, so an unguarded effect re-ran fetchSurahs (and
+  // its setState wave) on EVERY return to this tab — part of the
+  // Android tab-switch hang. load has no inputs (stable identity),
+  // so it runs once; the ErrorBox retry calls load() directly and
+  // still works.
+  const ranForRef = useRef<unknown>(null);
+  useEffect(() => {
+    if (ranForRef.current === load) return;
+    ranForRef.current = load;
+    load();
+  }, [load]);
 
-  // Reload on every focus, not just mount: Clear All Data (More
-  // tab) deletes the stored list, and a stale in-memory copy
-  // would resurrect it on the next remembered search.
-  useFocusEffect(useCallback(() => {
-    let alive = true;
+  // Reload on focus / entering search mode, not just mount: Clear
+  // All Data (More tab) deletes the stored list, and a stale
+  // in-memory copy would resurrect it on the next remembered
+  // search. But only when recents can actually show (search mode),
+  // and only setState when the stored list really changed: the
+  // old version did AsyncStorage + JSON.parse + an unconditional
+  // setRecentSearches(new array) on every focus, re-rendering the
+  // whole tab during the switch even in surah mode.
+  // recentKeyRef mirrors the current list (kept in sync by every
+  // local write below, so the comparison is against what's really
+  // on screen — otherwise a locally remembered search followed by
+  // Clear All Data could compare equal to a stale key and the
+  // deleted list would survive).
+  const recentKeyRef = useRef(JSON.stringify([] as string[]));
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
+  const loadRecentSearches = useCallback(() => {
+    const keyAtStart = recentKeyRef.current;
     AsyncStorage.getItem('alqiraa:recentSearches')
       .then(raw => {
-        if (!alive) return;
-        if (!raw) { setRecentSearches([]); return; }
-        const parsed = JSON.parse(raw);
-        // Never trust storage shape: a corrupt/non-array value used
-        // to crash the recent-searches row on .map.
-        setRecentSearches(Array.isArray(parsed)
-          ? parsed.filter((x): x is string => typeof x === 'string').slice(0, 8)
-          : []);
+        // A local write landed while reading: it is newer than
+        // this snapshot, so don't overwrite it.
+        if (recentKeyRef.current !== keyAtStart) return;
+        let next: string[] = [];
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          // Never trust storage shape: a corrupt/non-array value
+          // used to crash the recent-searches row on .map.
+          next = Array.isArray(parsed)
+            ? parsed.filter((x): x is string => typeof x === 'string').slice(0, 8)
+            : [];
+        }
+        const key = JSON.stringify(next);
+        if (key === recentKeyRef.current) return;
+        recentKeyRef.current = key;
+        setRecentSearches(next);
       })
       .catch(() => {});
-    return () => { alive = false; };
-  }, []));
+  }, []);
+  useFocusEffect(useCallback(() => {
+    if (modeRef.current === 'search') loadRecentSearches();
+  }, [loadRecentSearches]));
 
   const rememberSearch = useCallback((q: string) => {
     const trimmed = q.trim();
     if (trimmed.length < 3) return;
     setRecentSearches(prev => {
       const next = [trimmed, ...prev.filter(x => x.toLowerCase() !== trimmed.toLowerCase())].slice(0, 8);
+      recentKeyRef.current = JSON.stringify(next);
       AsyncStorage.setItem('alqiraa:recentSearches', JSON.stringify(next)).catch(() => {});
       return next;
     });
@@ -278,6 +313,7 @@ function Quran() {
     haptic('selection');
     setRecentSearches(prev => {
       const next = prev.filter(x => x !== q);
+      recentKeyRef.current = JSON.stringify(next);
       AsyncStorage.setItem('alqiraa:recentSearches', JSON.stringify(next)).catch(() => {});
       return next;
     });
@@ -549,7 +585,13 @@ function Quran() {
           { key: 'search', label: 'Search' },
         ]}
         value={mode}
-        onChange={m => { setMode(m); if (m !== 'juz') pickJuz(null); }}
+        onChange={m => {
+          setMode(m);
+          if (m !== 'juz') pickJuz(null);
+          // Focus reloads are skipped outside search mode, so
+          // refresh recents on entry (no-op setState if unchanged).
+          if (m === 'search') loadRecentSearches();
+        }}
       />
       <View style={{ height: space.lg }} />
       <SearchField value={query} onChangeText={q => { setQuery(q); setPageError(false); }}
@@ -729,6 +771,7 @@ function Quran() {
             <Pressable
               onPress={() => {
                 haptic('selection');
+                recentKeyRef.current = JSON.stringify([]);
                 setRecentSearches([]);
                 AsyncStorage.removeItem('alqiraa:recentSearches').catch(() => {});
               }}
@@ -866,8 +909,14 @@ function Quran() {
       ) : (
         <View style={[s.listCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
           {/* FlashList recycles row views: 114 surahs scroll at a
-              locked 60fps with a fraction of FlatList's memory. */}
-          <FlashList drawDistance={700} data={visible} keyExtractor={x => String(x.number)}
+              locked 60fps with a fraction of FlatList's memory.
+              drawDistance 300 (was 700): 700 mounted ~27 heavy
+              SurahRows up front and on every thaw/tab return,
+              which fed the Android tab-switch hang. 300 still
+              pre-renders several rows past each edge — recycling
+              keeps fast scrolls filled; only a hard fling on a
+              slow phone might briefly show blank row space. */}
+          <FlashList drawDistance={300} data={visible} keyExtractor={x => String(x.number)}
             contentContainerStyle={{ paddingBottom: 148 }}
             renderItem={renderSurah} />
         </View>

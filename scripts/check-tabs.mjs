@@ -13,7 +13,7 @@ if (fail) process.exit(1);
 console.log('check-tabs: 5 tabs always visible, minimizeBehavior=never ✓');
 
 // v46 Android custom iPhone-style tabs; iOS native unchanged.
-for (const needle of ['AndroidTabBar','tabBarHideOnKeyboard: true',"Platform.OS === 'android'",'androidCapsule']) {
+for (const needle of ['AndroidTabBar',"Platform.OS === 'android'",'androidCapsule']) {
   if (!src.includes(needle)) { console.error('android tabs missing', needle); fail++; }
 }
 if (/android_ripple|rippleColor=\{colors\.primarySoft\}[\s\S]*AndroidTabBar/.test(src) && src.indexOf('AndroidTabBar') < src.indexOf('rippleColor')) { console.error('android ripple'); fail++; }
@@ -26,7 +26,7 @@ console.log('check-tabs: Android custom floating iPhone-style pill, iOS native �
 // did nothing. Route-based selection + canonical tabPress emit.
 if (/androidWrap:\s*\{[^}]*position:\s*'absolute'/.test(src)) { console.error('android tab pill must not be absolute (untappable on Android)'); fail++; }
 if (src.includes('pointerEvents="box-none"')) { console.error('android tab pill pointerEvents box-none banned'); fail++; }
-for (const needle of ['paddingHorizontal: 14, paddingTop: 6', 'state.routes[state.index]?.name', 'navigateToTab(route.key)']) {
+for (const needle of ['paddingHorizontal: 14, paddingTop: 6', 'state.routes[state.index]?.name', 'navigateRef.current(routeKey)']) {
   if (!src.includes(needle)) { console.error('android tabs missing', needle); fail++; }
 }
 if (fail) process.exit(1);
@@ -77,3 +77,27 @@ for (const f of ['prayer.tsx','quran.tsx']) {
 }
 if (fail) process.exit(1);
 console.log('check-tabs: Android opaque scene, real react-freeze tabs, mask-free icons, no clipped-subview ghosting \u2713');
+
+// v53: Android tabs still hung/lagged switching pages on Zakaria's
+// device (v52 verdict) and Android icons were still messy. Freeze
+// must be render-derived: a state flip on focus (setFrozen(false))
+// forces an extra render of the heavy tab being entered, which is
+// the hang. The keyboard must collapse the Android pill while it
+// stays mounted — tabBarHideOnKeyboard / returning null unmounts
+// it, so it (and its buttons) remount on keyboard close. Tab
+// buttons are memoised so a focus change re-renders only the two
+// buttons whose state changed. (androidFrozen on all 5 tabs,
+// opaque sceneStyle and lazy:true are guarded in the v50/v52 block
+// above and stay required.)
+for (const needle of ['delayedFrozen', 'freeze={!focused && delayedFrozen}', 'if (focused && delayedFrozen) setDelayedFrozen(false)', 'const content = useMemo(() => <Inner {...props} />, [])']) {
+  if (!freezeTab.includes(needle)) { console.error('v53 FreezeTab missing render-derived freeze', needle); fail++; }
+}
+if (freezeTab.includes('setFrozen(false)')) { console.error('v53: setFrozen(false) on focus re-renders the entering tab (the Android hang) — freeze must be render-derived'); fail++; }
+if (src.includes('tabBarHideOnKeyboard')) { console.error('v53: tabBarHideOnKeyboard unmounts the Android pill — collapse it mounted instead'); fail++; }
+if (src.includes('if (keyboardUp) return null')) { console.error('v53: keyboard must collapse the Android pill, not unmount it (return null)'); fail++; }
+if (!/(?:const|let)\s+TabButton\s*=\s*(?:React\.)?memo\(/.test(src)) { console.error('v53: Android TabButton must be memoised'); fail++; }
+for (const needle of ['keyboardUp ? styles.androidWrapCollapsed', 'androidWrapCollapsed: {', 'height: 0, paddingTop: 0, paddingBottom: 0, opacity: 0']) {
+  if (!src.includes(needle)) { console.error('v53: keyboard must collapse the mounted Android pill to height 0, missing', needle); fail++; }
+}
+if (fail) process.exit(1);
+console.log('check-tabs: v53 render-derived delayed freeze, collapsed-mounted keyboard pill, memoised tab buttons \u2713');
