@@ -59,9 +59,9 @@ export default function PlaylistDetail() {
   const [query, setQuery] = useState('');
   const [reciterQuery, setReciterQuery] = useState('');
   const [picking, setPicking] = useState(false);
-  // Header title is frozen while editing: feeding every keystroke to
-  // the native header made iOS cross-fade old/new titles (ghosting).
-  const [headerTitle, setHeaderTitle] = useState<string | null>(null);
+  // Header title is a constant. Typed playlist text must NEVER reach
+  // the native header: any title change makes iOS cross-fade old/new
+  // titles (ghosting), even a one-time freeze/unfreeze swap.
 
   const playlist = visiblePlaylists(playlists).find(p => p.id === id);
   const reciter = playlist?.reciterId
@@ -80,7 +80,7 @@ export default function PlaylistDetail() {
   if (!playlist) {
     return (
       <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: space.xxl }}>
-        <Stack.Screen options={{ title: 'Playlist' }} />
+        <Stack.Screen options={{ title: 'Edit Playlist' }} />
         <EmptyState icon="music.note.list" title="Playlist not found"
           message="This playlist could not be found. Head back and choose another."
           actionLabel="Go Back"
@@ -124,7 +124,7 @@ export default function PlaylistDetail() {
 
   const menu = () => {
     Alert.alert(playlist.title, undefined, [
-      { text: 'Edit Playlist', onPress: () => { setHeaderTitle(playlist.title); setEditing(true); } },
+      { text: 'Edit Playlist', onPress: () => setEditing(true) },
       {
         text: 'Duplicate Playlist',
         onPress: () => {
@@ -191,12 +191,11 @@ export default function PlaylistDetail() {
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.bg }}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Stack.Screen options={{
-        title: editing ? (headerTitle ?? 'Edit Playlist') : playlist.title,
+        title: 'Edit Playlist',
         headerRight: () => (
           <View style={s.headerRow}>
             <Pressable onPress={() => {
-                if (editing) { setHeaderTitle(null); setEditing(false); }
-                else { setHeaderTitle(playlist.title); setEditing(true); }
+setEditing(!editing);
               }} hitSlop={8}
               accessibilityRole="button"
               accessibilityLabel={editing ? 'Done editing' : 'Edit playlist'}

@@ -281,6 +281,14 @@ export type WhatsNewRelease = {
  */
 export const WHATS_NEW_RELEASES: WhatsNewRelease[] = [
   {
+    version: '2.32.3',
+    title: "What's New",
+    intro: 'Playlist names, no ghosting.',
+    items: [
+      { icon: 'music.note.list', title: 'Name it anything', body: 'Type any playlist name you like — it starts as My Playlist and is fully yours to rename. The header stays still while you type, with no doubled or ghosting text.' },
+    ],
+  },
+  {
     version: '2.32.2',
     title: "What's New",
     intro: 'Clear of the Android buttons, smoother Qibla.',

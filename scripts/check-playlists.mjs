@@ -48,8 +48,15 @@ need(!detail.includes('<Row icon="person.fill" title="Reciter"'),
   'generic person icon on playlist reciter row');
 need(detail.includes('action="Add surahs"') && detail.includes('rowPlayText'),
   'Add/Play clarity missing');
-need(detail.includes('headerTitle') && detail.includes("editing ? (headerTitle"),
-  'header title must stay frozen while typing (ghosting)');
+need(detail.includes("title: 'Edit Playlist'") && !detail.includes('headerTitle'),
+  'playlist header must be static Edit Playlist, never typed text (ghosting)');
+need(!/Stack\.Screen[\s\S]{0,200}?title:\s*[^\n]*(playlist\.title|headerTitle)/.test(detail),
+  'typed playlist title must never feed the native header');
+const layout = read('app/_layout.tsx');
+need(layout.includes('playlists/[id]') && layout.includes("'Edit Playlist'"),
+  'layout playlist header must match static Edit Playlist (no swap on mount)');
+need(!player.includes("title: playlist?.title"),
+  'now-playing header must not carry typed playlist title');
 need(home.includes('title="Your Playlists"'), 'home rail must be Your Playlists');
 for (const f of ['app/(tabs)/index.tsx','app/playlists/index.tsx','app/now-playing.tsx','src/firstrun.ts','README.md']) {
   need(!read(f).includes('Made For You'), `${f} still says Made For You`);

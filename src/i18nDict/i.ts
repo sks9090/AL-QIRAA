@@ -40,7 +40,10 @@ export const I = {
     "Nothing hides under Android buttons": "لا شيء يختبئ تحت أزرار أندرويد",
     "On Android phones with the three system buttons, the tab pill, mini-player and reciter grid now sit clear above them instead of sliding underneath. The reciter search bar also stands apart from the grid.": "على هواتف أندرويد ذات الأزرار الثلاثة، تجلس حبة التبويبات والمشغّل المصغّر وشبكة القرّاء الآن بوضوح فوقها بدل الانزلاق تحتها. وشريط بحث القرّاء منفصل أيضًا عن الشبكة.",
     "Qibla glides": "القبلة تنساب",
-    "The compass dial now turns on the display thread and glides between readings on Android and iPhone — no stepping, no lag, calmer numbers.": "قرص البوصلة يدور الآن على خيط العرض وينساب بين القراءات على أندرويد وآيفون — بدون خطوات، بدون تأخير، أرقام أهدأ."
+    "The compass dial now turns on the display thread and glides between readings on Android and iPhone — no stepping, no lag, calmer numbers.": "قرص البوصلة يدور الآن على خيط العرض وينساب بين القراءات على أندرويد وآيفون — بدون خطوات، بدون تأخير، أرقام أهدأ.",
+    "Playlist names, no ghosting.": "أسماء قوائم التشغيل، بدون ازدواج.",
+    "Name it anything": "سمِّها ما تشاء",
+    "Type any playlist name you like — it starts as My Playlist and is fully yours to rename. The header stays still while you type, with no doubled or ghosting text.": "اكتب أي اسم لقائمة التشغيل — تبدأ باسم «قائمة التشغيل الخاصة بي» ويمكنك إعادة تسميتها بحرية. تبقى الترويسة ثابتة أثناء الكتابة، بدون نص مزدوج أو شبحي."
   },
   "ur": {
     "See all": "سب دیکھیں",
@@ -83,7 +86,10 @@ export const I = {
     "Nothing hides under Android buttons": "Android بٹنوں کے نیچے کچھ نہیں چھپتا",
     "On Android phones with the three system buttons, the tab pill, mini-player and reciter grid now sit clear above them instead of sliding underneath. The reciter search bar also stands apart from the grid.": "تین سسٹم بٹنوں والے Android فونز پر ٹیب گولی، منی پلیئر اور قاری گرڈ اب ان کے نیچے پھسلنے کے بجائے صاف اوپر رہتے ہیں۔ قاری تلاش بار بھی گرڈ سے الگ ہے۔",
     "Qibla glides": "قبلہ سرکتا ہے",
-    "The compass dial now turns on the display thread and glides between readings on Android and iPhone — no stepping, no lag, calmer numbers.": "کمپاس ڈائل اب ڈسپلے تھریڈ پر گھومتا ہے اور Android اور iPhone پر ریڈنگز کے درمیان سرکتا ہے — کوئی قدم نہیں، کوئی وقفہ نہیں، پرسکون نمبر۔"
+    "The compass dial now turns on the display thread and glides between readings on Android and iPhone — no stepping, no lag, calmer numbers.": "کمپاس ڈائل اب ڈسپلے تھریڈ پر گھومتا ہے اور Android اور iPhone پر ریڈنگز کے درمیان سرکتا ہے — کوئی قدم نہیں، کوئی وقفہ نہیں، پرسکون نمبر۔",
+    "Playlist names, no ghosting.": "پلے لسٹ کے نام، کوئی بھوت متن نہیں۔",
+    "Name it anything": "جو چاہیں نام رکھیں",
+    "Type any playlist name you like — it starts as My Playlist and is fully yours to rename. The header stays still while you type, with no doubled or ghosting text.": "پلے لسٹ کا کوئی بھی نام لکھیں — یہ My Playlist سے شروع ہوتی ہے اور نام بدلنا مکمل آپ کے اختیار میں ہے۔ لکھتے وقت ہیڈر ساکت رہتا ہے، کوئی دوہرا یا بھوت متن نہیں۔"
   },
   "fr": {
     "See all": "Tout voir",
@@ -126,7 +132,10 @@ export const I = {
     "Nothing hides under Android buttons": "Rien ne se cache sous les boutons Android",
     "On Android phones with the three system buttons, the tab pill, mini-player and reciter grid now sit clear above them instead of sliding underneath. The reciter search bar also stands apart from the grid.": "Sur les téléphones Android avec les trois boutons système, la pilule d'onglets, le mini-lecteur et la grille des récitateurs se placent désormais clairement au-dessus au lieu de glisser dessous. La barre de recherche des récitateurs est aussi séparée de la grille.",
     "Qibla glides": "La Qibla glisse",
-    "The compass dial now turns on the display thread and glides between readings on Android and iPhone — no stepping, no lag, calmer numbers.": "Le cadran de la boussole tourne désormais sur le fil d'affichage et glisse entre les relevés sur Android et iPhone — aucun pas, aucun retard, des chiffres plus calmes."
+    "The compass dial now turns on the display thread and glides between readings on Android and iPhone — no stepping, no lag, calmer numbers.": "Le cadran de la boussole tourne désormais sur le fil d'affichage et glisse entre les relevés sur Android et iPhone — aucun pas, aucun retard, des chiffres plus calmes.",
+    "Playlist names, no ghosting.": "Noms de playlists, sans texte fantôme.",
+    "Name it anything": "Nommez-la comme vous voulez",
+    "Type any playlist name you like — it starts as My Playlist and is fully yours to rename. The header stays still while you type, with no doubled or ghosting text.": "Tapez le nom de playlist que vous voulez — elle commence comme My Playlist et vous pouvez la renommer librement. L'en-tête reste fixe pendant la saisie, sans texte doublé ni fantôme."
   },
   "es": {
     "See all": "Ver todo",
@@ -169,7 +178,10 @@ export const I = {
     "Nothing hides under Android buttons": "Nada se esconde bajo los botones de Android",
     "On Android phones with the three system buttons, the tab pill, mini-player and reciter grid now sit clear above them instead of sliding underneath. The reciter search bar also stands apart from the grid.": "En teléfonos Android con los tres botones del sistema, la píldora de pestañas, el minirreproductor y la cuadrícula de recitadores ahora quedan claros encima en vez de deslizarse debajo. La barra de búsqueda de recitadores también se separa de la cuadrícula.",
     "Qibla glides": "La Qibla se desliza",
-    "The compass dial now turns on the display thread and glides between readings on Android and iPhone — no stepping, no lag, calmer numbers.": "El dial de la brújula ahora gira en el hilo de pantalla y se desliza entre lecturas en Android y iPhone: sin pasos, sin retraso, números más tranquilos."
+    "The compass dial now turns on the display thread and glides between readings on Android and iPhone — no stepping, no lag, calmer numbers.": "El dial de la brújula ahora gira en el hilo de pantalla y se desliza entre lecturas en Android y iPhone: sin pasos, sin retraso, números más tranquilos.",
+    "Playlist names, no ghosting.": "Nombres de listas, sin texto fantasma.",
+    "Name it anything": "Ponle el nombre que quieras",
+    "Type any playlist name you like — it starts as My Playlist and is fully yours to rename. The header stays still while you type, with no doubled or ghosting text.": "Escribe el nombre de lista que quieras: empieza como My Playlist y puedes renombrarla libremente. El encabezado se queda quieto mientras escribes, sin texto duplicado ni fantasma."
   },
   "tr": {
     "See all": "Tümünü gör",
@@ -212,7 +224,10 @@ export const I = {
     "Nothing hides under Android buttons": "Android düğmelerinin altında hiçbir şey gizlenmez",
     "On Android phones with the three system buttons, the tab pill, mini-player and reciter grid now sit clear above them instead of sliding underneath. The reciter search bar also stands apart from the grid.": "Üç sistem düğmeli Android telefonlarda sekme hapı, mini oynatıcı ve okuyucu ızgarası artık altlarına kaymak yerine net biçimde üstlerinde duruyor. Okuyucu arama çubuğu da ızgaradan ayrı.",
     "Qibla glides": "Kıble kayıyor",
-    "The compass dial now turns on the display thread and glides between readings on Android and iPhone — no stepping, no lag, calmer numbers.": "Pusula kadranı artık ekran iş parçacığında dönüyor ve Android ile iPhone'da okumalar arasında kayıyor — adım yok, gecikme yok, daha sakin sayılar."
+    "The compass dial now turns on the display thread and glides between readings on Android and iPhone — no stepping, no lag, calmer numbers.": "Pusula kadranı artık ekran iş parçacığında dönüyor ve Android ile iPhone'da okumalar arasında kayıyor — adım yok, gecikme yok, daha sakin sayılar.",
+    "Playlist names, no ghosting.": "Çalma listesi adları, hayalet yazı yok.",
+    "Name it anything": "İstediğin adı ver",
+    "Type any playlist name you like — it starts as My Playlist and is fully yours to rename. The header stays still while you type, with no doubled or ghosting text.": "İstediğin çalma listesi adını yaz — My Playlist olarak başlar ve adını özgürce değiştirebilirsin. Yazarken başlık sabit kalır, çift veya hayalet yazı olmaz."
   },
   "id": {
     "See all": "Lihat semua",
@@ -255,7 +270,10 @@ export const I = {
     "Nothing hides under Android buttons": "Tidak ada yang tersembunyi di bawah tombol Android",
     "On Android phones with the three system buttons, the tab pill, mini-player and reciter grid now sit clear above them instead of sliding underneath. The reciter search bar also stands apart from the grid.": "Di ponsel Android dengan tiga tombol sistem, pil tab, mini-player, dan kisi qari kini berada jelas di atasnya, bukan meluncur ke bawah. Bilah pencarian qari juga terpisah dari kisi.",
     "Qibla glides": "Kiblat meluncur mulus",
-    "The compass dial now turns on the display thread and glides between readings on Android and iPhone — no stepping, no lag, calmer numbers.": "Dial kompas kini berputar di utas tampilan dan meluncur antar pembacaan di Android dan iPhone — tanpa langkah, tanpa jeda, angka lebih tenang."
+    "The compass dial now turns on the display thread and glides between readings on Android and iPhone — no stepping, no lag, calmer numbers.": "Dial kompas kini berputar di utas tampilan dan meluncur antar pembacaan di Android dan iPhone — tanpa langkah, tanpa jeda, angka lebih tenang.",
+    "Playlist names, no ghosting.": "Nama playlist, tanpa teks berbayang.",
+    "Name it anything": "Beri nama apa saja",
+    "Type any playlist name you like — it starts as My Playlist and is fully yours to rename. The header stays still while you type, with no doubled or ghosting text.": "Ketik nama playlist apa pun — dimulai sebagai My Playlist dan bebas kamu ganti namanya. Header tetap diam saat mengetik, tanpa teks ganda atau berbayang."
   },
   "ms": {
     "See all": "Lihat semua",
@@ -298,7 +316,10 @@ export const I = {
     "Nothing hides under Android buttons": "Tiada apa tersembunyi di bawah butang Android",
     "On Android phones with the three system buttons, the tab pill, mini-player and reciter grid now sit clear above them instead of sliding underneath. The reciter search bar also stands apart from the grid.": "Pada telefon Android dengan tiga butang sistem, pil tab, pemain mini dan grid qari kini duduk jelas di atasnya, bukan meluncur ke bawah. Bar carian qari juga berasingan daripada grid.",
     "Qibla glides": "Qiblat meluncur lancar",
-    "The compass dial now turns on the display thread and glides between readings on Android and iPhone — no stepping, no lag, calmer numbers.": "Dail kompas kini berpusing pada utas paparan dan meluncur antara bacaan pada Android dan iPhone — tiada langkah, tiada lengah, nombor lebih tenang."
+    "The compass dial now turns on the display thread and glides between readings on Android and iPhone — no stepping, no lag, calmer numbers.": "Dail kompas kini berpusing pada utas paparan dan meluncur antara bacaan pada Android dan iPhone — tiada langkah, tiada lengah, nombor lebih tenang.",
+    "Playlist names, no ghosting.": "Nama senarai main, tanpa teks berbayang.",
+    "Name it anything": "Namakan apa sahaja",
+    "Type any playlist name you like — it starts as My Playlist and is fully yours to rename. The header stays still while you type, with no doubled or ghosting text.": "Taip nama senarai main apa sahaja — ia bermula sebagai My Playlist dan bebas anda namakan semula. Pengepala kekal diam semasa menaip, tanpa teks berganda atau berbayang."
   },
   "so": {
     "See all": "Dhammaan arag",
@@ -341,6 +362,9 @@ export const I = {
     "Nothing hides under Android buttons": "Waxba kuma dhuumanayaan badhamada Android hoostooda",
     "On Android phones with the three system buttons, the tab pill, mini-player and reciter grid now sit clear above them instead of sliding underneath. The reciter search bar also stands apart from the grid.": "Telefoonada Android ee leh saddexda badhan ee nidaamka, kiniinka tab-ka, ciyaaryahanka yar iyo shabakadda quraada waxay hadda si cad u fadhiyaan korkooda halkii ay hoos u siiban lahaayeen. Baarka raadinta quraaduna wuu ka go'an yahay shabakadda.",
     "Qibla glides": "Qiblada si siman ayay u socotaa",
-    "The compass dial now turns on the display thread and glides between readings on Android and iPhone — no stepping, no lag, calmer numbers.": "Saacadda kombuyuutarku hadda waxay ku wareegtaa dunka muuqaalka oo si siman u socotaa akhrisyada dhexdooda Android iyo iPhone — tallaabo ma jirto, dib u dhac ma jiro, tirooyin deggan."
+    "The compass dial now turns on the display thread and glides between readings on Android and iPhone — no stepping, no lag, calmer numbers.": "Saacadda kombuyuutarku hadda waxay ku wareegtaa dunka muuqaalka oo si siman u socotaa akhrisyada dhexdooda Android iyo iPhone — tallaabo ma jirto, dib u dhac ma jiro, tirooyin deggan.",
+    "Playlist names, no ghosting.": "Magacyada playlist-ka, qoraal is-dul-saaran ma jiro.",
+    "Name it anything": "Magac kasta u bixi",
+    "Type any playlist name you like — it starts as My Playlist and is fully yours to rename. The header stays still while you type, with no doubled or ghosting text.": "Qor magac playlist kasta — waxay ku bilaabataa My Playlist waadna beddeli kartaa. Madaxu wuu taagan yahay markaad qorayso, qoraal labanlaab ah ma jiro."
   }
 };

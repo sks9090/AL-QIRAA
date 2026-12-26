@@ -1306,7 +1306,7 @@ function NowPlayingScreen({ params }: {
         }}
         showsVerticalScrollIndicator={false}>
         <Stack.Screen options={{
-          title: playlist?.title ?? 'Now Playing', headerShown: false,
+          title: 'Now Playing', headerShown: false,
         }} />
         <View style={s.topRow}>
           <PressScale
