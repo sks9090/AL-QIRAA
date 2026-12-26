@@ -1,3 +1,4 @@
+import { androidFrozen } from '../../src/FreezeTab';
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Text } from '../../src/TText';
 import { Image as ExpoImage } from 'expo-image';
@@ -115,7 +116,7 @@ const PlaylistCard = memo(function PlaylistCard({ playlist, onOpen, onPlay }: {
   );
 });
 
-export default function Home() {
+function Home() {
   const { colors, settings, update, lastRead, streak, readToday, playlists, savePlaylist } = useStore();
   const auth = useAuth();
   const router = useRouter();
@@ -749,3 +750,6 @@ const s = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center',
   },
 });
+
+// v52: real Android freeze for blurred tabs (see src/FreezeTab.tsx).
+export default androidFrozen(Home);

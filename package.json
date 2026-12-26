@@ -34,6 +34,7 @@
     "magvar": "^2.2.0",
     "react": "19.3.0",
     "react-native": "0.88.2",
+    "react-freeze": "^1.0.4",
     "react-native-gesture-handler": "~3.3.0",
     "react-native-mmkv": "^4.3.2",
     "react-native-nitro-modules": "^0.37.2",
@@ -85,5 +86,5 @@
     "check:security": "node scripts/check-security.mjs",
     "check:compat": "node scripts/check-compat.mjs"
   },
-  "version": "2.37.0"
+  "version": "2.38.0"
 }

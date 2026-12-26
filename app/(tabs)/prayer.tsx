@@ -1,3 +1,4 @@
+import { androidFrozen } from '../../src/FreezeTab';
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Text } from '../../src/TText';
 import { Alert } from '../../src/alert';
@@ -220,7 +221,7 @@ const HIGH_LATITUDE_OPTIONS: { key: HighLatitudeSetting; label: string }[] = [
 ];
 const TOMORROW_PRAYERS = PRAYERS.filter(p => p !== 'Sunrise');
 
-export default function Prayer() {
+function Prayer() {
   const colors = useColors();
   const { settings, update } = useSettings();
   const router = useRouter();
@@ -881,3 +882,6 @@ const s = StyleSheet.create({
   },
   adjustValue: { ...type.callout, fontWeight: '600', fontVariant: ['tabular-nums'] },
 });
+
+// v52: real Android freeze for blurred tabs (see src/FreezeTab.tsx).
+export default androidFrozen(Prayer);

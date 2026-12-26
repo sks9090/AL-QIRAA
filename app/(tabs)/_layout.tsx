@@ -68,6 +68,11 @@ function AndroidTabBar({ state, emitter, navigateToTab }: any) {
   const tabW = barW > 12 ? (barW - 12) / ANDROID_TABS.length : 0;
   const capsuleX = useSharedValue(0);
   const placed = useRef(false);
+  // v52: index the capsule is already gliding to (press-in start).
+  // The selectedIndex effect must not restart the same glide after
+  // navigation re-renders — that double-start made the capsule
+  // pause then crawl, the perceived tab lag.
+  const glidingTo = useRef(-1);
   const glideTo = useCallback((index: number, animate = true) => {
     if (!tabW) return;
     const visual = I18nManager.isRTL ? ANDROID_TABS.length - 1 - index : index;
@@ -75,11 +80,14 @@ function AndroidTabBar({ state, emitter, navigateToTab }: any) {
     // UI-thread timing glide (v48): a spring overshot/settled late
     // and only started after navigation re-rendered, so the capsule
     // lagged the tap. Press starts it optimistically (below).
+    glidingTo.current = index;
     capsuleX.value = (!animate || reduced) ? target
-      : withTiming(target, { duration: 240, easing: Easing.out(Easing.cubic) });
+      : withTiming(target, { duration: 180, easing: Easing.out(Easing.cubic) });
   }, [tabW, reduced, capsuleX]);
   useEffect(() => {
-    glideTo(selectedIndex, placed.current);
+    // Only glide from the effect when selection changed without a
+    // press-in glide already heading there (deep link, back, a11y).
+    if (glidingTo.current !== selectedIndex) glideTo(selectedIndex, placed.current);
     if (tabW) placed.current = true;
   }, [selectedIndex, tabW, glideTo]);
   const capsuleStyle = useAnimatedStyle(() => ({
@@ -98,7 +106,7 @@ function AndroidTabBar({ state, emitter, navigateToTab }: any) {
     }]}>
       <View onLayout={e => setBarW(e.nativeEvent.layout.width)}
         style={[styles.androidBar, {
-        backgroundColor: dark ? 'rgba(28,36,31,0.94)' : 'rgba(255,255,255,0.94)',
+        backgroundColor: dark ? '#1B231E' : '#FFFFFF', // v52 opaque: translucent pill forced overdraw every frame
         borderColor: colors.border,
       }]}>
         {tabW > 0 && (
@@ -112,6 +120,10 @@ function AndroidTabBar({ state, emitter, navigateToTab }: any) {
           return (
             <Pressable key={tab.name} accessibilityRole="tab" accessibilityLabel={label}
               accessibilityState={{ selected }}
+              onPressIn={() => {
+                // v52: capsule moves on touch-down, not release.
+                if (!selected) glideTo(index);
+              }}
               onPress={() => {
                 // expo-router SDK 58 custom tabBar props are
                 // { state, descriptors, emitter, navigateToTab,
@@ -120,7 +132,7 @@ function AndroidTabBar({ state, emitter, navigateToTab }: any) {
                 // the default BottomTabBar exactly.
                 const event = emitter.emit({ type: 'tabPress', target: route?.key, canPreventDefault: true });
                 if (!selected && !event.defaultPrevented && route) {
-                  glideTo(index);
+                  if (glidingTo.current !== index) glideTo(index);
                   haptic('selection');
                   navigateToTab(route.key);
                 }
@@ -168,15 +180,14 @@ export default function TabsLayout() {
       // previous tab painting through/over the next, plus lag.
       // Root causes on Android: (1) no opaque sceneStyle, so the
       // incoming scene had a transparent ground while its heavy
-      // ScrollView (Prayer/More) drew — the detached-but-not-yet-
-      // hidden previous scene showed through; (2) freezeOnBlur
-      // false + lazy:false kept ALL five heavy tabs live and
-      // re-rendering (countdowns, compass, store subscribers)
-      // behind the focused one, blocking the JS thread on every
-      // switch. Fix: opaque scene ground, blurred tabs frozen
-      // (suspended, cannot paint or re-render), lazy mount so
-      // launch/first paint is light, animation:'none' instant swap.
-      <Tabs screenOptions={{ headerShown: false, tabBarHideOnKeyboard: true, animation: 'none', lazy: true, freezeOnBlur: true, sceneStyle: { backgroundColor: colors.bg } }}
+      // ScrollView (Prayer/More) drew — the previous scene showed
+      // through; (2) all five heavy tabs stayed JS-live behind the
+      // focused one. NOTE v52: freezeOnBlur here was a NO-OP in
+      // expo-router (documented deprecated, hardcoded false in its
+      // vendored bottom-tabs) — the real freeze lives in
+      // src/FreezeTab.tsx wrapping each tab screen. Here: opaque
+      // scene ground, lazy mount, animation:'none' instant swap.
+      <Tabs screenOptions={{ headerShown: false, tabBarHideOnKeyboard: true, animation: 'none', lazy: true, sceneStyle: { backgroundColor: colors.bg } }}
         tabBar={(props: any) => <AndroidTabBar {...props} />}>
         {ANDROID_TABS.map(tab => <Tabs.Screen key={tab.name} name={tab.name} />)}
       </Tabs>

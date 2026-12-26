@@ -1,3 +1,4 @@
+import { androidFrozen } from '../../src/FreezeTab';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Text, TextInput } from '../../src/TText';
 import { Alert } from '../../src/alert';
@@ -192,7 +193,7 @@ function Picker<T extends string | number>({ icon, title, options, value, open, 
   );
 }
 
-export default function More() {
+function More() {
   const { colors, settings, update, bookmarks, toggleBookmark, clearAll, streak, readToday } = useStore();
   const auth = useAuth();
   const router = useRouter();
@@ -1001,3 +1002,6 @@ const s = StyleSheet.create({
   aboutMission: { ...typeScale.subhead, lineHeight: 23, marginTop: 14 },
   clearRow: { alignItems: 'center', justifyContent: 'center', minHeight: 54 },
 });
+
+// v52: real Android freeze for blurred tabs (see src/FreezeTab.tsx).
+export default androidFrozen(More);

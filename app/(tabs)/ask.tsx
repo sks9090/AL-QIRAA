@@ -1,3 +1,4 @@
+import { androidFrozen } from '../../src/FreezeTab';
 import React, { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { Text, TextInput } from '../../src/TText';
 import {
@@ -275,7 +276,7 @@ const Composer = memo(function Composer({ colors, busy, showNew, onSend, onNew }
   );
 });
 
-export default function Ask() {
+function Ask() {
   const colors = useColors();
   const { settings } = useSettings();
   const router = useRouter();
@@ -534,3 +535,6 @@ const styles = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center',
   },
 });
+
+// v52: real Android freeze for blurred tabs (see src/FreezeTab.tsx).
+export default androidFrozen(Ask);

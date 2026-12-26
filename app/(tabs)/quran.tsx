@@ -1,3 +1,4 @@
+import { androidFrozen } from '../../src/FreezeTab';
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Text } from '../../src/TText';
 import {
@@ -181,7 +182,7 @@ const SearchRow = memo(function SearchRow({ item, last, query, onPress }: {
   );
 });
 
-export default function Quran() {
+function Quran() {
   const { colors, settings, lastRead } = useStore();
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -986,3 +987,6 @@ const s = StyleSheet.create({
   // arabicText() supplies family/size/line-height/RTL; only spacing here.
   matchArabic: { marginTop: space.sm },
 });
+
+// v52: real Android freeze for blurred tabs (see src/FreezeTab.tsx).
+export default androidFrozen(Quran);

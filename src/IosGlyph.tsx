@@ -1,5 +1,5 @@
-import React, { memo, useId } from 'react';
-import Svg, { Circle, Defs, Mask, Path, Rect } from 'react-native-svg';
+import React, { memo } from 'react';
+import Svg, { Path } from 'react-native-svg';
 
 /**
  * Android/web rendering of the app's iOS icon set.
@@ -135,7 +135,7 @@ const G: Record<string, El[]> = {
   'arrow.clockwise': [S('M19.4 12a7.4 7.4 0 1 1-2.2-5.2', 2.3), F('m13.8 3.2 3.6 3.4-4.6 1Z')],
   'arrow.counterclockwise': [S('M4.6 12a7.4 7.4 0 1 0 2.2-5.2', 2.3), F('m10.2 3.2-3.6 3.4 4.6 1Z')],
   'arrow.triangle.2.circlepath': repeat,
-  'arrow.uturn.backward.circle.fill': [C(12, 12, 9.4), S('M15.6 15.8v-3.4a3.4 3.4 0 0 0-3.4-3.4H8.6', 2, 0), S('m10.6 6.6-2.6 2.4 2.6 2.4', 2, 0)],
+  'arrow.uturn.backward.circle.fill': [C(12, 12, 9.4), S('M15.6 15.8v-3.2l-1-2.2-2.4-1.4H8.6', 2, 0), S('m10.6 6.6-2.6 2.4 2.6 2.4', 2, 0)],
   globe, 'bolt.fill': [bolt],
   ellipsis: [C(5, 12, 1.9), C(12, 12, 1.9), C(19, 12, 1.9)],
   'ellipsis.circle': [ring(12, 12, 8.8, 2), C(7.6, 12, 1.5), C(12, 12, 1.5), C(16.4, 12, 1.5)],
@@ -233,7 +233,7 @@ const G: Record<string, El[]> = {
   sparkles,
   'text.bubble': [bubble], 'text.bubble.fill': [bubble],
   'questionmark.circle.fill': [C(12, 12, 9.4),
-    S('M9.8 9.4A2.4 2.4 0 1 1 12 12.6v1.6', 2.1, 0), C(12, 17.2, 1.3, 0)],
+    S('M9.7 9.3l.7-1.4 1.5-.7 1.5.6.9 1.4-.7 1.6-1.4 1.2v1.9', 2.1, 0), C(12, 17.2, 1.3, 0)],
   'star.fill': [star],
   'graduationcap.fill': [F('M12 5 22 9.6 12 14.2 2 9.6Z'),
     F('M6.4 11.8v4.6c0 1.5 2.5 2.8 5.6 2.8s5.6-1.3 5.6-2.8v-4.6L12 14.4Z'),
@@ -247,53 +247,107 @@ const G: Record<string, El[]> = {
 
 export const IOS_GLYPH_NAMES = Object.keys(G);
 
-function renderEls(els: El[], inkFor: (e: El) => string) {
-  return els.map((e, i) => {
-    const ink = inkFor(e);
-    const opacity = e.o === 0 ? 1 : (e.o ?? 1);
-    if ('c' in e) {
-      return e.s
-        ? <Circle key={i} cx={e.c[0]} cy={e.c[1]} r={e.c[2]} fill="none"
-            stroke={ink} strokeWidth={e.s} opacity={opacity} />
-        : <Circle key={i} cx={e.c[0]} cy={e.c[1]} r={e.c[2]} fill={ink} opacity={opacity} />;
+/**
+ * v52: NO SVG mask. Knockout glyphs (o===0 detail: check/x/arrow in
+ * a filled circle, eye, location, person.crop, ellipsis.circle...)
+ * used an SVG mask offscreen pass. On Android react-native-svg
+ * masks render broken (blank/black/inverted detail — Zakaria:
+ * "Android icons are kind of broken") and cost an offscreen layer
+ * per icon in lists. Now each knockout is merged into the filled
+ * shape beneath it as an even-odd subpath, so the hole is real
+ * geometry: every icon is plain filled/stroked paths, no mask,
+ * no offscreen pass. Stroke knockouts are outlined to filled
+ * polygons first. Groups are precomputed once per glyph.
+ */
+type Group = { d: string; stroke?: number; opacity: number };
+
+const circleD = (cx: number, cy: number, r: number) =>
+  `M${cx - r} ${cy}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`;
+const rectD = (x: number, y: number, w: number, h: number, rx: number) => {
+  const r = Math.min(rx, w / 2, h / 2);
+  return `M${x + r} ${y}h${w - 2 * r}a${r} ${r} 0 0 1 ${r} ${r}v${h - 2 * r}` +
+    `a${r} ${r} 0 0 1 ${-r} ${r}h${-(w - 2 * r)}a${r} ${r} 0 0 1 ${-r} ${-r}` +
+    `v${-(h - 2 * r)}a${r} ${r} 0 0 1 ${r} ${-r}Z`;
+};
+const filledD = (e: El): string =>
+  'c' in e ? circleD(e.c[0], e.c[1], e.c[2])
+  : 'r' in e ? rectD(e.r[0], e.r[1], e.r[2], e.r[3], e.r[4])
+  : e.p;
+
+/** Outline a straight-segment stroke path as filled polygons
+ *  (thick segment + round-cap circles), for knockout merging. */
+function strokeOutlineD(d: string, w: number): string {
+  const toks = d.match(/[MmLlHhVv]|-?\d*\.?\d+/g) ?? [];
+  const pts: [number, number][][] = [];
+  let cur: [number, number][] = [];
+  let x = 0, y = 0, cmd = '';
+  for (let i = 0; i < toks.length;) {
+    const t = toks[i];
+    if (/[MmLlHhVv]/.test(t)) { cmd = t; i++; continue; }
+    const n = () => parseFloat(toks[i++]);
+    if (cmd === 'M' || cmd === 'm') {
+      if (cur.length) pts.push(cur);
+      const nx = n(), ny = n();
+      x = cmd === 'm' ? x + nx : nx; y = cmd === 'm' ? y + ny : ny;
+      cur = [[x, y]]; cmd = cmd === 'm' ? 'l' : 'L';
+    } else if (cmd === 'L' || cmd === 'l') {
+      const nx = n(), ny = n();
+      x = cmd === 'l' ? x + nx : nx; y = cmd === 'l' ? y + ny : ny;
+      cur.push([x, y]);
+    } else if (cmd === 'H' || cmd === 'h') {
+      const nx = n(); x = cmd === 'h' ? x + nx : nx; cur.push([x, y]);
+    } else if (cmd === 'V' || cmd === 'v') {
+      const ny = n(); y = cmd === 'v' ? y + ny : ny; cur.push([x, y]);
+    } else i++;
+  }
+  if (cur.length) pts.push(cur);
+  const half = w / 2;
+  let out = '';
+  for (const line of pts) {
+    for (let i = 0; i + 1 < line.length; i++) {
+      const [x1, y1] = line[i], [x2, y2] = line[i + 1];
+      const dx = x2 - x1, dy = y2 - y1;
+      const len = Math.hypot(dx, dy) || 1;
+      const px = (-dy / len) * half, py = (dx / len) * half;
+      out += `M${x1 + px} ${y1 + py}L${x2 + px} ${y2 + py}L${x2 - px} ${y2 - py}L${x1 - px} ${y1 - py}Z`;
     }
-    if ('r' in e) {
-      return <Rect key={i} x={e.r[0]} y={e.r[1]} width={e.r[2]} height={e.r[3]}
-        rx={e.r[4]} fill={ink} opacity={opacity} />;
+    for (const [cx, cy] of line) out += circleD(cx, cy, half);
+  }
+  return out;
+}
+
+function groupsFor(els: El[]): Group[] {
+  const groups: Group[] = [];
+  for (const e of els) {
+    if (e.o === 0 && groups.length && !groups[groups.length - 1].stroke) {
+      // Knockout: cut into the filled shape directly beneath it.
+      groups[groups.length - 1].d += e.s ? strokeOutlineD('p' in e ? e.p : filledD(e), e.s) : filledD(e);
+    } else if (e.s) {
+      groups.push({ d: 'p' in e ? e.p : circleD((e as any).c[0], (e as any).c[1], (e as any).c[2]), stroke: e.s, opacity: e.o ?? 1 });
+    } else {
+      groups.push({ d: filledD(e), opacity: e.o ?? 1 });
     }
-    return e.s
-      ? <Path key={i} d={e.p} fill="none" stroke={ink} strokeWidth={e.s}
-          strokeLinecap="round" strokeLinejoin="round" opacity={opacity} />
-      : <Path key={i} d={e.p} fill={ink} opacity={opacity} fillRule="evenodd" />;
-  });
+  }
+  return groups;
+}
+
+const GROUP_CACHE = new Map<string, Group[]>();
+function cachedGroups(name: string): Group[] {
+  let g = GROUP_CACHE.get(name);
+  if (!g) { g = groupsFor(G[name] ?? G.circle); GROUP_CACHE.set(name, g); }
+  return g;
 }
 
 export const IosGlyph = memo(function IosGlyph({
   name, size, color,
 }: { name: string; size: number; color: string }) {
-  const els = G[name] ?? G.circle;
-  const maskId = useId().replace(/[^a-zA-Z0-9]/g, '');
-  // Fast path (most glyphs): direct filled paths, no offscreen mask
-  // pass per icon — masks on every row icon jank Android lists.
-  // Only glyphs with knockouts (o===0) pay for a mask, so their
-  // detail cuts real holes like the filled iOS glyphs.
-  if (!els.some(e => e.o === 0)) {
-    return (
-      <Svg width={size} height={size} viewBox="0 0 24 24"
-        accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        {renderEls(els, () => color)}
-      </Svg>
-    );
-  }
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24"
       accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <Defs>
-        <Mask id={maskId} x="0" y="0" width="24" height="24" maskUnits="userSpaceOnUse">
-          {renderEls(els, e => (e.o === 0 ? '#000' : '#fff'))}
-        </Mask>
-      </Defs>
-      <Rect x="0" y="0" width="24" height="24" fill={color} mask={`url(#${maskId})`} />
+      {cachedGroups(name).map((g, i) => g.stroke
+        ? <Path key={i} d={g.d} fill="none" stroke={color} strokeWidth={g.stroke}
+            strokeLinecap="round" strokeLinejoin="round" opacity={g.opacity} />
+        : <Path key={i} d={g.d} fill={color} fillRule="evenodd" opacity={g.opacity} />)}
     </Svg>
   );
 });

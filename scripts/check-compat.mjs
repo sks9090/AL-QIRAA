@@ -18,13 +18,13 @@ const root = read('app/_layout.tsx');
 check(root.includes('contentMaxWidth(windowWidth)'), 'responsive centred column missing in root layout');
 check(root.includes('windowWidth < 600'), 'phone-only portrait lock missing');
 const tabs = read('app/(tabs)/_layout.tsx');
-check(tabs.includes('freezeOnBlur: true') && tabs.includes('lazy: true') &&
+check(!tabs.includes('freezeOnBlur:') && read('src/FreezeTab.tsx').includes('react-freeze') && tabs.includes('lazy: true') &&
       tabs.includes("animation: 'none'") && tabs.includes('sceneStyle'),
-  'v50 Android tab ghosting/lag fix regressed');
+  'v52 Android real-freeze tab fix regressed');
 const resp = read('src/responsive.ts');
 check(resp.includes('IS_CONSTRAINED_DEVICE') && resp.includes('contentMaxWidth'),
   'responsive/device-tier module incomplete');
 const playback = read('src/playback.ts');
 check(playback.includes('IS_CONSTRAINED_DEVICE ? 2 : 5'), 'old-device preload tier missing');
 if (fail) process.exit(1);
-console.log('check-compat: Android 7+/iOS 16.4+ pinned, responsive column, old-device tiers, v50 tabs intact ✓');
+console.log('check-compat: Android 7+/iOS 16.4+ pinned, responsive column, old-device tiers, v52 real-freeze tabs intact ✓');
