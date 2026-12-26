@@ -54,21 +54,30 @@ export function safePress(fn?: () => unknown): void {
 /** Cached so the many FadeIn/PressScale instances on a screen don't
  *  each re-query the OS and re-render their subtree when it lands. */
 let reduceMotionCache: boolean | null = null;
+const reduceMotionListeners = new Set<(v: boolean) => void>();
+let reduceMotionWired = false;
+function wireReduceMotion() {
+  if (reduceMotionWired) return;
+  reduceMotionWired = true;
+  AccessibilityInfo.isReduceMotionEnabled()
+    .then(v => { reduceMotionCache = v; reduceMotionListeners.forEach(fn => fn(v)); })
+    .catch(() => {});
+  AccessibilityInfo.addEventListener('reduceMotionChanged', v => {
+    reduceMotionCache = v;
+    reduceMotionListeners.forEach(fn => fn(v));
+  });
+}
 
-/** True when the user has Reduce Motion on (iOS/Android accessibility). */
+/** True when the user has Reduce Motion on. One shared OS listener
+ *  for the whole app — lists full of PressScale rows used to each
+ *  register their own listener, which old phones felt. */
 export function useReduceMotion(): boolean {
   const [reduced, setReduced] = useState(reduceMotionCache ?? false);
   useEffect(() => {
-    let alive = true;
-    if (reduceMotionCache === null) {
-      AccessibilityInfo.isReduceMotionEnabled()
-        .then(v => { reduceMotionCache = v; if (alive) setReduced(v); }).catch(() => {});
-    }
-    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', v => {
-      reduceMotionCache = v;
-      setReduced(v);
-    });
-    return () => { alive = false; sub.remove(); };
+    wireReduceMotion();
+    if (reduceMotionCache !== null) setReduced(reduceMotionCache);
+    reduceMotionListeners.add(setReduced);
+    return () => { reduceMotionListeners.delete(setReduced); };
   }, []);
   return reduced;
 }
@@ -956,9 +965,15 @@ export const SecondaryButton = memo(function SecondaryButton({ label, onPress, i
  *  portrait exists anywhere, a plain neutral initial circle stands
  *  in — honestly not a face, and no decorative artwork pretending
  *  to be one. Never a copyrighted or wrong-person photo. */
-function reciterThumb(photo: string): string {
+function reciterThumb(photo: string, size = 40): string {
   const m = photo.match(/^(https:\/\/upload\.wikimedia\.org\/wikipedia\/commons)\/([0-9a-f]\/[0-9a-f]{2})\/(.+)$/);
-  return m ? `${m[1]}/thumb/${m[2]}/${m[3]}/250px-${m[3]}` : photo;
+  if (!m) return photo;
+  // Two decode buckets only: small faces on old phones download and
+  // decode a 160px image instead of 250px, and the cache holds at
+  // most two variants per reciter. PNG portraits get a JPEG thumb.
+  const px = size <= 56 ? 160 : 250;
+  const file = /\.png$/i.test(m[3]) ? `${m[3]}.jpg` : m[3];
+  return `${m[1]}/thumb/${m[2]}/${m[3]}/${px}px-${file}`;
 }
 
 export const ReciterAvatar = memo(function ReciterAvatar({ id, label, arabic, size = 40, photo, focus }: {
@@ -972,7 +987,7 @@ export const ReciterAvatar = memo(function ReciterAvatar({ id, label, arabic, si
   const arabicInitial = (arabic ?? '').replace(/^ال/, '').charAt(0);
   if (photo && !broken) {
     return (
-      <ExpoImage source={{ uri: thumbBroken ? photo : reciterThumb(photo) }} accessible={false} cachePolicy="memory-disk"
+      <ExpoImage source={{ uri: thumbBroken ? photo : reciterThumb(photo, size) }} accessible={false} cachePolicy="memory-disk"
         recyclingKey={id ?? label}
         onError={() => (thumbBroken ? setBroken(true) : setThumbBroken(true))} contentFit="cover" contentPosition={{ top: '6%', left: (focus ?? '50%') as `${number}%` }}
         style={{

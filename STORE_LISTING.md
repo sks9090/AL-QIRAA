@@ -62,3 +62,6 @@ Built by Zakaria, in the spirit of sadaqah jariyah. May it benefit everyone who 
    `npx eas build --platform android --profile production` and `npx eas submit --platform android`.
 3. Host the privacy policy publicly and link it in both listings.
 4. EAS cloud builds have a free tier with monthly limits; local builds are also possible with Xcode/Android Studio. No other costs: all data APIs are free.
+
+
+Requires Android 7 or newer, or iOS 16.4 or newer. Supports phones, tablets/iPad, desktop web and TV-sized displays.

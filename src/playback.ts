@@ -13,6 +13,7 @@ import {
  */
 export { IS_EXPO_GO, IS_REAL_BUILD } from './buildEnv';
 import { IS_REAL_BUILD } from './buildEnv';
+import { IS_CONSTRAINED_DEVICE } from './responsive';
 
 /**
  * Single-player guarantee. Exactly one audio player in the whole app
@@ -251,7 +252,7 @@ export function deactivateLockScreen(
 
 /** Ayahs kept buffering ahead of the one playing. Short ayahs are
  *  2–5s, so 3 ahead is only ~10s of runway on a slow network. */
-export const PRELOAD_DEPTH = 5;
+export const PRELOAD_DEPTH = IS_CONSTRAINED_DEVICE ? 2 : 5;
 /** Start the next ayah this long before the current file ends
  *  (only when the next player is already loaded — see below). */
 export const EARLY_SWAP_SEC = 0.35;
@@ -268,9 +269,9 @@ export const TAIL_OVERLAP_MS = 450;
  *  preferredForwardBufferDuration asks the OS to buffer the whole
  *  (short) ayah file rather than a streaming sliver. */
 export const RECITATION_PLAYER_OPTIONS = {
-  updateInterval: 100,
+  updateInterval: IS_CONSTRAINED_DEVICE ? 250 : 100,
   keepAudioSessionActive: IS_REAL_BUILD,
-  preferredForwardBufferDuration: 30,
+  preferredForwardBufferDuration: IS_CONSTRAINED_DEVICE ? 10 : 30,
 } as const;
 
 /** A pooled player is only safe to swap into once it has actually

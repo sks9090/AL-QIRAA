@@ -68,6 +68,8 @@ devices — never as a gate.
 | 🌗 **Beautiful by Design** | Native iOS tab bar and back button; Android gets a custom floating iPhone-style glass tab pill with an instant glide, centred headers, glass back button and the same filled iOS-style icons as iPhone, instant behaviour everywhere — tabs, lists and screens open on tap, changes land immediately, saved content shows at once while it refreshes quietly — light & dark themes built from the ALQIRAA green, Scheherazade New Arabic type, Dynamic Type and VoiceOver support. |
 | 🔒 **Private by Default** | No ads, no analytics, no tracking. Precise location never leaves your phone; prayer times are calculated on-device. |
 
+**Works on old and new devices:** Android 7+ and iOS 16.4+ (iPhone 8/X or newer, updated), iPad and tablets, desktop/laptop web and TV-sized displays — every screen adapts, and older phones get lighter work so the app stays smooth.
+
 Also included: 99 Names of Allah, Hijri calendar, Friday Jumu'ah & Surah
 Al-Kahf, notes & highlights, reader hifz mode with repeat and
 hide/reveal, verse & hadith of the day, and a first-run experience that

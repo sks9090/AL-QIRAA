@@ -167,7 +167,18 @@ async function ensureAndroidChannels() {
 export async function requestNotificationPermission(): Promise<boolean> {
   ensureHandler();
   const perm = await Notifications.requestPermissionsAsync().catch(() => null);
-  if (perm?.granted) await ensureAndroidChannels();
+  if (perm?.granted) {
+    await ensureAndroidChannels();
+    // Android 12+: without the exact-alarm grant, prayer alerts are
+    // silently deferred by the OS and can arrive late. Ask once,
+    // through the system screen; denial just keeps inexact alerts.
+    if (Platform.OS === 'android') {
+      try {
+        const exact = await Notifications.getExactAlarmPermissionsAsync();
+        if (!exact.granted) await Notifications.requestExactAlarmPermissionsAsync();
+      } catch { /* older Android / Expo Go: nothing to ask */ }
+    }
+  }
   return !!perm?.granted;
 }
 

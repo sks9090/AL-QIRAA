@@ -4,7 +4,7 @@ import { Stack, usePathname, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as ScreenOrientation from 'expo-screen-orientation';
 import {
-  Modal, Platform, Pressable, useColorScheme, View,
+  Modal, Platform, Pressable, useColorScheme, useWindowDimensions, View,
 } from 'react-native';
 import AsyncStorage from '../src/storage';
 import { useFonts } from 'expo-font';
@@ -16,6 +16,7 @@ import { MiniPlayer } from '../src/MiniPlayer';
 import { AuthProvider, useAuth } from '../src/auth';
 import { recordAppOpen, shouldShowWhatsNew } from '../src/firstrun';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { contentMaxWidth } from '../src/responsive';
 import * as Notifications from 'expo-notifications';
 import { installExpoGoGuards } from '../src/buildEnv';
 import { markAutoplayIntent } from '../src/autoplayIntent';
@@ -334,16 +335,30 @@ export default function RootLayout() {
   // Portrait only, like Quran.com and Muslim Pro. app.json declares it
   // for the native config; this locks it at runtime too, so rotating
   // the phone never triggers a choppy relayout.
+  const { width: windowWidth } = useWindowDimensions();
   useEffect(() => {
     if (Platform.OS === 'web') return;
-    ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(() => {});
+    // Phones stay portrait (rotation only caused choppy relayout);
+    // iPad/tablets, foldables and TV-sized displays may rotate —
+    // locking those to portrait made landscape use impossible.
+    if (windowWidth < 600) {
+      ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(() => {});
+    } else {
+      ScreenOrientation.unlockAsync().catch(() => {});
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const scheme = useColorScheme();
 
   return (
-    <GestureHandlerRootView style={{ flex: 1 }}>
+    <GestureHandlerRootView style={{ flex: 1, backgroundColor: scheme === 'dark' ? '#0A100D' : '#F8F6F1' }}>
     <ErrorBoundary dark={scheme === 'dark'}>
+      {/* v51 responsive: every screen lives in one centred column.
+          Phones are full-bleed; iPad/tablet, desktop/laptop web and
+          TV get a readable max width instead of stretched rows.
+          Static layout only — no per-frame cost, tabs untouched. */}
+      <View style={{ flex: 1, width: '100%', maxWidth: contentMaxWidth(windowWidth), alignSelf: 'center' }}>
       <StoreProvider>
         <AuthProvider>
           <FirstLaunchAuth>
@@ -354,6 +369,7 @@ export default function RootLayout() {
           </FirstLaunchAuth>
         </AuthProvider>
       </StoreProvider>
+      </View>
     </ErrorBoundary>
     </GestureHandlerRootView>
   );

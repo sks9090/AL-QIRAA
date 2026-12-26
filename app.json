@@ -13,13 +13,15 @@
         "VIBRATE",
         "ACCESS_COARSE_LOCATION",
         "FOREGROUND_SERVICE",
-        "FOREGROUND_SERVICE_MEDIA_PLAYBACK"
+        "FOREGROUND_SERVICE_MEDIA_PLAYBACK",
+        "SCHEDULE_EXACT_ALARM"
       ],
       "blockedPermissions": [
         "android.permission.CAMERA",
         "android.permission.ACTIVITY_RECOGNITION",
         "android.permission.ACCESS_FINE_LOCATION"
-      ]
+      ],
+      "predictiveBackGestureEnabled": true
     },
     "icon": "./assets/alqiraa-icon.png",
     "ios": {
@@ -40,10 +42,11 @@
         "UIBackgroundModes": [
           "audio"
         ]
-      }
+      },
+      "deploymentTarget": "16.4"
     },
     "name": "ALQIRAA",
-    "orientation": "portrait",
+    "orientation": "default",
     "plugins": [
       "expo-router",
       "expo-status-bar",
@@ -122,7 +125,22 @@
       ],
       "expo-image",
       "expo-secure-store",
-      "expo-localization"
+      "expo-localization",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "minSdkVersion": 24,
+            "compileSdkVersion": 37,
+            "targetSdkVersion": 36,
+            "enableProguardInReleaseBuilds": true,
+            "enableShrinkResourcesInReleaseBuilds": true
+          },
+          "ios": {
+            "deploymentTarget": "16.4"
+          }
+        }
+      ]
     ],
     "scheme": "alqiraa",
     "slug": "alqiraa",
@@ -132,11 +150,12 @@
       "resizeMode": "contain"
     },
     "userInterfaceStyle": "automatic",
-    "version": "2.36.0",
+    "version": "2.37.0",
     "web": {
       "bundler": "metro",
       "favicon": "./assets/alqiraa-favicon.png"
     },
-    "description": "ALQIRAA \u2014 the complete Quran, hadith, prayer times, adhkar and more. Free forever: no ads, no paywall, no tracking. Provided by Zakaria for the Muslim community."
+    "description": "ALQIRAA \u2014 the complete Quran, hadith, prayer times, adhkar and more. Free forever: no ads, no paywall, no tracking. Provided by Zakaria for the Muslim community.",
+    "backgroundColor": "#0A100D"
   }
 }

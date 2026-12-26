@@ -18,6 +18,8 @@ type Mmkv = {
 };
 
 let mmkv: Mmkv | null = null;
+const mmkvGet = (k: string) => { try { return mmkv?.getString(k); } catch { mmkv = null; return undefined; } };
+const mmkvSet = (k: string, v: string) => { try { mmkv?.set(k, v); return !!mmkv; } catch { mmkv = null; return false; } };
 if (IS_REAL_BUILD) {
   try {
     // Lazy require: importing MMKV in Expo Go would crash at load.
@@ -75,7 +77,7 @@ async function getItem(key: string): Promise<string | null> {
 
 async function setItem(key: string, value: string): Promise<void> {
   bumpEpoch(key);
-  if (mmkv) { mmkv.set(key, value); AsyncStorage.removeItem(key).catch(()=>{}); return; }
+  if (mmkv && mmkvSet(key, value)) { AsyncStorage.removeItem(key).catch(()=>{}); return; }
   return AsyncStorage.setItem(key, value);
 }
 

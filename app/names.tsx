@@ -1,7 +1,7 @@
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Text } from '../src/TText';
 import {
-  StyleSheet, View,
+  StyleSheet, useWindowDimensions, View,
 } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -76,6 +76,8 @@ const NameCell = memo(function NameCell({ item, showTransliteration, colors }: {
 let namesCache: Name99[] | null = null;
 
 export default function Names() {
+  const { width } = useWindowDimensions();
+  const cols = width >= 1024 ? 4 : width >= 600 ? 3 : 2;
   const colors = useColors();
   const { settings } = useSettings();
   const insets = useSafeAreaInsets();
@@ -136,7 +138,7 @@ export default function Names() {
       )}
       {error && names.length === 0 && <ErrorBox message={error} onRetry={load} />}
       {!loaded && !error ? <SkeletonRows count={8} /> : (
-        <FlashList drawDistance={600} data={visible} keyExtractor={n => String(n.number)} numColumns={2}
+        <FlashList drawDistance={600} data={visible} keyExtractor={n => String(n.number)} numColumns={cols} key={cols}
           renderItem={renderItem}
           contentContainerStyle={{ paddingHorizontal: space.gutter - GAP / 2, paddingBottom: insets.bottom + 148 }}
           ListEmptyComponent={!error ? (

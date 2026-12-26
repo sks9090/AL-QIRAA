@@ -29,7 +29,7 @@ export default function Reciters() {
   const suggestion = useMemo(
     () => (query.trim().length >= 3 ? didYouMean(query, RECITERS, reciterNames) : null),
     [query]);
-  const cols = width >= 700 ? 4 : 3;
+  const cols = width >= 1024 ? 6 : width >= 700 ? 4 : width < 340 ? 2 : 3;
   const cell = (width - space.gutter * 2 - space.md * (cols - 1)) / cols;
   const face = Math.min(96, cell - 16);
   const header = (
@@ -82,9 +82,9 @@ export default function Reciters() {
       ListHeaderComponent={header}
       ListFooterComponent={footer}
       keyboardShouldPersistTaps="handled"
-      initialNumToRender={18}
-      maxToRenderPerBatch={18}
-      windowSize={7}
+      initialNumToRender={12}
+      maxToRenderPerBatch={9}
+      windowSize={5}
       removeClippedSubviews
       contentContainerStyle={{ paddingBottom: 148 + (Platform.OS === 'android' ? androidBottomReserve(insets.bottom) : insets.bottom) }}
       columnWrapperStyle={{ gap: space.md, paddingHorizontal: space.gutter }}

@@ -41,6 +41,8 @@ export const Text = forwardRef<React.ElementRef<typeof RNText>, TextProps & { ra
   const flat = StyleSheet.flatten(style) ?? {};
   const rtlStyle = rtl && flat.writingDirection === undefined
     ? {
+        // Letter-spacing disconnects Arabic/Urdu joining letters.
+        letterSpacing: 0,
         writingDirection: 'rtl' as const,
         ...(flat.textAlign === 'left' ? { textAlign: 'right' as const } : {}),
       }
@@ -48,6 +50,7 @@ export const Text = forwardRef<React.ElementRef<typeof RNText>, TextProps & { ra
   return (
     <RNText
       ref={ref}
+      maxFontSizeMultiplier={1.6}
       {...rest}
       style={rtlStyle ? [style, rtlStyle] : style}
       accessibilityLabel={accessibilityLabel && !raw ? translate(lang, accessibilityLabel) : accessibilityLabel}
@@ -66,6 +69,7 @@ export const TextInput = forwardRef<React.ElementRef<typeof RNTextInput>, TextIn
   return (
     <RNTextInput
       ref={ref}
+      maxFontSizeMultiplier={1.3}
       {...rest}
       style={rtl && flat.writingDirection === undefined
         ? [style, { writingDirection: 'rtl' as const, textAlign: flat.textAlign ?? 'right' as const }]

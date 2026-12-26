@@ -281,6 +281,16 @@ export type WhatsNewRelease = {
  */
 export const WHATS_NEW_RELEASES: WhatsNewRelease[] = [
   {
+    version: '2.37.0',
+    title: "What's New",
+    intro: 'Every device, old and new.',
+    items: [
+      { icon: 'bolt.fill', title: 'Old phones, relaxed', body: 'Older phones now do lighter work — smaller pictures, calmer playback, less memory — so ALQIRAA stays smooth. Android 7 / iOS 16.4 or newer.' },
+      { icon: 'sparkles', title: 'iPad, desktop and TV', body: 'Every screen adapts to iPad, tablets, laptops, desktops and TV displays with a centred layout. Tablets can rotate.' },
+      { icon: 'bell.fill', title: 'Prayer alerts on time', body: 'On newer Android, ALQIRAA asks for exact-alarm permission so prayer alerts are never silently delayed.' },
+    ],
+  },
+  {
     version: '2.36.0',
     title: "What's New",
     intro: 'Tabs swap cleanly, no ghosting.',
