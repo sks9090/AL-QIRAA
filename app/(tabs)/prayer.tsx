@@ -533,7 +533,6 @@ export default function Prayer() {
   return (
     <ScrollView style={[s.screen, { backgroundColor: colors.bg }]}
       contentContainerStyle={contentStyle}
-      removeClippedSubviews
       scrollEventThrottle={64}
       onScroll={onScroll}
       onLayout={onViewportLayout}

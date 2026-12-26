@@ -281,6 +281,14 @@ export type WhatsNewRelease = {
  */
 export const WHATS_NEW_RELEASES: WhatsNewRelease[] = [
   {
+    version: '2.36.0',
+    title: "What's New",
+    intro: 'Tabs swap cleanly, no ghosting.',
+    items: [
+      { icon: 'bolt.fill', title: 'No overlapping screens', body: 'Switching between Home, Quran, Ask, Prayer and More on Android now swaps instantly with a solid screen — the previous tab no longer shows through or overlaps the next one.' },
+    ],
+  },
+  {
     version: '2.35.0',
     title: "What's New",
     intro: 'Everything opens instantly.',

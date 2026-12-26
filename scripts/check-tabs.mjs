@@ -53,3 +53,15 @@ for (const needle of ['glideTo(index)', "withTiming(target, { duration: 240", "a
 if (src.includes('withSpring')) { console.error('android tab spring lag banned'); fail++; }
 if (fail) process.exit(1);
 console.log('check-tabs: Android optimistic UI-thread capsule glide, no lag ✓');
+
+// v50: Android tab ghosting (video proof) must not regress.
+for (const needle of ['freezeOnBlur: true', 'lazy: true', 'sceneStyle: { backgroundColor: colors.bg }']) {
+  if (!src.includes(needle)) { console.error('v50 android anti-ghosting missing', needle); fail++; }
+}
+if (src.includes('freezeOnBlur: false') || src.includes('lazy: false')) { console.error('v50: live pre-mounted tabs cause ghosting/lag'); fail++; }
+for (const f of ['prayer.tsx','quran.tsx']) {
+  const tab = readFileSync(new URL(`../app/(tabs)/${f}`, import.meta.url), 'utf8');
+  if (tab.includes('removeClippedSubviews')) { console.error(`v50: removeClippedSubviews ghosts on Android tab reattach (${f})`); fail++; }
+}
+if (fail) process.exit(1);
+console.log('check-tabs: Android opaque scene, frozen blurred tabs, no clipped-subview ghosting \u2713');

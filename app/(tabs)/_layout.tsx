@@ -164,13 +164,19 @@ export default function TabsLayout() {
   const dark = resolvedTheme === 'dark';
   if (Platform.OS === 'android') {
     return (
-      // lazy:false pre-mounts all five tabs at launch so the first
-      // tap on each is instant, not a first-render hitch.
-      // freezeOnBlur MUST stay false here: a frozen blurred tab is
-      // a stale snapshot, which is exactly the v44 ghosting the
-      // root Stack opted out of — pre-mounted tabs stay live and
-      // opaque, and animation:'none' swaps them with no crossfade.
-      <Tabs screenOptions={{ headerShown: false, tabBarHideOnKeyboard: true, animation: 'none', lazy: false, freezeOnBlur: false }}
+      // v50 (video proof on 2.34, worse after v49): ghosting =
+      // previous tab painting through/over the next, plus lag.
+      // Root causes on Android: (1) no opaque sceneStyle, so the
+      // incoming scene had a transparent ground while its heavy
+      // ScrollView (Prayer/More) drew — the detached-but-not-yet-
+      // hidden previous scene showed through; (2) freezeOnBlur
+      // false + lazy:false kept ALL five heavy tabs live and
+      // re-rendering (countdowns, compass, store subscribers)
+      // behind the focused one, blocking the JS thread on every
+      // switch. Fix: opaque scene ground, blurred tabs frozen
+      // (suspended, cannot paint or re-render), lazy mount so
+      // launch/first paint is light, animation:'none' instant swap.
+      <Tabs screenOptions={{ headerShown: false, tabBarHideOnKeyboard: true, animation: 'none', lazy: true, freezeOnBlur: true, sceneStyle: { backgroundColor: colors.bg } }}
         tabBar={(props: any) => <AndroidTabBar {...props} />}>
         {ANDROID_TABS.map(tab => <Tabs.Screen key={tab.name} name={tab.name} />)}
       </Tabs>
