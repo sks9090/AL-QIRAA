@@ -92,7 +92,88 @@ const lastSyncedKey = (uid: string) => `alqiraa:lastSyncedAt:${uid.slice(0, 128)
  *  different account is wiped, never merged or uploaded. */
 const OWNER_KEY = 'alqiraa:syncOwnerUid';
 const DEBOUNCE_MS = 2500;
-const MAX_PAYLOAD_BYTES = 1_500_000;
+/** The DB caps the row at pg_column_size(data) <= 262144 (256 KiB;
+ *  see SUPABASE_SETUP.md). The client budget is UTF-8 bytes of the
+ *  JSON, held 32 KiB under that: pg_column_size measures the binary
+ *  jsonb form, which runs slightly larger than the JSON text for
+ *  many-small-entry payloads. (This used to allow 1.5M UTF-16 code
+ *  units, so a 300 KiB–1.5 MB library passed the client, hit the DB
+ *  check (23514, classified permanent) and never synced again.) */
+export const SYNC_PAYLOAD_BUDGET_BYTES = 229_376; // 224 KiB
+
+/** UTF-8 byte length — `.length` counts UTF-16 units and undercounts
+ *  Arabic/emoji against the DB's byte cap. */
+export function payloadByteLength(p: UserDataPayload): number {
+  return new TextEncoder().encode(JSON.stringify(p)).byteLength;
+}
+
+/**
+ * Fit a payload into the sync budget by trimming the *uploaded copy
+ * only* — the local library is never touched, so nothing is lost on
+ * this device, and the merge fills derivable fields back in from
+ * the local copy on the next pull. Ladder, least-lossy first:
+ * derivable bookmark text, playlist annotations, oldest history,
+ * then (only for libraries far beyond the budget) the oldest
+ * bookmarks / playlist items in the cloud copy. Deterministic, so
+ * an unchanged library trims to exactly what is already on the
+ * server and does not re-push every sync.
+ */
+export function trimPayloadForSync(p: UserDataPayload): UserDataPayload {
+  if (payloadByteLength(p) <= SYNC_PAYLOAD_BUDGET_BYTES) return p;
+  let out: UserDataPayload = {
+    ...p,
+    // Arabic snippet + surah name are derivable from surah:ayah.
+    // (`Surah N` is what the sanitisers refill an empty name with,
+    // so the trimmed copy hashes identically after a round-trip.)
+    bookmarks: p.bookmarks.map(b => ({ ...b, arabic: '', surahName: `Surah ${b.surah}` })),
+  };
+  if (payloadByteLength(out) <= SYNC_PAYLOAD_BUDGET_BYTES) return out;
+  out = {
+    ...out,
+    playlists: (out.playlists ?? []).map(pl => ({
+      ...pl,
+      description: '',
+      items: pl.items.map(({ name: _n, note: _t, ...item }) => item),
+    })),
+  };
+  if (payloadByteLength(out) <= SYNC_PAYLOAD_BUDGET_BYTES) return out;
+  // History: keep the most recent days (streak/totals care most).
+  for (const keepDays of [730, 365, 180]) {
+    const days = Object.keys(out.history).sort();
+    if (days.length <= keepDays) continue;
+    const history: Record<string, number> = {};
+    for (const d of days.slice(-keepDays)) history[d] = out.history[d];
+    out = { ...out, history };
+    if (payloadByteLength(out) <= SYNC_PAYLOAD_BUDGET_BYTES) return out;
+  }
+  // Last resort: shrink the cloud copy's bookmarks (newest first —
+  // sanitizeBookmarks sorts by `at` desc) and playlist items
+  // (oldest playlists first) until it fits. Halving keeps this to a
+  // handful of serialisations even for a maximal library.
+  let bytes = payloadByteLength(out);
+  while (bytes > SYNC_PAYLOAD_BUDGET_BYTES
+    && (out.bookmarks.length > 0 || (out.playlists ?? []).some(pl => pl.items.length > 0))) {
+    // Cut roughly in proportion to the overshoot (with headroom
+    // for the fixed-size settings/profile part) so a maximal
+    // library converges in 2-3 serialisations, not ~10 halvings.
+    const keepRatio = Math.max(0.05, (SYNC_PAYLOAD_BUDGET_BYTES / bytes) * 0.9);
+    const playlists = (out.playlists ?? []).map(pl => ({ ...pl, items: [...pl.items] }));
+    const totalItems = playlists.reduce((n, pl) => n + pl.items.length, 0);
+    let dropItems = totalItems - Math.floor(totalItems * keepRatio);
+    for (let i = playlists.length - 1; i >= 0 && dropItems > 0; i--) {
+      const cut = Math.min(dropItems, playlists[i].items.length);
+      playlists[i].items = playlists[i].items.slice(0, playlists[i].items.length - cut);
+      dropItems -= cut;
+    }
+    out = {
+      ...out,
+      bookmarks: out.bookmarks.slice(0, Math.floor(out.bookmarks.length * keepRatio)),
+      playlists,
+    };
+    bytes = payloadByteLength(out);
+  }
+  return out;
+}
 
 let client: SupabaseClient | null = null;
 let userId: string | null = null;
@@ -177,7 +258,18 @@ export function mergePayloads(local: UserDataPayload, remote: UserDataPayload): 
     ...sanitizeBookmarks(winner.bookmarks)]) {
     const key = `${b.surah}:${b.ayah}`;
     const existing = byKey.get(key);
-    if (!existing || b.at >= existing.at) byKey.set(key, b);
+    if (!existing || b.at >= existing.at) {
+      // A size-trimmed cloud copy carries no arabic/surahName (see
+      // trimPayloadForSync); never let it blank the local snippet.
+      byKey.set(key, existing ? {
+        ...b,
+        arabic: b.arabic || existing.arabic,
+        surahName: b.surahName && b.surahName !== `Surah ${b.surah}`
+          ? b.surahName : existing.surahName,
+      } : b);
+    } else if (!existing.arabic && b.arabic) {
+      byKey.set(key, { ...existing, arabic: b.arabic });
+    }
   }
   const bookmarks = sanitizeBookmarks([...byKey.values()]);
 
@@ -378,57 +470,100 @@ async function runSync(): Promise<void> {
       if (stale()) return;
     }
 
-    const { data: row, error: pullError } = await withTimeout(c
-      .from('user_data')
-      .select('data, updated_at')
-      .eq('user_id', uid)
-      .maybeSingle(), 20000);
-    if (pullError) throw pullError;
+    // Pull -> merge -> compare-and-swap push. The push is guarded
+    // by the pulled row's updated_at: if another device wrote
+    // between our pull and push, the update matches 0 rows instead
+    // of silently overwriting that device's merge (the old blind
+    // upsert lost exactly the bookmarks/playlists union-merge
+    // exists to protect). On conflict we re-pull, re-merge and
+    // retry once; a second conflict falls through to backoff.
+    let mergedHash = '';
+    for (let attempt = 0; ; attempt++) {
+      const { data: row, error: pullError } = await withTimeout(c
+        .from('user_data')
+        .select('data, updated_at')
+        .eq('user_id', uid)
+        .maybeSingle(), 20000);
+      if (pullError) throw pullError;
 
-    // Signed out / switched account mid-flight: applying the old
-    // account's merge now would leak its data into the new session.
-    if (stale()) return;
-    const remote = coercePayload(row?.data);
-    let local: UserDataPayload;
-    if (foreign) {
-      local = emptyPayload();
-    } else {
-      local = await a.getLocal();
+      // Signed out / switched account mid-flight: applying the old
+      // account's merge now would leak its data into the new session.
       if (stale()) return;
-      // Local side is untrusted too (corrupt storage, future clocks).
-      local = coercePayload(local);
-    }
-    const merged = mergePayloads(local, remote);
-    if (foreign) {
-      // Always carry a profile object so applying it clears the
-      // previous account's bio/goal instead of leaving them behind.
-      merged.profile = merged.profile ?? { bio: '', avatarColor: '', goal: '' };
-    }
-    const mergedHash = payloadHash(merged);
-
-    // Apply only on a real content change. This is what stops the
-    // apply -> store-change -> scheduleSync -> sync loop: the follow-up
-    // pass finds local already equal to the merge and does nothing.
-    if (foreign || mergedHash !== payloadHash(local)) {
-      await a.applyMerged(merged, { authoritative: foreign });
-      if (stale()) return;
+      const remote = coercePayload(row?.data);
+      let local: UserDataPayload;
       if (foreign) {
-        // Local library is now this account's; bind it before push
-        // so a push failure retries as this account, not a re-wipe.
-        await AsyncStorage.setItem(OWNER_KEY, uid).catch(() => {});
+        local = emptyPayload();
+      } else {
+        local = await a.getLocal();
         if (stale()) return;
+        // Local side is untrusted too (corrupt storage, future clocks).
+        local = coercePayload(local);
       }
-    }
+      const merged = mergePayloads(local, remote);
+      if (foreign) {
+        // Always carry a profile object so applying it clears the
+        // previous account's bio/goal instead of leaving them behind.
+        merged.profile = merged.profile ?? { bio: '', avatarColor: '', goal: '' };
+      }
+      mergedHash = payloadHash(merged);
 
-    if (!row || mergedHash !== payloadHash(remote)) {
-      if (JSON.stringify(merged).length > MAX_PAYLOAD_BYTES) {
-        throw Object.assign(new Error('payload too large'), { status: 413 });
+      // Apply only on a real content change. This is what stops the
+      // apply -> store-change -> scheduleSync -> sync loop: the follow-up
+      // pass finds local already equal to the merge and does nothing.
+      if (foreign || mergedHash !== payloadHash(local)) {
+        await a.applyMerged(merged, { authoritative: foreign });
+        if (stale()) return;
+        if (foreign) {
+          // Local library is now this account's; bind it before push
+          // so a push failure retries as this account, not a re-wipe.
+          await AsyncStorage.setItem(OWNER_KEY, uid).catch(() => {});
+          if (stale()) return;
+        }
       }
-      const { error: pushError } = await withTimeout(c.from('user_data').upsert(
-        { user_id: uid, data: merged, updated_at: new Date().toISOString() },
-        { onConflict: 'user_id' },
-      ), 20000);
-      if (pushError) throw pushError;
+
+      // Trim only the uploaded copy to the DB budget (local stays
+      // whole); compare the trimmed copy against the server so an
+      // over-budget library doesn't re-push on every sync.
+      const forPush = trimPayloadForSync(merged);
+      if (row && payloadHash(forPush) === payloadHash(remote)) break;
+      if (payloadByteLength(forPush) > SYNC_PAYLOAD_BUDGET_BYTES) {
+        throw Object.assign(new Error('payload too large'), {
+          status: 413, code: 'SYNC_TOO_LARGE',
+        });
+      }
+      const stamp = new Date().toISOString();
+      let conflict = false;
+      if (!row) {
+        const { error: pushError } = await withTimeout(c.from('user_data')
+          .insert({ user_id: uid, data: forPush, updated_at: stamp }), 20000);
+        // 23505: another device created the row after our pull.
+        if (pushError?.code === '23505') conflict = true;
+        else if (pushError) throw pushError;
+      } else if (typeof row.updated_at === 'string' && row.updated_at) {
+        const { data: updated, error: pushError } = await withTimeout(c
+          .from('user_data')
+          .update({ data: forPush, updated_at: stamp })
+          .eq('user_id', uid)
+          .eq('updated_at', row.updated_at)
+          .select('updated_at'), 20000);
+        if (pushError) throw pushError;
+        conflict = !updated || updated.length === 0;
+      } else {
+        // Schema says updated_at is NOT NULL; if a row somehow has
+        // none there is nothing to compare against — plain update.
+        const { error: pushError } = await withTimeout(c.from('user_data')
+          .update({ data: forPush, updated_at: stamp })
+          .eq('user_id', uid), 20000);
+        if (pushError) throw pushError;
+      }
+      if (stale()) return;
+      if (!conflict) break;
+      if (attempt >= 1) {
+        throw Object.assign(new Error('sync conflict'), {
+          status: 409, code: 'SYNC_CONFLICT',
+        });
+      }
+      // Conflict: loop re-pulls and re-merges against the newer row.
     }
 
     // If the user signed out mid-flight, don't resurrect sync state.
@@ -441,10 +576,17 @@ async function runSync(): Promise<void> {
     setState({ status: 'synced', lastSyncedAt: now, error: null });
   } catch (e) {
     if (stale()) return;
+    const errCode = String((e as { code?: unknown })?.code ?? '');
     // Never surface raw server/network strings in the profile UI.
+    // Oversize / repeated-conflict get their own honest copy instead
+    // of the generic retry promise.
     setState({
       status: 'error',
-      error: friendlyMessage(e, 'Sync will retry automatically. Your data is safe on this device.'),
+      error: errCode === 'SYNC_TOO_LARGE' || errCode === '23514'
+        ? 'Your library is too large to sync. Everything is still safe on this device.'
+        : errCode === 'SYNC_CONFLICT'
+          ? 'Another device synced at the same time. Sync will retry automatically — nothing is lost.'
+          : friendlyMessage(e, 'Sync will retry automatically. Your data is safe on this device.'),
     });
     // Actually retry, as the message promises — exponential backoff
     // with jitter, capped, one attempt at a time, only while this
@@ -454,7 +596,7 @@ async function runSync(): Promise<void> {
     const status = (e as { status?: unknown })?.status;
     const code = String((e as { code?: unknown })?.code ?? '');
     const permanent = (typeof status === 'number' && status >= 400 && status < 500
-      && status !== 408 && status !== 429)
+      && status !== 408 && status !== 409 && status !== 429)
       || code.startsWith('42') || code === 'PGRST204' || code === '23514';
     if (permanent) return;
     consecutiveFailures++;

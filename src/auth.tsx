@@ -191,7 +191,11 @@ export function getSupabase(): SupabaseClient | null {
     clientSingleton = createClient(ENV.url, ENV.anonKey, {
       auth: {
         storage: secureStorage,
-        autoRefreshToken: true,
+        // Managed manually below: with autoRefreshToken:true the
+        // 30s ticker starts at client creation and reads secure
+        // storage every tick forever, even signed out. We start it
+        // only while a session exists and the app is foregrounded.
+        autoRefreshToken: false,
         persistSession: true,
         // No URL bar on native; OAuth returns via the auth session below.
         detectSessionInUrl: false,
@@ -348,6 +352,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const suppressUntilRef = useRef(0);
   const configuredForRef = useRef<string | null>(null);
   const sessionGenRef = useRef(0);
+  const hasSessionRef = useRef(false);
+  const autoRefreshOnRef = useRef(false);
   const deletingRef = useRef(false);
   const profileDirtyRef = useRef(false);
   const [pendingRecovery, setPendingRecoveryState] = useState(false);
@@ -601,12 +607,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (!supabase) { setLoading(false); return; }
 
     const gen = sessionGenRef.current;
+    // Auto-refresh ticker: only with a live session in the
+    // foreground. startAutoRefresh() restarts the interval, so
+    // only call it on transitions (arm fires on every token event).
+    const syncAutoRefresh = () => {
+      const want = hasSessionRef.current
+        && (AppState.currentState === 'active' || AppState.currentState == null);
+      if (want === autoRefreshOnRef.current) return;
+      autoRefreshOnRef.current = want;
+      try {
+        if (want) void supabase.auth.startAutoRefresh();
+        else void supabase.auth.stopAutoRefresh();
+      } catch { /* best effort */ }
+    };
     const arm = (sess: Session | null, fromRestore = false) => {
       // Generation guard scopes ONLY the initial restore: a stale
       // restore must not resurrect a signed-out session, but live
       // auth events after sign-out/delete must always arm, or
       // sign-in again in the same launch is silently ignored.
       if (fromRestore && gen !== sessionGenRef.current) return;
+      hasSessionRef.current = !!sess?.user;
+      syncAutoRefresh();
       setSession(sess);
       setLoading(false);
       if (sess?.user && pendingRecoveryRef.current) {
@@ -660,12 +681,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       arm(sess);
     });
 
-    // Supabase RN guidance: only auto-refresh while foregrounded.
+    // Supabase RN guidance: only auto-refresh while foregrounded —
+    // and only while signed in (signed-out foregrounding must not
+    // restart a ticker that probes secure storage every 30s).
     const appStateSub = AppState.addEventListener('change', next => {
-      if (next === 'active') {
-        supabase.auth.startAutoRefresh();
-        scheduleSync(); // catch up after time in the background
-      } else supabase.auth.stopAutoRefresh();
+      syncAutoRefresh();
+      if (next === 'active') scheduleSync(); // catch up after background
     });
 
     return () => {
@@ -1004,6 +1025,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // local session, and an in-flight refresh could then commit
       // it back. Local-scope sign-out removes it and bumps the
       // removal epoch; scrub persisted keys as a backstop.
+      hasSessionRef.current = false;
+      autoRefreshOnRef.current = false;
       try { supabase.auth.stopAutoRefresh(); } catch { /* best effort */ }
       await withTimeout(supabase.auth.signOut({ scope: 'local' }), 10000).catch(() => {});
       await clearPersistedSession();

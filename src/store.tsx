@@ -493,10 +493,18 @@ export async function prunePlacesCache(deleteAll = false): Promise<void> {
  * next account. The provider registers its in-memory reset here. */
 let libraryReset: (() => Promise<void>) | null = null;
 export async function resetLocalLibraryForAccountSwitch(): Promise<void> {
+  // Notes/highlights/collections (alqiraa:library:v1) are account
+  // data too — they live outside the store, so wipe them here on
+  // every path, including the in-memory cache and any open screens.
+  try {
+    const { clearNotesLibrary } = await import('./notes');
+    await clearNotesLibrary();
+  } catch { /* still wipe the keys below */ }
   if (libraryReset) { await libraryReset(); return; }
   await AsyncStorage.multiRemove([
     'alqiraa:bookmarks', 'alqiraa:playlists', 'alqiraa:lastRead',
     'alqiraa:history', 'alqiraa:readKeys:v1', 'alqiraa:readSeconds:v1',
+    'alqiraa:library:v1', 'alqiraa:library:v1:corrupt',
   ]).catch(() => {});
 }
 
@@ -898,6 +906,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       await AsyncStorage.multiRemove([
         'alqiraa:bookmarks', 'alqiraa:playlists', 'alqiraa:lastRead',
         'alqiraa:history', 'alqiraa:readKeys:v1', 'alqiraa:readSeconds:v1',
+        // Belt-and-braces: clearNotesLibrary already removed these.
+        'alqiraa:library:v1', 'alqiraa:library:v1:corrupt',
       ]).catch(() => {});
       await AsyncStorage.setItem('alqiraa:settings', JSON.stringify(nextSettings)).catch(() => {});
       void prunePlacesCache(true);

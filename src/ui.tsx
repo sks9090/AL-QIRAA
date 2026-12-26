@@ -5,11 +5,7 @@ import {
 } from 'react-native';
 import { SymbolView } from 'expo-symbols';
 import { Image as ExpoImage } from 'expo-image';
-import androidRegular from 'expo-symbols/androidWeights/regular';
-import androidMedium from 'expo-symbols/androidWeights/medium';
-import androidSemiBold from 'expo-symbols/androidWeights/semiBold';
-import androidBold from 'expo-symbols/androidWeights/bold';
-import { symbolName } from './icons';
+import { IosGlyph } from './IosGlyph';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -421,18 +417,13 @@ export const AnimatedProgress = memo(function AnimatedProgress({ pct, color, hei
 /* Icons + headers                                                     */
 /* ------------------------------------------------------------------ */
 
-/** Icon named by SF Symbol; src/icons.ts maps it to Material on Android/web. */
+/** Icon named by SF Symbol; iOS native, Android/web same filled iOS-style glyph (v48). */
 type IconProps = {
   name: string; size?: number; color?: string; weight?: 'regular' | 'medium' | 'semibold' | 'bold';
   /** Solid monochrome at large scale — for header controls, where
    *  hierarchical layering washes thin glyphs (AA, info) out to faint. */
   solid?: boolean;
 };
-
-const ANDROID_WEIGHT = {
-  regular: androidRegular, medium: androidMedium,
-  semibold: androidSemiBold, bold: androidBold,
-} as const;
 
 function Symbol({ name, size = 20, color, weight = 'semibold', solid = false }: IconProps & { color: string }) {
   // Brand mark: no Material equivalent, so draw it off iOS instead of
@@ -445,6 +436,7 @@ function Symbol({ name, size = 20, color, weight = 'semibold', solid = false }: 
       </Svg>
     );
   }
+  if (Platform.OS !== 'ios') return <IosGlyph name={name} size={size} color={color} />;
   // Hierarchical rendering gives every symbol Apple's layered depth
   // (primary/secondary/tertiary opacity from one tint) — the lively,
   // polished look of first-party apps. Flat monochrome at regular
@@ -457,9 +449,9 @@ function Symbol({ name, size = 20, color, weight = 'semibold', solid = false }: 
   // inside a labelled control, so VoiceOver/TalkBack should never
   // stop on the glyph itself.
   return (
-    <SymbolView name={symbolName(name) as any} size={size} tintColor={color}
+    <SymbolView name={name as any} size={size} tintColor={color}
       type={solid ? 'monochrome' : 'hierarchical'} scale={solid ? 'large' : 'medium'}
-      weight={{ ios: weight, android: ANDROID_WEIGHT[weight] } as any}
+      weight={weight as any}
       resizeMode="scaleAspectFit" style={{ width: size, height: size }}
       accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
   );

@@ -81,8 +81,12 @@ create table if not exists public.user_data (
   data       jsonb not null default '{}'::jsonb,
   updated_at timestamptz not null default now(),
   -- Per-account size cap: stops one account filling the free-tier DB
-  -- with a giant JSON blob via direct API calls. 256 KiB is far above
-  -- a legitimate library (bookmarks/settings/progress).
+  -- with a giant JSON blob via direct API calls. NOTE: a maximal
+  -- legitimate library (6,236 bookmarks, 10,000 playlist items) can
+  -- exceed 256 KiB, so the client trims the *uploaded copy* to a
+  -- 224 KiB UTF-8 budget before pushing (src/sync.ts
+  -- trimPayloadForSync; local data is never trimmed). Do not lower
+  -- this cap without lowering the client budget to match.
   constraint user_data_size check (pg_column_size(data) <= 262144)
 );
 -- If the table already exists (live project), add the cap with:
@@ -130,6 +134,27 @@ $$;
 
 revoke all on function public.delete_user() from public;
 grant execute on function public.delete_user() to authenticated;
+
+-- Recommended: stamp updated_at on the server. The client's
+-- compare-and-swap push (update ... where updated_at = <pulled
+-- value>, re-merge once on 0 rows) relies on updated_at changing
+-- on every write; a server stamp guarantees that even if two
+-- devices write in the same millisecond or a client clock is off.
+create or replace function public.touch_user_data()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  new.updated_at := now();
+  return new;
+end;
+$$;
+
+drop trigger if exists user_data_touch on public.user_data;
+create trigger user_data_touch
+  before insert or update on public.user_data
+  for each row execute function public.touch_user_data();
 ```
 
 > **Live project:** policies created before this revision lack
@@ -141,7 +166,9 @@ grant execute on function public.delete_user() to authenticated;
 
 What gets stored in `data`: profile name, settings (**precise GPS
 coordinates are stripped before upload** — only city/country sync),
-bookmarks, last-read position, and per-day ayah counts. Nothing else.
+bookmarks, playlists, last-read position, and per-day ayah counts.
+Notes/highlights/collections are **not** synced (device-only).
+Nothing else.
 No analytics, no tracking, nothing to sell.
 
 ## 4. Point the app at your project
@@ -312,6 +339,9 @@ instead of crashing — but sign-in won't work until it's wired.
 - [ ] Signed out: whole app works; profile shows local stats + name editor.
 - [ ] Email: code arrives, wrong code errors cleanly, correct code signs in.
 - [ ] Sign in on a second device/simulator: bookmarks + progress appear.
+- [ ] Sync both devices at the same moment: both survive (the push is
+      compare-and-swap on `updated_at`; the loser re-pulls, re-merges
+      and retries once instead of overwriting).
 - [ ] Add a bookmark on each device while the other is closed: both survive
       (bookmarks merge by union; note a bookmark deleted on one device can
       reappear if another device still holds it — deliberate, losing

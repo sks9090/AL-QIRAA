@@ -281,6 +281,15 @@ export type WhatsNewRelease = {
  */
 export const WHATS_NEW_RELEASES: WhatsNewRelease[] = [
   {
+    version: '2.34.0',
+    title: "What's New",
+    intro: 'Same icons everywhere, smoother tabs.',
+    items: [
+      { icon: 'house.fill', title: 'Android matches iPhone', body: 'Every icon on Android now follows the iPhone icon exactly — same filled shape, same weight — instead of a different-looking set.' },
+      { icon: 'bolt.fill', title: 'Tabs without the lag', body: 'The Android tab pill glides the moment you tap, and the whole app is faster and lighter underneath.' },
+    ],
+  },
+  {
     version: '2.33.0',
     title: "What's New",
     intro: 'A thousand small things, made right.',

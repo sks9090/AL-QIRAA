@@ -1,12 +1,12 @@
-import React, { useEffect, useState } from 'react';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { I18nManager, Keyboard, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../../src/TText';
 import { Tabs } from 'expo-router';
 import { NativeTabs } from 'expo-router/native-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon, haptic, useReduceMotion } from '../../src/ui';
 import Reanimated, {
-  useAnimatedStyle, useSharedValue, withSpring,
+  Easing, useAnimatedStyle, useSharedValue, withTiming,
 } from 'react-native-reanimated';
 import { ANDROID_TAB_BAR_HEIGHT, androidBottomReserve } from '../../src/theme';
 import { useTheme, useSettings } from '../../src/store';
@@ -57,16 +57,31 @@ function AndroidTabBar({ state, emitter, navigateToTab }: any) {
   const dark = resolvedTheme === 'dark';
   const reduced = useReduceMotion();
   const [barW, setBarW] = useState(0);
+  const [keyboardUp, setKeyboardUp] = useState(false);
+  useEffect(() => {
+    const show = Keyboard.addListener('keyboardDidShow', () => setKeyboardUp(true));
+    const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboardUp(false));
+    return () => { show.remove(); hide.remove(); };
+  }, []);
   const selectedIndex = Math.max(0,
     ANDROID_TABS.findIndex(tab => tab.name === state.routes[state.index]?.name));
   const tabW = barW > 12 ? (barW - 12) / ANDROID_TABS.length : 0;
   const capsuleX = useSharedValue(0);
-  useEffect(() => {
+  const placed = useRef(false);
+  const glideTo = useCallback((index: number, animate = true) => {
     if (!tabW) return;
-    const target = 6 + selectedIndex * tabW + (tabW - 46) / 2;
-    capsuleX.value = reduced ? target
-      : withSpring(target, { damping: 26, stiffness: 320, mass: 0.9 });
-  }, [selectedIndex, tabW, reduced, capsuleX]);
+    const visual = I18nManager.isRTL ? ANDROID_TABS.length - 1 - index : index;
+    const target = 6 + visual * tabW + (tabW - 46) / 2;
+    // UI-thread timing glide (v48): a spring overshot/settled late
+    // and only started after navigation re-rendered, so the capsule
+    // lagged the tap. Press starts it optimistically (below).
+    capsuleX.value = (!animate || reduced) ? target
+      : withTiming(target, { duration: 240, easing: Easing.out(Easing.cubic) });
+  }, [tabW, reduced, capsuleX]);
+  useEffect(() => {
+    glideTo(selectedIndex, placed.current);
+    if (tabW) placed.current = true;
+  }, [selectedIndex, tabW, glideTo]);
   const capsuleStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: capsuleX.value }],
   }));
@@ -76,6 +91,7 @@ function AndroidTabBar({ state, emitter, navigateToTab }: any) {
   // does not deliver touches outside a parent's bounds — the pill
   // rendered beautifully and ignored every tap (v46 bug). Padding
   // here creates the floating look inside real, tappable bounds.
+  if (keyboardUp) return null;
   return (
     <View style={[styles.androidWrap, {
       paddingBottom: androidBottomReserve(insets.bottom), backgroundColor: colors.bg,
@@ -89,7 +105,7 @@ function AndroidTabBar({ state, emitter, navigateToTab }: any) {
           <Reanimated.View pointerEvents="none" style={[styles.androidGlide,
             { backgroundColor: colors.primarySoft }, capsuleStyle]} />
         )}
-        {ANDROID_TABS.map(tab => {
+        {ANDROID_TABS.map((tab, index) => {
           const route = state.routes.find((r: any) => r.name === tab.name);
           const selected = state.routes[state.index]?.name === tab.name;
           const label = t(settings.uiLanguage, tab.label);
@@ -104,6 +120,7 @@ function AndroidTabBar({ state, emitter, navigateToTab }: any) {
                 // the default BottomTabBar exactly.
                 const event = emitter.emit({ type: 'tabPress', target: route?.key, canPreventDefault: true });
                 if (!selected && !event.defaultPrevented && route) {
+                  glideTo(index);
                   haptic('selection');
                   navigateToTab(route.key);
                 }
@@ -113,7 +130,7 @@ function AndroidTabBar({ state, emitter, navigateToTab }: any) {
                 <Icon name={tab.icon} size={23} color={selected ? colors.primary : colors.muted} weight="bold" solid />
               </View>
               <Text numberOfLines={1} maxFontSizeMultiplier={1.25}
-                style={[styles.androidLabel, { color: selected ? colors.primary : colors.muted, fontWeight: selected ? '700' : '600' }]}>
+                style={[styles.androidLabel, { color: selected ? colors.primary : colors.muted, fontWeight: '600' }]}>
                 {label}
               </Text>
             </Pressable>
@@ -130,7 +147,7 @@ const styles = StyleSheet.create({
     height: ANDROID_TAB_BAR_HEIGHT, flexDirection: 'row', alignItems: 'stretch',
     borderRadius: 32, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 6,
     shadowColor: '#000', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.18,
-    shadowRadius: 24, elevation: 10,
+    shadowRadius: 14, elevation: 4,
   },
   androidTab: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 1, minWidth: 0 },
   androidCapsule: { width: 46, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
@@ -147,7 +164,7 @@ export default function TabsLayout() {
   const dark = resolvedTheme === 'dark';
   if (Platform.OS === 'android') {
     return (
-      <Tabs screenOptions={{ headerShown: false, tabBarHideOnKeyboard: true }}
+      <Tabs screenOptions={{ headerShown: false, tabBarHideOnKeyboard: true, animation: 'none', lazy: true }}
         tabBar={(props: any) => <AndroidTabBar {...props} />}>
         {ANDROID_TABS.map(tab => <Tabs.Screen key={tab.name} name={tab.name} />)}
       </Tabs>

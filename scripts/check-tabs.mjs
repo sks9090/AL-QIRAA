@@ -44,3 +44,12 @@ const qib = readFileSync(new URL('../src/qibla.tsx', import.meta.url), 'utf8');
 if (!qib.includes('useSharedValue') || !qib.includes('withTiming(currentAngle.current')) { console.error('qibla must glide on Reanimated UI thread'); fail++; }
 if (fail) process.exit(1);
 console.log('check-tabs: Android system-nav reserve + reciters spacing + qibla glide ✓');
+
+// v48: Android capsule glides on UI thread from the press itself,
+// no spring lag, no label weight shift, no scene animation lag.
+for (const needle of ['glideTo(index)', "withTiming(target, { duration: 240", "animation: 'none'"]) {
+  if (!src.includes(needle)) { console.error('v48 android tab smoothness missing', needle); fail++; }
+}
+if (src.includes('withSpring')) { console.error('android tab spring lag banned'); fail++; }
+if (fail) process.exit(1);
+console.log('check-tabs: Android optimistic UI-thread capsule glide, no lag ✓');

@@ -92,9 +92,27 @@ if (sfCatalog && sfCatalog.size > 1000) {
   }
 }
 
+// v48: Android follows iOS icons exactly — every mapped name needs
+// an original filled iOS-style glyph in src/IosGlyph.tsx, and no
+// code path may render Material glyphs / load the Material font.
+const glyphSrc = readFileSync(join(root, 'src/IosGlyph.tsx'), 'utf8');
+const glyphBlock = glyphSrc.slice(glyphSrc.indexOf('const G:'), glyphSrc.indexOf('export const IOS_GLYPH_NAMES'));
+const glyphs = new Set([...glyphBlock.matchAll(/'([a-z][a-z0-9.]*)':/g)].map(m => m[1]));
+for (const m of glyphBlock.matchAll(/(?:^|[,{]\s*)([a-z][a-z0-9]*)(?=\s*[,}:])/gm)) glyphs.add(m[1]);
+for (const name of map.keys()) {
+  if (name === 'apple.logo') continue; // drawn as brand SVG in ui.tsx
+  if (!glyphs.has(name)) errors.push(`src/IosGlyph.tsx: '${name}' has no iOS-style Android glyph`);
+}
+for (const file of [...walk(join(root, 'app')), ...walk(join(root, 'src'))]) {
+  const text = readFileSync(file, 'utf8');
+  if (/androidWeights|symbolName\(/.test(text) && !file.endsWith('src/icons.ts')) {
+    errors.push(`${file.slice(root.length + 1)}: Material icon rendering is banned on Android (v48 iOS parity)`);
+  }
+}
+
 if (errors.length) {
   console.error('check:icons FAILED');
   for (const e of errors) console.error(' -', e);
   process.exit(1);
 }
-console.log(`check:icons OK — ${map.size} SF→Material mappings, all used icons covered`);
+console.log(`check:icons OK — ${map.size} icons, Android iOS-style glyphs cover all, no Material rendering`);

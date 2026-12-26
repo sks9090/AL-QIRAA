@@ -16,8 +16,7 @@ import {
   TAIL_OVERLAP_MS, tunePlayer, type ReaderSession,
 } from '../../src/playback';
 import { SymbolView } from 'expo-symbols';
-import androidMedium from 'expo-symbols/androidWeights/medium';
-import { symbolName } from '../../src/icons';
+import { IosGlyph } from '../../src/IosGlyph';
 import {
   Ayah, audioUrl, fetchSurah, fetchSurahInfo, fetchSurahs, fetchTafsir, fetchWords, fetchWordSegments, SurahInfo,
   SurahMeta, TAFSIRS, Word, WordSegment,
@@ -181,9 +180,10 @@ function SheetHead({ title, sub, onClose }: { title: string; sub?: string; onClo
 const RowIcon = memo(function RowIcon({ name, size, color }: {
   name: string; size: number; color: string;
 }) {
+  if (Platform.OS !== 'ios') return <IosGlyph name={name} size={size} color={color} />;
   return (
-    <SymbolView name={symbolName(name) as any} size={size} tintColor={color}
-      weight={{ ios: 'medium', android: androidMedium } as any}
+    <SymbolView name={name as any} size={size} tintColor={color}
+      weight={'medium' as any}
       resizeMode="scaleAspectFit" style={{ width: size, height: size }} />
   );
 });

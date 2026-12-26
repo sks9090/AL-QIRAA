@@ -148,6 +148,20 @@ function mutate<T>(fn: () => Promise<T>): Promise<T> {
 }
 
 export function resetNotesCache(){ cache=null; loadPromise=null; }
+
+/** Account-switch wipe: notes/highlights/collections belong to the
+ *  previous account and must not be shown to (or kept for) the next.
+ *  Runs through the mutation queue so an in-flight save cannot
+ *  resurrect the library after the wipe, and notifies listeners so
+ *  open screens drop the old notes immediately. */
+export function clearNotesLibrary(): Promise<void> {
+  return mutate(async () => {
+    cache = seed();
+    loadPromise = null;
+    await AsyncStorage.multiRemove([KEY, `${KEY}:corrupt`]).catch(() => {});
+    listeners.forEach(fn => { try { fn(cache!); } catch { /* listener isolation */ } });
+  });
+}
 export function subscribeLibrary(fn: (lib: Library) => void): () => void {
   listeners.add(fn);
   return () => { listeners.delete(fn); };

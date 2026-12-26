@@ -14,13 +14,32 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
 
 const CHUNK_BYTES = 1200; // safely under SecureStore's ~2048-byte cap
-const SWEEP = 32; // chunks swept on remove (covers >38KB values)
+const SWEEP = 32; // fallback sweep when chunk counts are unknown (legacy/corrupt manifest)
 const OPTS = { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY };
 const safeKey = (k: string) => k.replace(/[^A-Za-z0-9._-]/g, '_');
 
-async function available(): Promise<boolean> {
-  try { return await SecureStore.isAvailableAsync(); } catch { return false; }
+let availableCache: Promise<boolean> | null = null;
+function available(): Promise<boolean> {
+  // Platform capability, fixed for the process: probing the
+  // keystore on every read/write was pure overhead.
+  availableCache ??= (async () => {
+    try { return await SecureStore.isAvailableAsync(); } catch { return false; }
+  })();
+  return availableCache;
 }
+
+/** Write-through cache. All access funnels through the per-key
+ *  lock below and this process is the only writer, so the cache is
+ *  coherent; it exists so the 30s auto-refresh ticker (and every
+ *  getSession) stops doing a full keychain read forever — signed
+ *  out it previously probed manifest + legacy keys every tick.
+ *  Only definitive results are cached (verified value, or a
+ *  confirmed absence): a torn/transient read failure is not, so it
+ *  cannot mask recovery. Invalidated on remove; never survives
+ *  sign-out because sign-out removes the key. The token already
+ *  lives in JS memory in the Supabase client, so this adds no new
+ *  exposure class. */
+const valueCache = new Map<string, string | null>();
 
 /** Memory-only fallback store (web / no keystore): never persisted. */
 const memory = new Map<string, string>();
@@ -52,17 +71,29 @@ const hash = (v: string): string => {
   return h.toString(36);
 };
 
-type Manifest = { gen: 'a' | 'b'; count: number; len: number; sum: string };
+/** `other`: chunks the *other* generation may still hold (recorded
+ *  before cleanup, so a crash mid-cleanup is still accounted for).
+ *  Lets writes/removes delete exactly the known chunks instead of
+ *  sweeping ~64-96 keychain keys every time. null = unknown
+ *  (manifest written by an older build) -> one wide sweep, then
+ *  known forever after. */
+type Manifest = {
+  gen: 'a' | 'b'; count: number; len: number; sum: string; other: number | null;
+};
 async function readManifest(k: string): Promise<Manifest | null> {
   // A read ERROR must not look like "no manifest": setInner would
   // then overwrite the live generation in place, splicing chunks.
   const raw = await SecureStore.getItemAsync(`${k}.m`);
   if (!raw) return null;
-  const [gen, count, len, sum] = raw.split(':');
+  const [gen, count, len, sum, other] = raw.split(':');
   if ((gen !== 'a' && gen !== 'b') || !sum) return null;
   const c = Number(count); const l = Number(len);
   if (!Number.isInteger(c) || c < 0 || !Number.isInteger(l) || l < 0) return null;
-  return { gen, count: c, len: l, sum };
+  const o = other === undefined ? null : Number(other);
+  return {
+    gen, count: c, len: l, sum,
+    other: o !== null && Number.isInteger(o) && o >= 0 ? o : null,
+  };
 }
 
 async function deleteChunks(
@@ -79,19 +110,20 @@ async function deleteChunks(
 }
 
 async function getInner(key: string): Promise<string | null> {
+  if (valueCache.has(key)) return valueCache.get(key) ?? null;
   if (memory.has(key)) return memory.get(key) ?? null;
   const k = safeKey(key);
   if (await available()) {
     const manifest = await readManifest(k).catch(() => undefined);
     if (manifest === undefined) return null; // unreadable: fail closed
     if (manifest) {
-      let out = '';
-      for (let i = 0; i < manifest.count; i++) {
-        const part = await SecureStore.getItemAsync(`${k}.${manifest.gen}.${i}`).catch(() => null);
-        if (part == null) return null; // torn value: fail closed, no legacy fallback
-        out += part;
-      }
+      const parts = await Promise.all(
+        Array.from({ length: manifest.count }, (_, i) =>
+          SecureStore.getItemAsync(`${k}.${manifest.gen}.${i}`).catch(() => null)));
+      if (parts.some(part => part == null)) return null; // torn: fail closed, no legacy fallback
+      const out = parts.join('');
       if (out.length !== manifest.len || hash(out) !== manifest.sum) return null;
+      valueCache.set(key, out);
       return out;
     }
     // Pre-generation format: `${k}.n` count + `${k}.i` chunks.
@@ -99,12 +131,11 @@ async function getInner(key: string): Promise<string | null> {
     if (countRaw != null) {
       const count = Number(countRaw);
       if (!Number.isInteger(count) || count < 0) return null;
-      let out = '';
-      for (let i = 0; i < count; i++) {
-        const part = await SecureStore.getItemAsync(`${k}.${i}`).catch(() => null);
-        if (part == null) return null;
-        out += part;
-      }
+      const parts = await Promise.all(
+        Array.from({ length: count }, (_, i) =>
+          SecureStore.getItemAsync(`${k}.${i}`).catch(() => null)));
+      if (parts.some(part => part == null)) return null;
+      const out = parts.join('');
       // Rewrite in generation format so the chunks also gain
       // WHEN_UNLOCKED_THIS_DEVICE_ONLY (pre-generation items used
       // the migratable default accessibility).
@@ -120,29 +151,36 @@ async function getInner(key: string): Promise<string | null> {
       // returned once, so this run keeps its session in memory.
       await setInner(key, legacy).catch(() => {});
       await AsyncStorage.removeItem(key).catch(() => {});
+      valueCache.set(key, legacy);
       return legacy;
     }
+    valueCache.set(key, null); // confirmed absence: ticker stays off the keychain
     return null;
   }
   // No keystore: memory-only. Erase any legacy plaintext copy so a
   // refresh token does not linger in localStorage/AsyncStorage.
   await AsyncStorage.removeItem(key).catch(() => {});
+  valueCache.set(key, null);
   return null;
 }
 
 async function setInner(key: string, value: string): Promise<void> {
   const k = safeKey(key);
-  if (!(await available())) { memory.set(key, value); return; }
+  if (!(await available())) { memory.set(key, value); valueCache.set(key, value); return; }
   const old = await readManifest(k);
   const gen: 'a' | 'b' = old?.gen === 'a' ? 'b' : 'a';
   const parts = chunkValue(value);
   try {
-    for (let i = 0; i < parts.length; i++) {
-      await SecureStore.setItemAsync(`${k}.${gen}.${i}`, parts[i], OPTS);
-    }
+    await Promise.all(parts.map((part, i) =>
+      SecureStore.setItemAsync(`${k}.${gen}.${i}`, part, OPTS)));
     // Commit point: flip the manifest only once every chunk landed.
+    // `other` records the previous generation's chunk count before
+    // cleanup below, so the next write/remove knows exactly how
+    // many chunks each generation may hold.
     await SecureStore.setItemAsync(
-      `${k}.m`, `${gen}:${parts.length}:${value.length}:${hash(value)}`, OPTS);
+      `${k}.m`,
+      `${gen}:${parts.length}:${value.length}:${hash(value)}:${old?.count ?? 0}`,
+      OPTS);
   } catch (e) {
     // The old manifest (if any) still points at the intact old
     // generation; drop the half-written new chunks so no orphan
@@ -151,29 +189,47 @@ async function setInner(key: string, value: string): Promise<void> {
     throw e;
   }
   memory.delete(key);
-  // Reclaim the previous generation, any surplus chunks this
-  // generation held two writes ago, and pre-generation chunks, so
-  // rotated token fragments do not persist as orphans.
-  if (old) await deleteChunks(k, old.gen, Math.max(SWEEP, old.count));
-  await deleteChunks(k, gen, SWEEP, parts.length);
-  const legacyCount = Number(await SecureStore.getItemAsync(`${k}.n`).catch(() => null));
-  if (Number.isInteger(legacyCount) && legacyCount > 0) {
-    await deleteChunks(k, null, legacyCount);
-    await SecureStore.deleteItemAsync(`${k}.n`).catch(() => {});
+  valueCache.set(key, value);
+  // Reclaim exactly the known chunks: the previous generation
+  // (old.count) and any surplus this generation held two writes
+  // ago (old.other). Unknown counts (pre-`other` manifest) get one
+  // wide sweep; after this write the counts are known. This used
+  // to be ~64 keychain deletes on every token refresh.
+  if (old) await deleteChunks(k, old.gen, old.other === null ? Math.max(SWEEP, old.count) : old.count);
+  await deleteChunks(k, gen, old?.other ?? SWEEP, parts.length);
+  if (!old) {
+    // First manifest for this key: one-time legacy cleanup. Once a
+    // manifest exists the legacy formats are already gone, so
+    // probing them on every write was wasted keychain/AsyncStorage
+    // work.
+    const legacyCount = Number(await SecureStore.getItemAsync(`${k}.n`).catch(() => null));
+    if (Number.isInteger(legacyCount) && legacyCount > 0) {
+      await deleteChunks(k, null, legacyCount);
+      await SecureStore.deleteItemAsync(`${k}.n`).catch(() => {});
+    }
+    await AsyncStorage.removeItem(key).catch(() => {});
   }
-  await AsyncStorage.removeItem(key).catch(() => {});
 }
 
 async function removeInner(key: string): Promise<void> {
   memory.delete(key);
+  // Confirmed-absent from here on: signed-out reads (the ticker)
+  // must not go back to probing the keychain.
+  valueCache.set(key, null);
   const k = safeKey(key);
   const manifest = await readManifest(k).catch(() => null);
-  // Sweep both generations and the pre-generation format: a missing
-  // or corrupt manifest must not strand token chunks in the keychain.
+  // Delete exactly the chunks each generation may hold. Only a
+  // missing/corrupt/legacy manifest (counts unknown) falls back to
+  // the wide sweep, so token chunks are never stranded — but the
+  // common sign-out no longer costs ~96 keychain deletes.
+  const known = manifest !== null && manifest.other !== null;
+  const countFor = (g: 'a' | 'b') => !known ? SWEEP
+    : manifest!.gen === g ? manifest!.count : manifest!.other!;
   await Promise.all([
-    deleteChunks(k, 'a', Math.max(SWEEP, manifest?.gen === 'a' ? manifest.count : 0)),
-    deleteChunks(k, 'b', Math.max(SWEEP, manifest?.gen === 'b' ? manifest.count : 0)),
-    deleteChunks(k, null, SWEEP),
+    deleteChunks(k, 'a', countFor('a')),
+    deleteChunks(k, 'b', countFor('b')),
+    // Pre-generation chunks can only exist if no manifest does.
+    ...(manifest ? [] : [deleteChunks(k, null, SWEEP)]),
   ]);
   await SecureStore.deleteItemAsync(`${k}.m`).catch(() => {});
   await SecureStore.deleteItemAsync(`${k}.n`).catch(() => {});
