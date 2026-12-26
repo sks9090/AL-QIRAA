@@ -281,6 +281,15 @@ export type WhatsNewRelease = {
  */
 export const WHATS_NEW_RELEASES: WhatsNewRelease[] = [
   {
+    version: '2.40.0',
+    title: "What's New",
+    intro: 'Beautiful Android icons, redrawn.',
+    items: [
+      { icon: 'sparkles', title: 'Every Android icon redrawn', body: 'All Android icons have been redrawn to match the iPhone shapes, weights and sizes — cleaner, bolder and more consistent everywhere.' },
+      { icon: 'checkmark.seal.fill', title: 'Colourful tiles, polished', body: 'Android icon tiles are brighter with larger glyphs and matching colours for every family, so lists look calm and clear.' },
+    ],
+  },
+  {
     version: '2.39.0',
     title: "What's New",
     intro: 'Smoother Android tabs, cleaner icons.',

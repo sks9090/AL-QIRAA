@@ -44,10 +44,10 @@ import { t } from '../../src/i18n';
 // house/book. Sizes tuned so visible ink lands at ~17 units each.
 const ANDROID_TABS = [
   { name: 'index', icon: 'house.fill', label: 'home', size: 23 },
-  { name: 'quran', icon: 'book.fill', label: 'quran', size: 24 },
+  { name: 'quran', icon: 'book.fill', label: 'quran', size: 23 },
   { name: 'ask', icon: 'text.bubble.fill', label: 'ask', size: 23 },
-  { name: 'prayer', icon: 'clock.fill', label: 'prayer', size: 22 },
-  { name: 'more', icon: 'ellipsis.circle.fill', label: 'more', size: 22 },
+  { name: 'prayer', icon: 'clock.fill', label: 'prayer', size: 23 },
+  { name: 'more', icon: 'ellipsis.circle.fill', label: 'more', size: 23 },
 ] as const;
 
 type TabButtonProps = {

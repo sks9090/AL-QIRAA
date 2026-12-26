@@ -445,7 +445,7 @@ function Symbol({ name, size = 20, color, weight = 'semibold', solid = false }: 
       </Svg>
     );
   }
-  if (Platform.OS !== 'ios') return <IosGlyph name={name} size={size} color={color} />;
+  if (Platform.OS !== 'ios') return <IosGlyph name={name} size={size} color={color} weight={weight} />;
   // Hierarchical rendering gives every symbol Apple's layered depth
   // (primary/secondary/tertiary opacity from one tint) — the lively,
   // polished look of first-party apps. Flat monochrome at regular
@@ -600,20 +600,25 @@ function surfaceStyle(colors: Colors, resolvedTheme: 'dark' | 'light'): ViewStyl
  * monochrome at bold weight so it never washes out on colour.
  */
 const TILE = {
-  emerald: ['#12B76A', '#067647'],
-  green: ['#00A86B', '#0B6B4F'],
-  teal: ['#14B8A6', '#0F766E'],
-  blue: ['#3B82F6', '#1D4ED8'],
-  indigo: ['#6366F1', '#4338CA'],
-  violet: ['#A855F7', '#7E22CE'],
-  pink: ['#EC4899', '#BE185D'],
-  red: ['#F04438', '#B42318'],
-  orange: ['#FB923C', '#EA580C'],
-  amber: ['#F5B301', '#B54708'],
-  gold: ['#D9A62E', '#9A7B2D'],
-  slate: ['#64748B', '#334155'],
+  emerald: ['#12B76A', '#067647', '#098650'],
+  green: ['#00A86B', '#0B6B4F', '#078059'],
+  teal: ['#14B8A6', '#0F766E', '#0E8577'],
+  blue: ['#3B82F6', '#1D4ED8', '#2563EB'],
+  indigo: ['#6366F1', '#4338CA', '#4F46E5'],
+  violet: ['#A855F7', '#7E22CE', '#9333EA'],
+  pink: ['#EC4899', '#BE185D', '#DB2777'],
+  red: ['#F04438', '#B42318', '#D92D20'],
+  orange: ['#FB923C', '#EA580C', '#C2410C'],
+  amber: ['#F5B301', '#B54708', '#B45309'],
+  gold: ['#D9A62E', '#9A7B2D', '#8A6D1F'],
+  slate: ['#64748B', '#334155', '#475569'],
 } as const;
-type TilePair = readonly [string, string];
+/** [iOS gradient top, iOS gradient bottom, Android flat]. The Android
+ *  flat is a curated mid-tone, not the dark stop: flat-filling pair[1]
+ *  made Android tiles muddy brown/olive/near-black next to the iOS
+ *  gradient, and orange/gold failed white contrast. Every flat is
+ *  >= 4.5:1 against the white glyph. */
+type TilePair = readonly [string, string, string?];
 const TILE_FALLBACK: TilePair[] = [
   TILE.emerald, TILE.blue, TILE.violet, TILE.orange,
   TILE.teal, TILE.pink, TILE.indigo, TILE.amber,
@@ -671,6 +676,77 @@ const FILLED_ICON: Record<string, string> = {
   'book.closed': 'book.closed.fill',
 };
 
+/** Android tile colours for families TILE_BY_ICON misses (they used to
+ *  hash to random hues, splitting siblings across the list) plus the
+ *  dead 'bookmark' entry ('book' matched first, so bookmark tiles were
+ *  emerald like book). First matching prefix wins — specific before
+ *  general. Checked before tilePairFor, Android only; iOS untouched. */
+const ANDROID_TILE_BY_ICON: [string, TilePair][] = [
+  ['bookmark', TILE.orange],
+  ['checkmark.seal', TILE.teal], ['checkmark.shield', TILE.teal],
+  ['checkmark', TILE.green], ['chevron', TILE.slate],
+  ['ellipsis', TILE.violet], ['exclamationmark', TILE.amber],
+  ['questionmark', TILE.indigo], ['xmark', TILE.red],
+  ['plus', TILE.emerald], ['minus', TILE.slate],
+  ['graduationcap', TILE.violet], ['music', TILE.pink],
+  ['photo', TILE.indigo], ['phone', TILE.green], ['gift', TILE.pink],
+  ['brain', TILE.indigo], ['briefcase', TILE.slate],
+  ['pencil', TILE.orange], ['list.bullet', TILE.blue],
+  ['line.3', TILE.slate], ['forward', TILE.emerald],
+  ['backward', TILE.emerald], ['stop', TILE.red],
+  ['repeat', TILE.indigo], ['shuffle', TILE.indigo],
+  ['circle.dashed', TILE.teal], ['circle.dotted', TILE.teal],
+  ['circle.lefthalf', TILE.slate], ['circle', TILE.slate],
+  ['arrow.triangle', TILE.teal], ['arrow', TILE.blue],
+  ['square.and.arrow', TILE.blue],
+];
+
+/** Android tile glyph: the tile already is the container, so disc
+ *  glyphs lose the nested white disc and show the bare mark at full
+ *  size (checkmark, clock ring, play triangle…) instead of a bullseye
+ *  with a 6px knockout speck. Discs stay only where the disc is the
+ *  meaning and no bare glyph exists (info/exclamation/questionmark,
+ *  seal/shield). Also adds filled twins FILLED_ICON misses. Keyed by
+ *  the icon prop, checked before FILLED_ICON, Android only. */
+const ANDROID_TILE_GLYPH: Record<string, string> = {
+  'checkmark.circle': 'checkmark', 'checkmark.circle.fill': 'checkmark',
+  'ellipsis.circle': 'ellipsis', 'ellipsis.circle.fill': 'ellipsis',
+  'person.crop.circle': 'person.fill', 'person.crop.circle.fill': 'person.fill',
+  'arrow.down.circle': 'arrow.down', 'arrow.down.circle.fill': 'arrow.down',
+  'arrow.up.circle.fill': 'arrow.up', 'arrow.right.circle.fill': 'arrow.right',
+  clock: 'clock', 'clock.fill': 'clock',
+  'play.circle.fill': 'play.fill', 'pause.circle.fill': 'pause.fill',
+  'xmark.circle.fill': 'xmark',
+  eye: 'eye.fill', mic: 'mic.fill', camera: 'camera.fill',
+  phone: 'phone.fill', lock: 'lock.fill', person: 'person.fill',
+  envelope: 'envelope.fill', 'doc.text': 'doc.text.fill',
+  moon: 'moon.fill', flame: 'flame.fill', leaf: 'leaf.fill',
+  location: 'location.fill', 'sun.max': 'sun.max.fill',
+  'sun.min': 'sun.min.fill', 'sun.horizon': 'sun.horizon.fill',
+  'speaker.wave.2': 'speaker.wave.2.fill', photo: 'photo.fill',
+};
+
+/** Android tile glyph scale multiplier on the 0.63 base ratio, keyed
+ *  by resolved glyph name: sparse/narrow ink (chevron, minus, stop)
+ *  is lifted to the filled glyphs' optical weight; kept discs are
+ *  pulled back so the white mass does not dominate. */
+const ANDROID_TILE_SCALE: Record<string, number> = {
+  'chevron.left': 1.22, 'chevron.right': 1.22,
+  'chevron.down': 1.22, 'chevron.up': 1.22,
+  minus: 1.25, ellipsis: 1.18, 'stop.fill': 1.18,
+  plus: 1.12, checkmark: 1.12, xmark: 1.12, sparkles: 1.12,
+  'bookmark.fill': 1.10, 'pause.fill': 1.10, 'bolt.fill': 1.10,
+  'location.north.fill': 1.10, 'location.north.line.fill': 1.10,
+  'line.3.horizontal': 1.10,
+  'play.fill': 1.08, waveform: 1.08, 'list.bullet': 1.08,
+  character: 1.08, 'eye.fill': 1.06,
+  'info.circle.fill': 0.92, 'exclamationmark.circle.fill': 0.92,
+  'questionmark.circle.fill': 0.92,
+  'arrow.uturn.backward.circle.fill': 0.92,
+  'checkmark.seal.fill': 0.92, 'checkmark.shield.fill': 0.92,
+  'lock.shield.fill': 0.92,
+};
+
 /** Lighten a #RRGGBB toward white by k (0..1) for a tile gradient top. */
 function lighten(hex: string, k: number): string {
   const m = hex.match(/^#([0-9a-f]{6})$/i);
@@ -689,24 +765,46 @@ function lighten(hex: string, k: number): string {
 export const IconTile = memo(function IconTile({ icon, color, size = 38, danger }: {
   icon: string; color?: string; size?: number; danger?: boolean;
 }) {
+  const android = Platform.OS === 'android';
   const pair: TilePair = danger ? TILE.red
     : color ? [lighten(color, 0.24), color]
-    : tilePairFor(icon);
+    : android
+      ? (ANDROID_TILE_BY_ICON.find(([prefix]) => icon.startsWith(prefix))?.[1]
+        ?? tilePairFor(icon))
+      : tilePairFor(icon);
+  const glyphName = android
+    ? (ANDROID_TILE_GLYPH[icon] ?? FILLED_ICON[icon] ?? icon)
+    : (FILLED_ICON[icon] ?? icon);
+  // Android glyphs sit larger in the tile (0.63 vs 0.56): our ink is a
+  // smaller fraction of its 24-unit box than SF ink is of its point
+  // size, so 0.56 left white marks floating in colour. Sparse glyphs
+  // scale up further, kept discs back (ANDROID_TILE_SCALE). Fractional
+  // size is fine for the SVG and stops the ratio drifting with rounding.
   const glyph = (
-    <Icon name={FILLED_ICON[icon] ?? icon} size={Math.round(size * 0.56)}
+    <Icon name={glyphName}
+      size={android ? size * 0.63 * (ANDROID_TILE_SCALE[glyphName] ?? 1)
+        : Math.round(size * 0.56)}
       color="#FFFFFF" weight="bold" solid />
   );
   const tileStyle = {
-    width: size, height: size, borderRadius: Math.round(size * 0.32),
+    width: size, height: size,
+    // 0.28 on Android: still chubby, but a confident squircle rather
+    // than the inflated 0.32 pill once the glyph grows. iOS unchanged.
+    borderRadius: Math.round(size * (android ? 0.28 : 0.32)),
     alignItems: 'center', justifyContent: 'center',
-    borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.22)',
+    // No white hairline on Android: on the flat fill it read as a pale
+    // sticker halo (worst on slate); iOS keeps it inside the gradient.
+    borderWidth: android ? 0 : StyleSheet.hairlineWidth,
+    borderColor: 'rgba(255,255,255,0.22)',
   } as const;
   // Android: a LinearGradient is an extra native view + shader draw
-  // for every row of every list, paid on each scroll frame. The flat
-  // saturated colour keeps the chubby colourful tile; the gradient
-  // was a whisper. iOS keeps the gradient.
-  if (Platform.OS === 'android') {
-    return <View style={[tileStyle, { backgroundColor: pair[1] }]}>{glyph}</View>; // dark stop: white glyph contrast on Android
+  // for every row of every list, paid on each scroll frame. One flat
+  // curated mid-tone (pair[2]) keeps the chubby colourful tile at the
+  // iOS gradient's average lightness; an explicit `color` has no third
+  // element, so it still paints the caller's exact colour. iOS keeps
+  // the gradient.
+  if (android) {
+    return <View style={[tileStyle, { backgroundColor: pair[2] ?? pair[1] }]}>{glyph}</View>;
   }
   return (
     <LinearGradient colors={[pair[0], pair[1]]} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }}

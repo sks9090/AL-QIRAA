@@ -180,7 +180,7 @@ function SheetHead({ title, sub, onClose }: { title: string; sub?: string; onClo
 const RowIcon = memo(function RowIcon({ name, size, color }: {
   name: string; size: number; color: string;
 }) {
-  if (Platform.OS !== 'ios') return <IosGlyph name={name} size={size} color={color} />;
+  if (Platform.OS !== 'ios') return <IosGlyph name={name} size={size} color={color} weight="medium" />;
   return (
     <SymbolView name={name as any} size={size} tintColor={color}
       weight={'medium' as any}
