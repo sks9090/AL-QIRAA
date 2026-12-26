@@ -27,7 +27,7 @@ export const K = {
     "iPad, desktop and TV": "آيباد وسطح المكتب والتلفاز",
     "Every screen adapts to iPad, tablets, laptops, desktops and TV displays with a centred layout. Tablets can rotate.": "كل شاشة تتكيف مع آيباد والأجهزة اللوحية والمحمولة والمكتبية وشاشات التلفاز بتخطيط متمركز. يمكن تدوير الأجهزة اللوحية.",
     "Prayer alerts on time": "تنبيهات الصلاة في وقتها",
-    "On newer Android, ALQIRAA asks for exact-alarm permission so prayer alerts are never silently delayed.": "في أندرويد الأحدث، يطلب القراءة إذن المنبه الدقيق حتى لا تتأخر تنبيهات الصلاة بصمت أبدًا.",
+    "On newer Android, ALQIRAA asks for exact-alarm permission so prayer alerts are never silently delayed.": "في أندرويد الأحدث، يطلب القراءة إذن المنبه الدقيق حتى لا تتأخر تنبيهات الصلاة بصمت أبدًا."
   },
   "ur": {
     "The whole Quran, one tap offline.": "پورا قرآن، ایک ٹیپ میں آف لائن۔",
@@ -57,7 +57,7 @@ export const K = {
     "iPad, desktop and TV": "آئی پیڈ، ڈیسک ٹاپ اور ٹی وی",
     "Every screen adapts to iPad, tablets, laptops, desktops and TV displays with a centred layout. Tablets can rotate.": "ہر اسکرین آئی پیڈ، ٹیبلیٹ، لیپ ٹاپ، ڈیسک ٹاپ اور ٹی وی ڈسپلے کے مطابق مرکزی ترتیب کے ساتھ ڈھلتی ہے۔ ٹیبلیٹ گھوم سکتے ہیں۔",
     "Prayer alerts on time": "نماز کے الرٹ وقت پر",
-    "On newer Android, ALQIRAA asks for exact-alarm permission so prayer alerts are never silently delayed.": "نئے Android پر القراءة درست الارم کی اجازت مانگتا ہے تاکہ نماز کے الرٹ کبھی خاموشی سے مؤخر نہ ہوں۔",
+    "On newer Android, ALQIRAA asks for exact-alarm permission so prayer alerts are never silently delayed.": "نئے Android پر القراءة درست الارم کی اجازت مانگتا ہے تاکہ نماز کے الرٹ کبھی خاموشی سے مؤخر نہ ہوں۔"
   },
   "fr": {
     "The whole Quran, one tap offline.": "Tout le Coran, hors ligne en un toucher.",
@@ -87,7 +87,7 @@ export const K = {
     "iPad, desktop and TV": "iPad, bureau et TV",
     "Every screen adapts to iPad, tablets, laptops, desktops and TV displays with a centred layout. Tablets can rotate.": "Chaque écran s'adapte à l'iPad, aux tablettes, portables, bureaux et TV avec une mise en page centrée. Les tablettes peuvent pivoter.",
     "Prayer alerts on time": "Alertes de prière à l'heure",
-    "On newer Android, ALQIRAA asks for exact-alarm permission so prayer alerts are never silently delayed.": "Sur Android récent, ALQIRAA demande l'autorisation d'alarme exacte pour que les alertes de prière ne soient jamais retardées.",
+    "On newer Android, ALQIRAA asks for exact-alarm permission so prayer alerts are never silently delayed.": "Sur Android récent, ALQIRAA demande l'autorisation d'alarme exacte pour que les alertes de prière ne soient jamais retardées."
   },
   "es": {
     "The whole Quran, one tap offline.": "Todo el Corán, sin conexión con un toque.",
@@ -117,7 +117,7 @@ export const K = {
     "iPad, desktop and TV": "iPad, escritorio y TV",
     "Every screen adapts to iPad, tablets, laptops, desktops and TV displays with a centred layout. Tablets can rotate.": "Cada pantalla se adapta a iPad, tabletas, portátiles, escritorios y TV con un diseño centrado. Las tabletas pueden girar.",
     "Prayer alerts on time": "Alertas de oración a tiempo",
-    "On newer Android, ALQIRAA asks for exact-alarm permission so prayer alerts are never silently delayed.": "En Android nuevo, ALQIRAA pide permiso de alarma exacta para que las alertas de oración nunca se retrasen en silencio.",
+    "On newer Android, ALQIRAA asks for exact-alarm permission so prayer alerts are never silently delayed.": "En Android nuevo, ALQIRAA pide permiso de alarma exacta para que las alertas de oración nunca se retrasen en silencio."
   },
   "tr": {
     "The whole Quran, one tap offline.": "Kur'an'ın tamamı, tek dokunuşla çevrimdışı.",
@@ -147,7 +147,7 @@ export const K = {
     "iPad, desktop and TV": "iPad, masaüstü ve TV",
     "Every screen adapts to iPad, tablets, laptops, desktops and TV displays with a centred layout. Tablets can rotate.": "Her ekran iPad, tablet, dizüstü, masaüstü ve TV ekranlarına ortalanmış düzenle uyum sağlar. Tabletler dönebilir.",
     "Prayer alerts on time": "Namaz uyarıları zamanında",
-    "On newer Android, ALQIRAA asks for exact-alarm permission so prayer alerts are never silently delayed.": "Yeni Android'de ALQIRAA, namaz uyarıları sessizce gecikmesin diye tam alarm izni ister.",
+    "On newer Android, ALQIRAA asks for exact-alarm permission so prayer alerts are never silently delayed.": "Yeni Android'de ALQIRAA, namaz uyarıları sessizce gecikmesin diye tam alarm izni ister."
   },
   "id": {
     "The whole Quran, one tap offline.": "Seluruh Al-Qur'an, offline dalam satu ketukan.",
@@ -177,7 +177,7 @@ export const K = {
     "iPad, desktop and TV": "iPad, desktop, dan TV",
     "Every screen adapts to iPad, tablets, laptops, desktops and TV displays with a centred layout. Tablets can rotate.": "Setiap layar beradaptasi dengan iPad, tablet, laptop, desktop, dan TV dengan tata letak terpusat. Tablet dapat berputar.",
     "Prayer alerts on time": "Peringatan salat tepat waktu",
-    "On newer Android, ALQIRAA asks for exact-alarm permission so prayer alerts are never silently delayed.": "Di Android baru, ALQIRAA meminta izin alarm tepat agar peringatan salat tidak pernah tertunda diam-diam.",
+    "On newer Android, ALQIRAA asks for exact-alarm permission so prayer alerts are never silently delayed.": "Di Android baru, ALQIRAA meminta izin alarm tepat agar peringatan salat tidak pernah tertunda diam-diam."
   },
   "ms": {
     "The whole Quran, one tap offline.": "Seluruh Al-Quran, luar talian dengan satu ketikan.",
@@ -207,7 +207,7 @@ export const K = {
     "iPad, desktop and TV": "iPad, desktop dan TV",
     "Every screen adapts to iPad, tablets, laptops, desktops and TV displays with a centred layout. Tablets can rotate.": "Setiap skrin menyesuaikan diri dengan iPad, tablet, komputer riba, desktop dan TV dengan susun atur berpusat. Tablet boleh berputar.",
     "Prayer alerts on time": "Amaran solat tepat pada masanya",
-    "On newer Android, ALQIRAA asks for exact-alarm permission so prayer alerts are never silently delayed.": "Pada Android baharu, ALQIRAA meminta kebenaran penggera tepat supaya amaran solat tidak pernah tertunda secara senyap.",
+    "On newer Android, ALQIRAA asks for exact-alarm permission so prayer alerts are never silently delayed.": "Pada Android baharu, ALQIRAA meminta kebenaran penggera tepat supaya amaran solat tidak pernah tertunda secara senyap."
   },
   "so": {
     "The whole Quran, one tap offline.": "Qur'aanka oo dhan, hal taabasho offline.",
@@ -237,6 +237,6 @@ export const K = {
     "iPad, desktop and TV": "iPad, desktop iyo TV",
     "Every screen adapts to iPad, tablets, laptops, desktops and TV displays with a centred layout. Tablets can rotate.": "Shaashad kasta waxay la qabsataa iPad, tablet, laptop, desktop iyo TV iyadoo leh qaab dhexe. Tablet-yadu way wareegi karaan.",
     "Prayer alerts on time": "Digniinaha salaadda waqtigooda",
-    "On newer Android, ALQIRAA asks for exact-alarm permission so prayer alerts are never silently delayed.": "Android-ka cusub, ALQIRAA waxay codsataa oggolaanshaha alaarmiga saxda ah si digniinaha salaaddu aysan waligood u daahin si aamusan.",
-  },
+    "On newer Android, ALQIRAA asks for exact-alarm permission so prayer alerts are never silently delayed.": "Android-ka cusub, ALQIRAA waxay codsataa oggolaanshaha alaarmiga saxda ah si digniinaha salaaddu aysan waligood u daahin si aamusan."
+  }
 };

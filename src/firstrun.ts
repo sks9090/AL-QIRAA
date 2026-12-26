@@ -281,6 +281,14 @@ export type WhatsNewRelease = {
  */
 export const WHATS_NEW_RELEASES: WhatsNewRelease[] = [
   {
+    version: '2.44.0',
+    title: "What's New",
+    intro: 'Kids, a whole little world.',
+    items: [
+      { icon: 'sparkles', title: "What's New in Kids", body: 'Kids rebuilt: letter sounds and tracing, games, repeat-after-me, daily missions, wudu and prayer steps, Arabic words, prophet stories, a quiz, certificates and a parent corner with child profiles.' },
+    ],
+  },
+  {
     version: '2.43.0',
     title: "What's New",
     intro: 'Your memorisation, your plan.',
