@@ -28,8 +28,10 @@ import {
   BADGES, KID_DUAS, KID_SURAHS, LETTERS, MAX_GAME_LEVEL, MAX_PROFILES,
   MAX_STARS, PRAYER_STEPS, contentStars, STORIES, WORD_CATEGORIES, WUDU_STEPS,
   dayKeyOf, emptyKidsState, findLetterRound, kidStars, memoryDeck,
-  missionForDay, missionStreak, quizQuestions, sanitiseKidsState,
-  wordsQuiz, type KidsProgress, type KidsState, type MemoryCard,
+  LETTER_SPEAK, SPEECH_LOCALE, SPEECH_RATES, chunkSentences, isClearVoice,
+  missionForDay, missionStreak, pickVoice, quizQuestions, sanitiseKidsState,
+  spokenWord, voicesForLanguage, wordsQuiz,
+  type KidVoice, type KidsProgress, type KidsState, type MemoryCard,
 } from '../src/kids';
 
 /**
@@ -73,6 +75,9 @@ export default function Kids() {
   const [audioNotice, setAudioNotice] = useState<string | null>(null);
   const [speechNotice, setSpeechNotice] = useState<string | null>(null);
   const [arabicVoice, setArabicVoice] = useState<boolean | null>(null);
+  const [deviceVoices, setDeviceVoices] = useState<KidVoice[]>([]);
+  const voicesRef = useRef<KidVoice[]>([]);
+  const speechGenRef = useRef(0);
   const playerRef = useRef<AudioPlayer | null>(null);
   const watchdogRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const repeatTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -121,7 +126,10 @@ export default function Kids() {
     ensurePlaybackAudioMode(true).catch(() => {});
     Speech.getAvailableVoicesAsync()
       .then(voices => {
-        if (alive) setArabicVoice(voices.some(v => v.language?.toLowerCase().startsWith('ar')));
+        if (!alive) return;
+        voicesRef.current = voices as KidVoice[];
+        setDeviceVoices(voices as KidVoice[]);
+        setArabicVoice(voices.some(v => v.language?.toLowerCase().startsWith('ar')));
       })
       .catch(() => { if (alive) setArabicVoice(false); });
     return () => {
@@ -136,63 +144,98 @@ export default function Kids() {
     };
   }, []);
 
-  /* ---- speech (device voice, honest fallback) ---- */
-  const speakArabic = useCallback((text: string) => {
-    if (!stateRef.current.soundOn) return;
-    if (arabicVoice === null) {
-      Speech.getAvailableVoicesAsync()
-        .then(voices => {
-          const has = voices.some(v => v.language?.toLowerCase().startsWith('ar'));
-          setArabicVoice(has);
-          if (has) {
-            setSpeechNotice(null);
-            Speech.stop().catch(() => {});
-            Speech.speak(text, { language: 'ar', rate: 0.72, pitch: 1.05 });
-          } else {
-            setSpeechNotice('This phone has no Arabic voice, so say it together out loud.');
-          }
-        })
-        .catch(() => setSpeechNotice(
-          'This phone has no Arabic voice, so say it together out loud.'));
-      return;
-    }
-    if (arabicVoice === false) {
+  /* ---- speech: clearest device voice, child-clear delivery ----
+   * v60 (Zakaria: the voice was unclear "AI voice"): pick the
+   * highest-quality voice the phone has (enhanced/premium over
+   * the compact default), natural pitch, slower rates, letter
+   * name and example word as separate utterances with a pause,
+   * stories sentence by sentence. Parent can choose voice and
+   * speed in the parent corner. No voice = honest fallback. */
+  const refreshVoices = useCallback(async (): Promise<KidVoice[]> => {
+    try {
+      const voices = await Speech.getAvailableVoicesAsync() as KidVoice[];
+      voicesRef.current = voices;
+      setDeviceVoices(voices);
+      setArabicVoice(voices.some(v => v.language?.toLowerCase().startsWith('ar')));
+      return voices;
+    } catch { return voicesRef.current; }
+  }, []);
+
+  const stopSpeech = useCallback(() => {
+    speechGenRef.current += 1;
+    Speech.stop().catch(() => {});
+  }, []);
+
+  /** Speak utterances one at a time with a real pause between,
+   *  so nothing overlaps or rushes. A new tap cancels the old. */
+  const speakQueue = useCallback((
+    parts: string[], voice: KidVoice, rate: number, gapMs: number,
+  ) => {
+    const gen = ++speechGenRef.current;
+    Speech.stop().catch(() => {});
+    const speakAt = (i: number) => {
+      if (gen !== speechGenRef.current || i >= parts.length) return;
+      Speech.speak(parts[i], {
+        voice: voice.identifier,
+        language: voice.language || undefined,
+        rate, pitch: 1.0, volume: 1.0,
+        onDone: () => {
+          if (gen !== speechGenRef.current) return;
+          if (i + 1 < parts.length) setTimeout(() => speakAt(i + 1), gapMs);
+        },
+        onError: () => {
+          if (gen !== speechGenRef.current) return;
+          if (i + 1 < parts.length) setTimeout(() => speakAt(i + 1), gapMs);
+        },
+      });
+    };
+    speakAt(0);
+  }, []);
+
+  const speakArabicParts = useCallback(async (
+    parts: string[], kind: 'letter' | 'word', forceVoiceId?: string,
+  ) => {
+    if (!stateRef.current.soundOn && !forceVoiceId) return;
+    let voices = voicesRef.current;
+    if (!voices.length) voices = await refreshVoices();
+    const voice = pickVoice(voices, SPEECH_LOCALE.ar,
+      forceVoiceId ?? stateRef.current.voiceId);
+    if (!voice) {
+      setArabicVoice(false);
       setSpeechNotice('This phone has no Arabic voice, so say it together out loud.');
       haptic('selection');
       return;
     }
+    setArabicVoice(true);
     setSpeechNotice(null);
-    Speech.stop().catch(() => {});
-    Speech.speak(text, { language: 'ar', rate: 0.72, pitch: 1.05 });
-  }, [arabicVoice]);
+    speakQueue(parts, voice,
+      SPEECH_RATES[stateRef.current.speechSpeed][kind], 450);
+  }, [refreshVoices, speakQueue]);
 
-  const LETTER_SPEAK: Record<string, string> = {
-    'ا': 'أَلِف', 'ب': 'بَاء', 'ت': 'تَاء', 'ث': 'ثَاء', 'ج': 'جِيم', 'ح': 'حَاء',
-    'خ': 'خَاء', 'د': 'دَال', 'ذ': 'ذَال', 'ر': 'رَاء', 'ز': 'زَاي', 'س': 'سِين',
-    'ش': 'شِين', 'ص': 'صَاد', 'ض': 'ضَاد', 'ط': 'طَاء', 'ظ': 'ظَاء', 'ع': 'عَيْن',
-    'غ': 'غَيْن', 'ف': 'فَاء', 'ق': 'قَاف', 'ك': 'كَاف', 'ل': 'لَام', 'م': 'مِيم',
-    'ن': 'نُون', 'ه': 'هَاء', 'و': 'وَاو', 'ي': 'يَاء',
-  };
+  const speakArabic = useCallback((text: string) => {
+    void speakArabicParts([text], 'word');
+  }, [speakArabicParts]);
+
   const speakLetter = useCallback((letter: string, word?: string) => {
     const name = LETTER_SPEAK[letter] ?? letter;
-    speakArabic(word ? `${name}. ${word}` : name);
-  }, [speakArabic]);
+    // Name, pause, example word — two clear utterances, not one rush.
+    void speakArabicParts(word ? [name, word] : [name], 'letter');
+  }, [speakArabicParts]);
 
-  const speakStory = useCallback((englishBody: string) => {
+  const speakStory = useCallback(async (englishBody: string) => {
     if (!stateRef.current.soundOn) return;
-    const tag = ({ en: 'en', ar: 'ar', ur: 'ur', fr: 'fr', es: 'es', tr: 'tr', id: 'id', ms: 'ms', so: 'so' } as const)[lang];
-    Speech.getAvailableVoicesAsync()
-      .then(voices => {
-        if (!voices.some(v => v.language?.toLowerCase().startsWith(tag))) {
-          setSpeechNotice('This phone has no voice for this language, so read it together out loud.');
-          return;
-        }
-        setSpeechNotice(null);
-        Speech.stop().catch(() => {});
-        Speech.speak(translate(lang, englishBody), { language: tag, rate: 0.85 });
-      })
-      .catch(() => setSpeechNotice('This phone has no voice for this language, so read it together out loud.'));
-  }, [lang]);
+    const tag = SPEECH_LOCALE[lang] ?? lang;
+    let voices = voicesRef.current;
+    if (!voices.length) voices = await refreshVoices();
+    const voice = pickVoice(voices, tag, stateRef.current.storyVoiceId);
+    if (!voice) {
+      setSpeechNotice('This phone has no voice for this language, so read it together out loud.');
+      return;
+    }
+    setSpeechNotice(null);
+    speakQueue(chunkSentences(translate(lang, englishBody)), voice,
+      SPEECH_RATES[stateRef.current.speechSpeed].story, 300);
+  }, [lang, refreshVoices, speakQueue]);
 
   /* ---- recitation audio (single-player claim machinery) ---- */
   const stopAudio = useCallback(() => {
@@ -341,7 +384,8 @@ export default function Kids() {
   const goMode = (m: Mode) => {
     if (m !== 'parent') { setGateOpen(false); setConfirmReset(false); }
     stopAudio();
-    Speech.stop().catch(() => {});
+    stopSpeech();
+    if (m === 'parent') void refreshVoices();
     setMode(m);
     haptic('selection');
   };
@@ -1042,7 +1086,7 @@ export default function Kids() {
           return (
             <PressScale key={w.id}
               onPress={() => {
-                speakArabic(w.arabic);
+                speakArabic(spokenWord(w));
                 if (!seen) update(p => ({ ...p, wordsSeen: [...p.wordsSeen, w.id] }));
                 haptic('selection');
               }}
@@ -1160,7 +1204,7 @@ export default function Kids() {
               } else haptic('success');
             }} />
           <SecondaryButton label="All stories" onPress={() => {
-            Speech.stop().catch(() => {}); setStoryId(null);
+            stopSpeech(); setStoryId(null);
           }} />
         </View>
       ) : (
@@ -1365,7 +1409,7 @@ export default function Kids() {
                 <Switch value={state.soundOn}
                   accessibilityLabel="Sounds"
                   onValueChange={v => {
-                    if (!v) Speech.stop().catch(() => {});
+                    if (!v) stopSpeech();
                     saveState({ ...stateRef.current, soundOn: v });
                   }} />
               </View>
@@ -1375,6 +1419,102 @@ export default function Kids() {
                   accessibilityLabel="Daily mission"
                   onValueChange={v => saveState({ ...stateRef.current, missionOn: v })} />
               </View>
+            </View>
+          </Group>
+
+          <Group>
+            <View style={s.duaBody}>
+              <Text style={[s.duaTitle, { color: colors.text }]}>Kids voice</Text>
+              <Text style={[s.missionBody, { color: colors.muted }]}>
+                The clearest voice on this phone is chosen for you. Tap a voice to hear it and choose it.
+              </Text>
+              <Text style={[s.missionBody, { color: colors.text, fontWeight: '700' }]}>
+                Arabic voice for letters and words
+              </Text>
+              {voicesForLanguage(deviceVoices, SPEECH_LOCALE.ar).slice(0, 8).map(v => {
+                const chosen = (state.voiceId ?? pickVoice(deviceVoices, SPEECH_LOCALE.ar)?.identifier) === v.identifier;
+                return (
+                  <Pressable key={v.identifier}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${v.name}. ${isClearVoice(v) ? 'Clearer voice' : 'Standard voice'}`}
+                    onPress={() => {
+                      saveState({ ...stateRef.current, voiceId: v.identifier });
+                      void speakArabicParts(['بَاء', 'بَاب'], 'letter', v.identifier);
+                    }}
+                    style={[s.voiceRow, { borderColor: colors.border }]}>
+                    <Icon name={chosen ? 'checkmark.circle.fill' : 'speaker.wave.2.fill'}
+                      size={20} color={chosen ? colors.primary : colors.muted} weight="semibold" />
+                    <Text maxFontSizeMultiplier={1.3} style={[s.voiceName, { color: colors.text }]}>
+                      {v.name}
+                    </Text>
+                    <Text maxFontSizeMultiplier={1.3} style={{ color: colors.muted, fontSize: 13 }}>
+                      {isClearVoice(v) ? 'Clearer voice' : 'Standard voice'}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+              {voicesForLanguage(deviceVoices, SPEECH_LOCALE.ar).length === 0 && (
+                <Text style={[s.missionBody, { color: colors.muted }]}>
+                  This phone has no Arabic voice yet.
+                </Text>
+              )}
+              {lang !== 'ar' && (
+                <>
+                  <Text style={[s.missionBody, { color: colors.text, fontWeight: '700' }]}>
+                    Story voice
+                  </Text>
+                  {voicesForLanguage(deviceVoices, SPEECH_LOCALE[lang] ?? lang).slice(0, 8).map(v => {
+                    const chosen = (state.storyVoiceId
+                      ?? pickVoice(deviceVoices, SPEECH_LOCALE[lang] ?? lang)?.identifier) === v.identifier;
+                    return (
+                      <Pressable key={v.identifier}
+                        accessibilityRole="button"
+                        accessibilityLabel={`${v.name}. ${isClearVoice(v) ? 'Clearer voice' : 'Standard voice'}`}
+                        onPress={() => {
+                          saveState({ ...stateRef.current, storyVoiceId: v.identifier });
+                          speakQueue([translate(lang, "Hello! Let's learn together.")], v,
+                            SPEECH_RATES[stateRef.current.speechSpeed].story, 300);
+                        }}
+                        style={[s.voiceRow, { borderColor: colors.border }]}>
+                        <Icon name={chosen ? 'checkmark.circle.fill' : 'speaker.wave.2.fill'}
+                          size={20} color={chosen ? colors.primary : colors.muted} weight="semibold" />
+                        <Text maxFontSizeMultiplier={1.3} style={[s.voiceName, { color: colors.text }]}>
+                          {v.name}
+                        </Text>
+                        <Text maxFontSizeMultiplier={1.3} style={{ color: colors.muted, fontSize: 13 }}>
+                          {isClearVoice(v) ? 'Clearer voice' : 'Standard voice'}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </>
+              )}
+              <Text style={[s.missionBody, { color: colors.text, fontWeight: '700' }]}>
+                Speaking speed
+              </Text>
+              <View style={s.chipRow}>
+                <Chip label="Slow and clear" active={state.speechSpeed === 'slow'}
+                  onPress={() => {
+                    saveState({ ...stateRef.current, speechSpeed: 'slow' });
+                    void speakArabicParts(['بَاء', 'بَاب'], 'letter',
+                      stateRef.current.voiceId
+                        ?? pickVoice(deviceVoices, SPEECH_LOCALE.ar)?.identifier);
+                  }} />
+                <Chip label="Normal" active={state.speechSpeed === 'normal'}
+                  onPress={() => {
+                    saveState({ ...stateRef.current, speechSpeed: 'normal' });
+                    void speakArabicParts(['بَاء', 'بَاب'], 'letter',
+                      stateRef.current.voiceId
+                        ?? pickVoice(deviceVoices, SPEECH_LOCALE.ar)?.identifier);
+                  }} />
+              </View>
+              {!voicesForLanguage(deviceVoices, SPEECH_LOCALE.ar).some(isClearVoice) && (
+                <Text style={[s.missionBody, { color: colors.muted }]}>
+                  {Platform.OS === 'ios'
+                    ? 'For a much clearer voice, download a better Arabic voice for free: open Settings, then Accessibility, then Spoken Content, then Voices, then Arabic, and download the enhanced voice. It will appear here.'
+                    : 'For a much clearer voice, download a better Arabic voice for free: open Settings, then search for text-to-speech, then install the Arabic voice data. It will appear here.'}
+                </Text>
+              )}
             </View>
           </Group>
 
@@ -1593,6 +1733,11 @@ const s = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
     minHeight: 52, borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth,
   },
+  voiceRow: {
+    flexDirection: 'row', alignItems: 'center', gap: 10,
+    minHeight: 48, paddingVertical: 8, borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  voiceName: { flex: 1, flexShrink: 1, fontSize: 16, fontWeight: '600' },
   settingRow: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     minHeight: 56,

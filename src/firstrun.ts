@@ -281,6 +281,14 @@ export type WhatsNewRelease = {
  */
 export const WHATS_NEW_RELEASES: WhatsNewRelease[] = [
   {
+    version: '2.46.0',
+    title: "What's New",
+    intro: 'Kids voice, clearer and slower.',
+    items: [
+      { icon: 'speaker.wave.2.fill', title: 'A clearer Kids voice', body: 'Kids now uses the clearest voice on your phone, speaks slower with pauses between the letter and its word, and reads stories sentence by sentence. Parents can choose the voice and speed in the parent corner.' },
+    ],
+  },
+  {
     version: '2.45.0',
     title: "What's New",
     intro: 'Kids, one back button and stars up top.',

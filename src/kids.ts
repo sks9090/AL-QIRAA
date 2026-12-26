@@ -34,6 +34,12 @@ export type KidsState = {
   activeId: string;
   soundOn: boolean;
   missionOn: boolean;
+  /** Parent-chosen Arabic voice identifier (null = clearest auto). */
+  voiceId: string | null;
+  /** Parent-chosen story voice identifier (null = clearest auto). */
+  storyVoiceId: string | null;
+  /** Parent-chosen speaking speed; 'slow' is the clearest default. */
+  speechSpeed: 'slow' | 'normal';
 };
 
 export const emptyProgress = (): KidsProgress => ({
@@ -44,6 +50,7 @@ export const emptyProgress = (): KidsProgress => ({
 export const emptyKidsState = (): KidsState => ({
   profiles: [{ id: 'child-1', name: '', progress: emptyProgress() }],
   activeId: 'child-1', soundOn: true, missionOn: true,
+  voiceId: null, storyVoiceId: null, speechSpeed: 'slow',
 });
 export const MAX_PROFILES = 4;
 export const MAX_GAME_LEVEL = 10;
@@ -52,6 +59,8 @@ const strList = (v: unknown, cap: number): string[] => Array.isArray(v)
   ? [...new Set(v.filter((x): x is string =>
       typeof x === 'string' && x.length > 0 && x.length <= 64))].slice(0, cap)
   : [];
+const voiceIdOf = (v: unknown): string | null =>
+  typeof v === 'string' && /^[\w.\-:]{1,160}$/.test(v) ? v : null;
 const dayKeyRe = /^\d{4}-\d{2}-\d{2}$/;
 
 export function sanitiseProgress(raw: unknown): KidsProgress {
@@ -121,6 +130,9 @@ export function sanitiseKidsState(raw: unknown): KidsState {
       ? r.activeId as string : profiles[0].id,
     soundOn: r.soundOn !== false,
     missionOn: r.missionOn !== false,
+    voiceId: voiceIdOf(r.voiceId),
+    storyVoiceId: voiceIdOf(r.storyVoiceId),
+    speechSpeed: r.speechSpeed === 'normal' ? 'normal' : 'slow',
   };
 }
 
@@ -405,4 +417,152 @@ export function wordsQuiz(seed: number, categoryId: string, count = 5): QuizQues
       choices: shuffled([w.meaning, ...wrong], rand), answer: w.meaning,
     };
   });
+}
+
+
+/* ---------------- kids voice (v60 clarity) ----------------
+ * Zakaria: "the voice is so AI and not clear at all... make it
+ * more understandable so the child will understand." Root
+ * causes were: no voice ever chosen (the phone's default
+ * compact voice spoke), pitch raised, letter+word rushed in
+ * one utterance, whole stories in one long utterance, and
+ * numbers fed to the voice as bare digits. Pure logic here so
+ * check-kids can pin it; app/kids.tsx wires it to expo-speech.
+ * Bundled pre-recorded clips were investigated and rejected:
+ * the only free Arabic TTS voice (Piper ar_JO-kareem) rests on
+ * a dataset with no stated licence and a non-commercial
+ * lineage, so it cannot ship in this open-source app. */
+
+export type KidVoice = {
+  identifier: string; name: string; language: string;
+  quality?: string;
+};
+
+/** Fully vocalised letter names — what the voice actually says. */
+export const LETTER_SPEAK: Record<string, string> = {
+  'ا': 'أَلِف', 'ب': 'بَاء', 'ت': 'تَاء', 'ث': 'ثَاء', 'ج': 'جِيم', 'ح': 'حَاء',
+  'خ': 'خَاء', 'د': 'دَال', 'ذ': 'ذَال', 'ر': 'رَاء', 'ز': 'زَاي', 'س': 'سِين',
+  'ش': 'شِين', 'ص': 'صَاد', 'ض': 'ضَاد', 'ط': 'طَاء', 'ظ': 'ظَاء', 'ع': 'عَيْن',
+  'غ': 'غَيْن', 'ف': 'فَاء', 'ق': 'قَاف', 'ك': 'كَاف', 'ل': 'لَام', 'م': 'مِيم',
+  'ن': 'نُون', 'ه': 'هَاء', 'و': 'وَاو', 'ي': 'يَاء',
+};
+
+/** Spoken form where the displayed Arabic would be misread:
+ *  numbers are shown as digits, so the voice gets the fully
+ *  vocalised number word instead of a bare digit. */
+const SPOKEN_OVERRIDES: Record<string, string> = {
+  'numbers-1': 'وَاحِد', 'numbers-2': 'اِثْنَان', 'numbers-3': 'ثَلَاثَة',
+  'numbers-4': 'أَرْبَعَة', 'numbers-5': 'خَمْسَة', 'numbers-6': 'سِتَّة',
+  'numbers-7': 'سَبْعَة', 'numbers-8': 'ثَمَانِيَة', 'numbers-9': 'تِسْعَة',
+  'numbers-10': 'عَشَرَة',
+  'family-father': 'أَبٌ', 'family-mother': 'أُمٌّ', 'family-brother': 'أَخٌ',
+  'family-sister': 'أُخْتٌ', 'family-grandfather': 'جَدٌّ',
+  'family-grandmother': 'جَدَّةٌ', 'family-child': 'طِفْلٌ',
+  'family-family': 'عَائِلَةٌ',
+};
+export function spokenWord(w: KidWord): string {
+  return SPOKEN_OVERRIDES[w.id] ?? w.arabic;
+}
+
+/** Preferred locale per language: Modern Standard Arabic for
+ *  letters/words (a dialect voice mangles letter names). */
+export const SPEECH_LOCALE: Record<string, string> = {
+  ar: 'ar-SA', en: 'en-GB', ur: 'ur-PK', fr: 'fr-FR', es: 'es-ES',
+  tr: 'tr-TR', id: 'id-ID', ms: 'ms-MY', so: 'so-SO',
+};
+
+const normTag = (t: string) => t.toLowerCase().replace(/_/g, '-');
+
+/** Higher = clearer. Enhanced/premium device voices are
+ *  dramatically clearer than the compact default; network
+ *  Google voices beat local compact ones; compact/eloquence
+ *  (robotic) voices are pushed to the back. */
+export function voiceScore(v: KidVoice, wantTag: string): number {
+  const lang = normTag(v.language ?? '');
+  const want = normTag(wantTag);
+  const wantBase = want.split('-')[0];
+  if (!lang.startsWith(wantBase)) return -Infinity; // never wrong language
+  let score = 0;
+  if (lang === want) score += 30;
+  else if (lang.startsWith(wantBase + '-')) score += 10;
+  const id = (v.identifier ?? '').toLowerCase();
+  const name = (v.name ?? '').toLowerCase();
+  if ((v.quality ?? '').toLowerCase() === 'enhanced') score += 60;
+  if (id.includes('premium') || name.includes('premium')) score += 70;
+  if (id.includes('enhanced') || name.includes('enhanced')) score += 60;
+  if (id.includes('siri')) score += 55;
+  if (id.includes('-network') || id.includes('_network')) score += 35;
+  if (id.includes('compact')) score -= 40;
+  if (id.includes('eloquence') || name.includes('eloquence')) score -= 30;
+  if (id.includes('novelty') || id.includes('super-compact')) score -= 40;
+  return score;
+}
+
+export function voicesForLanguage(
+  voices: KidVoice[], wantTag: string,
+): KidVoice[] {
+  return voices
+    .filter(v => Number.isFinite(voiceScore(v, wantTag)))
+    .sort((a, b) => voiceScore(b, wantTag) - voiceScore(a, wantTag)
+      || a.name.localeCompare(b.name));
+}
+
+/** Parent's pick wins while it still exists on the phone and
+ *  matches the language; otherwise the clearest voice. */
+export function pickVoice(
+  voices: KidVoice[], wantTag: string, preferredId?: string | null,
+): KidVoice | null {
+  const ranked = voicesForLanguage(voices, wantTag);
+  if (!ranked.length) return null;
+  if (preferredId) {
+    const chosen = ranked.find(v => v.identifier === preferredId);
+    if (chosen) return chosen;
+  }
+  return ranked[0];
+}
+
+export function isClearVoice(v: KidVoice): boolean {
+  const id = (v.identifier ?? '').toLowerCase();
+  const name = (v.name ?? '').toLowerCase();
+  return (v.quality ?? '').toLowerCase() === 'enhanced'
+    || id.includes('premium') || id.includes('enhanced')
+    || id.includes('siri') || id.includes('-network')
+    || name.includes('premium') || name.includes('enhanced');
+}
+
+/** Child-clear rates. Single letters/words slowest; stories
+ *  natural but unhurried. Pitch stays natural (1.0) — raised
+ *  pitch was part of the unclear "AI voice" sound. */
+export const SPEECH_RATES = {
+  slow: { letter: 0.55, word: 0.6, story: 0.78 },
+  normal: { letter: 0.72, word: 0.78, story: 0.92 },
+} as const;
+
+/** Split a story into sentence-sized utterances (clause-split
+ *  anything very long) so the voice breathes instead of
+ *  rushing one long mumble. Works for Arabic/Urdu punctuation
+ *  and Latin scripts alike. */
+export function chunkSentences(text: string, maxLen = 160): string[] {
+  const clean = text.replace(/\s+/g, ' ').trim();
+  if (!clean) return [];
+  const sentences = clean.match(/[^.!?؟۔…]+[.!?؟۔…]+["'»”)]*\s*|[^.!?؟۔…]+$/g) ?? [clean];
+  const out: string[] = [];
+  for (const raw of sentences) {
+    const s = raw.trim();
+    if (!s) continue;
+    if (s.length <= maxLen) { out.push(s); continue; }
+    let rest = s;
+    while (rest.length > maxLen) {
+      let cut = Math.max(
+        rest.lastIndexOf('، ', maxLen), rest.lastIndexOf(', ', maxLen),
+        rest.lastIndexOf('; ', maxLen), rest.lastIndexOf('؛ ', maxLen),
+        rest.lastIndexOf(' — ', maxLen), rest.lastIndexOf(' ', maxLen),
+      );
+      if (cut < 40) cut = maxLen;
+      out.push(rest.slice(0, cut + 1).trim());
+      rest = rest.slice(cut + 1).trim();
+    }
+    if (rest) out.push(rest);
+  }
+  return out;
 }

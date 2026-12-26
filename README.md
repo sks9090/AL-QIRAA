@@ -2,7 +2,7 @@
 
 <img src="./assets/logo.svg" alt="ALQIRAA logo" width="120" />
 
-# AL-QIRAA
+# ALQIRAA
 
 **القراءة** · *“The Reading”*
 
@@ -131,7 +131,7 @@ Real screens from the app on a real phone — no mock-ups.
 | 🔊 **Adhan** | **5 voices** shared freely by their makers (see Credits) — Madinah, Makkah, Beautiful Adhan, Aaqib Azeez and a Fajr dawn voice with “as-salatu khayrun min an-nawm”. Choose your voice, a separate Fajr voice, volume, and on/off per prayer; hear the full adhan in-app with instant previews. |
 | 🔔 **My Reminders** | Your own reminders by clock or by prayer (“10 min before Fajr”, “after Maghrib”) — adhkar, Quran goal, Al-Kahf on Fridays — daily, weekdays or weekly, real local notifications that reschedule when you travel. |
 | 🌙 **Ramadan Mode** | Countdown, suhoor/iftar times for your saved place, taraweeh tracker, khatmah pace and a Ramadan checklist. |
-| 🧒 **Kids Mode** | A whole little world: letter sounds (device Arabic voice where available, honest say-it-together fallback) and finger tracing, games (find the letter, memory match, listen and tap), repeat-after-me memorisation, daily missions, wudu and prayer steps, Arabic words (numbers, colours, animals, family), prophet stories, a gentle quiz, shareable certificates and a parent corner with child profiles — stars and badges throughout, no ads, no links out for children (certificate sharing sits behind the parent gate). |
+| 🧒 **Kids Mode** | A whole little world: letter sounds (clearest voice on the phone, slow and clear with pauses, parent-chosen voice and speed, honest say-it-together fallback) and finger tracing, games (find the letter, memory match, listen and tap), repeat-after-me memorisation, daily missions, wudu and prayer steps, Arabic words (numbers, colours, animals, family), prophet stories, a gentle quiz, shareable certificates and a parent corner with child profiles — stars and badges throughout, no ads, no links out for children (certificate sharing sits behind the parent gate). |
 | 🗺️ **Mosque & Halal Finder** | Nearby mosques and halal places around your saved place (GPS or any city worldwide), distance-sorted with directions. |
 | 📜 **Hadith Library** | Bukhari, Muslim, Abu Dawud, Tirmidhi, Nasa'i, Ibn Majah, Muwatta Malik, 40 Nawawi and 40 Qudsi — Arabic + English, searchable within each collection, with gradings where the source provides them. Save hadith to your library. |
 | 🤲 **Adhkar & Duas** | **16 occasions, 115 entries** — morning, evening, after prayer, sleep, travel, distress, illness, family & children, work & provision, gratitude and more — Arabic, transliteration, translation and sources, sharp tap counters that never blur when tapped, a standalone tasbih, and search by need (“debt”, “parents”, “anxiety”). |
@@ -339,7 +339,7 @@ remain under their own terms, credited above.
 
 <div align="center">
 
-**AL-QIRAA** · Made by **Zakaria**
+**ALQIRAA** · Made by **Zakaria**
 
 *Free for the ummah, forever. May it be a sadaqah jariyah for everyone who
 builds, shares and reads with it.* 🤲

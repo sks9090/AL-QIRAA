@@ -16,6 +16,8 @@ import {
   emptyKidsState, emptyProgress, sanitiseKidsState, sanitiseProgress,
   kidStars, missionForDay, missionStreak, findLetterRound,
   memoryDeck, quizQuestions, wordsQuiz,
+  LETTER_SPEAK, SPEECH_RATES, chunkSentences, isClearVoice,
+  pickVoice, spokenWord, voiceScore, voicesForLanguage,
 } from '../src/kids.ts';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -162,6 +164,70 @@ ok(/Platform\.OS === 'ios' \? \(\s*<SymbolView/.test(screen)
 ok(!/s\.starPill/.test(screen), 'no in-page star pill duplicate');
 ok(screen.includes('const stars = kidStars(data)'),
   'header star count is live per active profile');
+
+/* --- clear Kids voice (Zakaria, 2026-12-26: "the voice is so
+ * AI and not clear at all"): clearest device voice wins,
+ * never a wrong-language voice, natural pitch, slow rates,
+ * letter/word as separate utterances, stories chunked,
+ * numbers spoken as words, parent picker wired. */
+const fakeVoices = [
+  { identifier: 'com.apple.voice.compact.ar-SA.Maged', name: 'Maged', language: 'ar-SA', quality: 'Default' },
+  { identifier: 'com.apple.voice.enhanced.ar-SA.Maged', name: 'Maged (Enhanced)', language: 'ar-SA', quality: 'Enhanced' },
+  { identifier: 'com.apple.voice.premium.en-US.Ava', name: 'Ava (Premium)', language: 'en-US', quality: 'Enhanced' },
+  { identifier: 'ar-xa-x-ard-local', name: 'Arabic', language: 'ar', quality: 'Default' },
+  { identifier: 'ar-xa-x-arc-network', name: 'Arabic', language: 'ar', quality: 'Default' },
+  { identifier: 'com.apple.voice.eloquence.ar-SA.Reed', name: 'Reed', language: 'ar-SA', quality: 'Default' },
+];
+eq(pickVoice(fakeVoices, 'ar-SA')?.identifier,
+  'com.apple.voice.enhanced.ar-SA.Maged', 'enhanced Arabic voice beats compact default');
+eq(pickVoice(fakeVoices, 'ar-SA', 'ar-xa-x-ard-local')?.identifier,
+  'ar-xa-x-ard-local', 'parent-chosen voice wins while it exists');
+eq(pickVoice(fakeVoices, 'ar-SA', 'gone-voice')?.identifier,
+  'com.apple.voice.enhanced.ar-SA.Maged', 'missing chosen voice falls back to clearest');
+eq(pickVoice(fakeVoices, 'so-SO'), null, 'no voice for language = honest null');
+ok(voicesForLanguage(fakeVoices, 'ar-SA').every(v => v.language.startsWith('ar')),
+  'never a wrong-language voice');
+ok(voiceScore(fakeVoices[4], 'ar-SA') > voiceScore(fakeVoices[3], 'ar-SA'),
+  'network voice beats local compact');
+ok(isClearVoice(fakeVoices[1]) && !isClearVoice(fakeVoices[0]),
+  'clear-voice detection for parent note');
+ok(SPEECH_RATES.slow.letter < SPEECH_RATES.normal.letter
+  && SPEECH_RATES.slow.letter <= 0.6 && SPEECH_RATES.slow.story <= 0.85,
+  'child-clear slow rates bounded');
+eq(Object.keys(LETTER_SPEAK).length, 28, 'all 28 letter names vocalised');
+ok(LETTERS.every(l => LETTER_SPEAK[l.letter]), 'every letter has a spoken name');
+const numberWords = WORD_CATEGORIES[0].words.map(spokenWord);
+ok(numberWords.every(w => !/^[٠-٩0-9]+$/.test(w)),
+  'numbers spoken as words, never bare digits');
+eq(numberWords[0], 'وَاحِد', 'one spoken vocalised');
+const chunks = chunkSentences('One sentence here. Another one follows! And a third? Yes.');
+eq(chunks.length, 4, 'story split into sentences');
+ok(chunkSentences('word '.repeat(80)).every(c => c.length <= 165),
+  'long story text clause-chunked');
+eq(chunkSentences('  '), [], 'empty story = no utterances');
+const hostileVoice = sanitiseKidsState({
+  profiles: [{ id: 'a', name: '', progress: {} }], activeId: 'a',
+  voiceId: 'bad voice!', storyVoiceId: 'x'.repeat(300), speechSpeed: 'fast',
+});
+eq(hostileVoice.voiceId, null, 'hostile voice id dropped');
+eq(hostileVoice.storyVoiceId, null, 'oversized story voice id dropped');
+eq(hostileVoice.speechSpeed, 'slow', 'speed bounded to slow/normal');
+ok(screen.includes('pickVoice(') && screen.includes('voice: voice.identifier'),
+  'speech actually uses the picked voice');
+ok(screen.includes('pitch: 1.0'), 'natural pitch, no chipmunk');
+ok(!/pitch: 1\.05|rate: 0\.72|rate: 0\.85/.test(screen),
+  'old unclear pitch/rates gone');
+ok(screen.includes('chunkSentences(translate(lang, englishBody))'),
+  'stories spoken sentence by sentence');
+ok(screen.includes("speakArabicParts(word ? [name, word] : [name], 'letter')"),
+  'letter name and word are separate utterances');
+ok(screen.includes('spokenWord(w)'), 'words world speaks spoken forms');
+ok(screen.includes('Kids voice') && screen.includes('Slow and clear')
+  && screen.includes('Clearer voice'),
+  'parent voice picker + speed wired');
+ok(!/speakArabic\([^)]*dua/i.test(screen) && !screen.includes('speakStory(story.body) === false'),
+  'no TTS for duas/Quran stays');
+
 
 if (errors.length) {
   console.error(`check-kids FAIL (${errors.length}):`);
