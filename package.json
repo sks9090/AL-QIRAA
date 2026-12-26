@@ -90,5 +90,5 @@
     "check:hifz-plan": "node scripts/check-hifz-plan.mjs",
     "check:kids": "node scripts/check-kids.mjs"
   },
-  "version": "2.44.0"
+  "version": "2.45.0"
 }

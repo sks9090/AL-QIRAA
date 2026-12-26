@@ -5,7 +5,8 @@ import {
 } from 'react-native';
 import AsyncStorage from '../src/storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { Stack, useRouter } from 'expo-router';
+import { SymbolView } from 'expo-symbols';
 import { createAudioPlayer, type AudioMetadata, type AudioPlayer } from 'expo-audio';
 import * as Speech from 'expo-speech';
 import Svg, { Polyline } from 'react-native-svg';
@@ -370,17 +371,13 @@ export default function Kids() {
 
   /* ================= sub-screens ================= */
 
-  const BackBar = ({ title }: { title: string }) => (
-    <View style={s.backBar}>
-      <PressScale onPress={() => goMode('home')} accessibilityLabel="Back to Kids home"
-        style={[s.backBtn, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-        <Icon name="chevron.left" size={20} color={colors.text} weight="semibold" />
-      </PressScale>
-      <Text maxFontSizeMultiplier={1.4} style={[s.backTitle, { color: colors.text }]}>{title}</Text>
-      <View style={[s.starPill, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-        <Icon name="star.fill" size={16} color={colors.gold} weight="semibold" />
-        <Text style={[s.starPillText, { color: colors.text }]}>{stars}</Text>
-      </View>
+  /* Title only (stars live in the header). No in-page back button: the header back
+   * is the one back control (Zakaria, 2026-12-26 — the internal
+   * circular button duplicated it and overlapped the title). */
+  const ModeBar = ({ title }: { title: string }) => (
+    <View style={s.modeBar}>
+      <Text maxFontSizeMultiplier={1.4} numberOfLines={2}
+        style={[s.modeTitle, { color: colors.text }]}>{title}</Text>
     </View>
   );
 
@@ -592,7 +589,7 @@ export default function Kids() {
 
   const renderLetters = () => (
     <>
-      <BackBar title="Arabic letters" />
+      <ModeBar title="Arabic letters" />
       <Text style={[s.caption, { color: colors.muted }]}>
         Tap a letter to hear it, then say it out loud together. Each new letter earns a star.
         {' '}{data.lettersSeen.length} of {LETTERS.length} found.
@@ -683,7 +680,7 @@ export default function Kids() {
   };
   const renderTrace = () => (
     <>
-      <BackBar title="Trace letters" />
+      <ModeBar title="Trace letters" />
       <Text style={[s.caption, { color: colors.muted }]}>
         Draw over the big letter with your finger. {data.traced.length} of {LETTERS.length} traced.
       </Text>
@@ -814,7 +811,7 @@ export default function Kids() {
 
   const renderGames = () => (
     <>
-      <BackBar title="Games" />
+      <ModeBar title="Games" />
       <View style={s.chipRow}>
         <Chip label="Find the letter" active={gameKind === 'find'} onPress={() => startGame('find')} />
         <Chip label="Memory match" active={gameKind === 'memory'} onPress={() => startGame('memory')} />
@@ -908,7 +905,7 @@ export default function Kids() {
   /* ---- repeat after me ---- */
   const renderRepeat = () => (
     <>
-      <BackBar title="Repeat after me" />
+      <ModeBar title="Repeat after me" />
       <Text style={[s.caption, { color: colors.muted }]}>
         Listen to one ayah, then say it back in the quiet gap. A little every day makes it stick.
       </Text>
@@ -966,7 +963,7 @@ export default function Kids() {
   const step = steps[Math.min(stepIndex, steps.length - 1)];
   const renderSteps = () => (
     <>
-      <BackBar title="Wudu & prayer" />
+      <ModeBar title="Wudu & prayer" />
       <View style={s.chipRow}>
         <Chip label="Wudu" active={stepsKind === 'wudu'}
           onPress={() => { setStepsKind('wudu'); setStepIndex(0); }} />
@@ -1028,7 +1025,7 @@ export default function Kids() {
     [wordQuizSeed, wordCat]);
   const renderWords = () => (
     <>
-      <BackBar title="Arabic words" />
+      <ModeBar title="Arabic words" />
       <Text style={[s.caption, { color: colors.muted }]}>
         Tap a word to hear it. See every word in a set to earn stars.
       </Text>
@@ -1133,7 +1130,7 @@ export default function Kids() {
   const story = STORIES.find(x => x.id === storyId);
   const renderStories = () => (
     <>
-      <BackBar title="Prophet stories" />
+      <ModeBar title="Prophet stories" />
       <Text style={[s.caption, { color: colors.muted }]}>
         Short true stories, told in our own words. Read together, or tap listen.
       </Text>
@@ -1192,7 +1189,7 @@ export default function Kids() {
   const questions = useMemo(() => quizQuestions(quizSeed), [quizSeed]);
   const renderQuiz = () => (
     <>
-      <BackBar title="Quiz" />
+      <ModeBar title="Quiz" />
       <Text style={[s.caption, { color: colors.muted }]}>
         {`Question ${Math.min(quizIndex + 1, questions.length)} of ${questions.length} · Score ${quizScore}`}
       </Text>
@@ -1277,7 +1274,7 @@ export default function Kids() {
         .sort((x, y) => ((x * 31 + g.a * 7) % 5) - ((y * 31 + g.a * 7) % 5));
       return (
         <>
-          <BackBar title="Parent corner" />
+          <ModeBar title="Parent corner" />
           <View style={[s.hero, {
             backgroundColor: colors.surface, borderColor: colors.border,
             marginHorizontal: space.gutter, marginTop: space.lg,
@@ -1303,7 +1300,7 @@ export default function Kids() {
     }
     return (
       <>
-        <BackBar title="Parent corner" />
+        <ModeBar title="Parent corner" />
         <View style={{ marginHorizontal: space.gutter, marginTop: space.lg, gap: space.lg }}>
           <View style={[s.hero, {
             backgroundColor: colors.surface, borderColor: colors.border, alignItems: 'center',
@@ -1402,6 +1399,27 @@ export default function Kids() {
   return (
     <KeyboardAvoidingView style={{ flex: 1 }}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    {/* Star count lives in the header (Zakaria, 2026-12-26):
+        iOS native SF Symbol star in a native-material pill;
+        Android custom glass pill with the original star glyph,
+        matching the iOS look. Live per active child profile. */}
+    <Stack.Screen options={{
+      headerRight: () => (
+        <View accessible
+          accessibilityLabel={`${stars} ${translate(lang, stars === 1 ? 'star' : 'stars')}`}
+          style={[s.headerStarPill, {
+            backgroundColor: colors.surface, borderColor: colors.border,
+          }]}>
+          {Platform.OS === 'ios' ? (
+            <SymbolView name="star.fill" size={16} tintColor={colors.gold} weight="semibold" />
+          ) : (
+            <Icon name="star.fill" size={16} color={colors.gold} weight="semibold" solid />
+          )}
+          <Text maxFontSizeMultiplier={1.3}
+            style={[s.headerStarText, { color: colors.text }]}>{stars}</Text>
+        </View>
+      ),
+    }} />
     <ScrollView style={{ flex: 1, backgroundColor: colors.bg }}
       scrollEnabled={!tracing}
       contentContainerStyle={{ paddingTop: 4, paddingBottom: insets.bottom + 148 }}>
@@ -1439,21 +1457,21 @@ const s = StyleSheet.create({
     borderRadius: radius.pill, paddingHorizontal: 14, minHeight: 40,
   },
   badgeLabel: { fontSize: 13, fontWeight: '700' },
-  backBar: {
+  modeBar: {
     flexDirection: 'row', alignItems: 'center', gap: 12,
     paddingHorizontal: space.gutter, marginTop: space.md,
   },
-  backBtn: {
-    width: 52, height: 52, borderRadius: 26, borderWidth: StyleSheet.hairlineWidth,
-    alignItems: 'center', justifyContent: 'center',
+  modeTitle: {
+    flex: 1, flexShrink: 1, minWidth: 0,
+    fontSize: 22, lineHeight: 27, fontWeight: '800', letterSpacing: -0.3,
   },
-  backTitle: { flex: 1, fontSize: 22, fontWeight: '800', letterSpacing: -0.3 },
-  starPill: {
+  headerStarPill: {
     flexDirection: 'row', alignItems: 'center', gap: 6,
-    borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: 14, minHeight: 44,
+    borderRadius: radius.pill, borderWidth: 0.5,
+    paddingHorizontal: 12, minHeight: 38, marginRight: 2,
+    ...Platform.select({ android: { elevation: 2 }, default: {} }),
   },
-  starPillText: { fontSize: 16, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  headerStarText: { fontSize: 16, fontWeight: '800', fontVariant: ['tabular-nums'] },
   missionCard: {
     flexDirection: 'row', alignItems: 'center', gap: 14,
     borderRadius: radius.xl, borderWidth: StyleSheet.hairlineWidth, padding: 18,

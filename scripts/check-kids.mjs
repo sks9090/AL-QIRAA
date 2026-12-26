@@ -132,6 +132,37 @@ ok(screen.includes('claimAudio'), 'repeat audio uses single-player claim');
 ok(screen.includes('Share.share'), 'certificate share wired');
 ok(!/console\.log/.test(screen), 'no console.log in Kids');
 
+/* --- one back button only (Zakaria, 2026-12-26 screenshot):
+ * the header back is the sole back control; Kids sub-modes must
+ * not render an internal circular back button duplicating it
+ * (it overlapped the mode title, clipping "Wudu & prayer"). */
+ok(!screen.includes('Back to Kids home'), 'no internal Kids back button');
+ok(!screen.includes('backBtn') && !screen.includes('BackBar'),
+  'no internal back-bar component/styles in Kids');
+ok(!/chevron\.left/.test(screen), 'no chevron back icon inside Kids');
+const layout = readFileSync(join(root, 'app/_layout.tsx'), 'utf8');
+ok(/<Stack\.Screen name="kids" options=\{\{ title:/.test(layout)
+  && !/<Stack\.Screen name="kids"[^>]*headerShown: false/.test(layout),
+  'Kids keeps the header (its back button is the one back control)');
+/* Mode title row must be overlap-safe: title flexes/shrinks with
+ * minWidth 0 and wraps, stars pill never shrinks into it. */
+ok(/modeTitle: \{[^}]*flex: 1, flexShrink: 1, minWidth: 0/.test(screen),
+  'mode title flexes with minWidth 0 (no overlap/clipping)');
+ok((screen.match(/<ModeBar title=/g) ?? []).length >= 10,
+  'every Kids sub-mode uses the title-only ModeBar');
+/* Star count in the header only (Zakaria, 2026-12-26): native
+ * SF Symbol on iOS, original-glyph custom pill on Android,
+ * live from kidStars(data); no in-page duplicate pill. */
+ok(screen.includes('headerRight'), 'Kids star count is in the header');
+ok(screen.includes('<SymbolView name="star.fill"'),
+  'iOS header star is the native SF Symbol');
+ok(/Platform\.OS === 'ios' \? \(\s*<SymbolView/.test(screen)
+  && screen.includes('<Icon name="star.fill"'),
+  'Android header star uses the original glyph, not SF Symbols');
+ok(!/s\.starPill/.test(screen), 'no in-page star pill duplicate');
+ok(screen.includes('const stars = kidStars(data)'),
+  'header star count is live per active profile');
+
 if (errors.length) {
   console.error(`check-kids FAIL (${errors.length}):`);
   errors.forEach(e => console.error(' -', e));

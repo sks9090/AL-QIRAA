@@ -281,6 +281,14 @@ export type WhatsNewRelease = {
  */
 export const WHATS_NEW_RELEASES: WhatsNewRelease[] = [
   {
+    version: '2.45.0',
+    title: "What's New",
+    intro: 'Kids, one back button and stars up top.',
+    items: [
+      { icon: 'star.fill', title: 'Kids header, cleaned up', body: 'Kids now has one back button — the header one — and the star count lives in the header, native on iPhone and matching on Android. Every mode title is fully visible again.' },
+    ],
+  },
+  {
     version: '2.44.0',
     title: "What's New",
     intro: 'Kids, a whole little world.',
